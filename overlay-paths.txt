@@ -1,0 +1,6 @@
+apps/desktop
+internal/desktop
+scripts/build_desktop.py
+scripts/build_desktop_icons.py
+scripts/package_desktop.py
+scripts/test_package_desktop.py

@@ -1,0 +1,142 @@
+name: Desk packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Validation or package to run
+        type: choice
+        options: [linux, windows, macos-arm64, macos-amd64, operator, all]
+        default: linux
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scope }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: inputs.scope != 'operator'
+    name: Desk ${{ matrix.platform }}
+    runs-on: ${{ fromJSON('{"linux":"ubuntu-24.04","windows":"windows-2025","macos-arm64":"macos-15","macos-amd64":"macos-15-intel"}')[matrix.platform] }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ inputs.scope == 'all' && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
+    env:
+      OVPN_TARGET: ${{ startsWith(matrix.platform, 'macos-') && 'darwin' || matrix.platform }}
+      OVPN_ARCH: ${{ matrix.platform == 'macos-arm64' && 'arm64' || 'amd64' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: .go-version
+          cache-dependency-path: |
+            .go-version
+            OVPN_CORE_COMMIT
+            apps/desktop/go.sum
+      - name: Prepare the pinned OVPN source
+        run: python3 scripts/prepare_core.py
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: apps/desktop/frontend/package-lock.json
+      - name: Linux native dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Packaging regression tests
+        run: python3 -B .build/core/scripts/test_package_desktop.py
+      - name: Frontend checks
+        working-directory: .build/core/apps/desktop/frontend
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm test
+          npm run build
+      - name: Build matching worker and native application
+        shell: bash
+        run: python3 .build/core/scripts/build_desktop.py --target "$OVPN_TARGET" --arch "$OVPN_ARCH" --skip-frontend
+      - name: Desktop host checks
+        env:
+          CGO_ENABLED: ${{ runner.os == 'Windows' && '0' || '1' }}
+        run: |
+          go -C .build/core/apps/desktop vet ./...
+          go -C .build/core/apps/desktop test ./...
+          go -C .build/core test -run '^(TestWorkspacePathRoundTrip|TestObservationPathRoundTrip|TestVersionDoesNotOpenWorkspace)$' ./internal/store/local ./internal/observation ./internal/cli
+      - name: Scan desktop dependencies
+        working-directory: .build/core/apps/desktop
+        env:
+          CGO_ENABLED: ${{ runner.os == 'Windows' && '0' || '1' }}
+          GOTOOLCHAIN: local
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+      - name: Package and verify distribution
+        id: package
+        run: python3 .build/core/scripts/package_desktop.py --target "$OVPN_TARGET" --arch "$OVPN_ARCH" --github-output "$GITHUB_OUTPUT"
+        shell: bash
+      - name: Upload application archive
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: .build/core/${{ steps.package.outputs.directory }}
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+          overwrite: true
+      - name: Download instructions
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          PACKAGE_NAME: ${{ steps.package.outputs.name }}
+        shell: bash
+        run: |
+          {
+            echo "### OVPN Desk"
+            printf '[Download %s](%s)\n\n' "$PACKAGE_NAME" "$ARTIFACT_URL"
+            echo 'The archive includes the matching worker, build metadata and checksums.'
+            echo 'Development build; public installers and distribution signing remain separate.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  operator:
+    if: inputs.scope == 'operator'
+    name: Desk operator journeys
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: .go-version
+          cache-dependency-path: |
+            .go-version
+            OVPN_CORE_COMMIT
+            apps/desktop/go.sum
+      - name: Prepare the pinned OVPN source
+        run: python3 scripts/prepare_core.py
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: apps/desktop/frontend/package-lock.json
+      - name: Install browser tests
+        working-directory: .build/core/apps/desktop/frontend
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run build
+          npx --no-install playwright install chromium
+      - name: Exercise operator journeys
+        working-directory: .build/core
+        run: |
+          go build -o "$RUNNER_TEMP/ovpn-worker" ./cmd/ovpn
+          go build -o "$RUNNER_TEMP/ovpn-fixture" ./tests/e2e/fixture
+          version="$(cat APP_VERSION)"
+          OVPN_E2E_WORKER="$RUNNER_TEMP/ovpn-worker" OVPN_E2E_FIXTURE="$RUNNER_TEMP/ovpn-fixture" \
+            OVPN_DESK_EXPECTED_VERSION="$version" go -C apps/desktop test -v \
+            -ldflags "-X ovpn/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1
