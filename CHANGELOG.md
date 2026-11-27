@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Update frontend dependencies and pinned GitHub Actions.
+- Run validation and build downloadable development packages before merge.
+
 ## 0.1.0
 
 - Clear stale subscription errors after a successful Resume and display the latest result.

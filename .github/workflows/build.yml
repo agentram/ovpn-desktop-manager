@@ -1,6 +1,9 @@
 name: Desk packages
 
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
     inputs:
       scope:
@@ -11,7 +14,7 @@ on:
         required: true
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scope }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scope || 'pr' }}
   cancel-in-progress: true
 
 permissions:
@@ -19,14 +22,15 @@ permissions:
 
 jobs:
   build:
-    if: inputs.scope != 'operator'
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.scope != 'operator'
     name: Desk ${{ matrix.platform }}
     runs-on: ${{ fromJSON('{"linux":"ubuntu-24.04","windows":"windows-2025","macos-arm64":"macos-15","macos-amd64":"macos-15-intel"}')[matrix.platform] }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
-        platform: ${{ inputs.scope == 'all' && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
+        platform: ${{ (github.event_name == 'pull_request' || inputs.scope == 'all') && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
     env:
       OVPN_TARGET: ${{ startsWith(matrix.platform, 'macos-') && 'darwin' || matrix.platform }}
       OVPN_ARCH: ${{ matrix.platform == 'macos-arm64' && 'arm64' || 'amd64' }}
@@ -34,7 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: .go-version
           cache-dependency-path: |
@@ -43,7 +47,7 @@ jobs:
             apps/desktop/go.sum
       - name: Prepare the pinned OVPN source
         run: python3 scripts/prepare_core.py
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '26'
           cache: npm
@@ -53,6 +57,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
       - name: Packaging regression tests
         run: python3 -B .build/core/scripts/test_package_desktop.py
+      - name: Audit frontend dependencies
+        working-directory: apps/desktop/frontend
+        run: npm audit --audit-level=high
       - name: Frontend checks
         working-directory: .build/core/apps/desktop/frontend
         run: |
@@ -98,12 +105,17 @@ jobs:
           {
             echo "### OVPN Desk"
             printf '[Download %s](%s)\n\n' "$PACKAGE_NAME" "$ARTIFACT_URL"
+            printf 'Commit %s\n\n' "$(git rev-parse HEAD)"
             echo 'The archive includes the matching worker, build metadata and checksums.'
             echo 'Development build; public installers and distribution signing remain separate.'
           } >> "$GITHUB_STEP_SUMMARY"
 
   operator:
-    if: inputs.scope == 'operator'
+    needs: build
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'pull_request' && needs.build.result == 'success') ||
+       (github.event_name == 'workflow_dispatch' && inputs.scope == 'operator'))
     name: Desk operator journeys
     runs-on: macos-15
     timeout-minutes: 20
@@ -111,7 +123,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: .go-version
           cache-dependency-path: |
@@ -120,7 +132,7 @@ jobs:
             apps/desktop/go.sum
       - name: Prepare the pinned OVPN source
         run: python3 scripts/prepare_core.py
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '26'
           cache: npm

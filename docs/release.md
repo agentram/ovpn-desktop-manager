@@ -52,12 +52,11 @@ are separate release steps.
 
 Run the local checks before pushing. Scan the staged changes with
 `gitleaks git --staged --redact=100 --no-banner` before committing.
-**Repository Quality** is available on demand. To enable the lightweight
-checks automatically for ready-for-review PRs into `main`, set the
-repository Actions variable `OVPN_ENABLE_PR_QUALITY=true`.
+**Repository Quality** and **Desk packages** run on ready PRs into `main`.
+The workflow checks dependencies, builds and verifies the packages for Linux,
+Windows and macOS (Apple Silicon and Intel), then runs the operator journeys.
+Download the versioned archives from the PR run summaries and keep the
+bundled worker with the app.
 
-**Desk packages** runs manually. Select `linux`, `windows`, `macos-arm64` or
-`macos-amd64` for one native package, `operator` for the Chromium journeys, or
-`all` for the four native packages. Run platform checks for the targets you
-intend to distribute. Merges do not repeat these runs. Download
-the artifacts from the run that built them.
+The manual workflow supports a single platform, `operator` or `all` for targeted
+work. Merging the PR leaves the existing artifacts available without rerunning jobs.

@@ -24,6 +24,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"ovpn/internal/desktop"
+	"ovpn/internal/store/local"
 )
 
 func TestDeskBrowserJourneys(t *testing.T) {
@@ -46,6 +47,7 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	if err := exec.CommandContext(ctx, fixture, "workspace", dir).Run(); err != nil {
 		t.Fatal(err)
 	}
+	seedAppliedSubscriptionProfiles(t, ctx, dir)
 	service := &DeskService{cfg: desktop.Config{Path: worker, SHA256: fmt.Sprintf("%x", sha256.Sum256(binary)), DataDir: dir}}
 	if err := service.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {
 		t.Fatal(err)
@@ -104,6 +106,27 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func seedAppliedSubscriptionProfiles(t *testing.T, ctx context.Context, dir string) {
+	t.Helper()
+	store, err := local.Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	for _, name := range []string{"Primary fixture", "Backup fixture"} {
+		server, err := store.GetServerByName(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.SetSubscriptionNode(ctx, server.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.SaveAppliedSubscriptionNode(ctx, *server); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
