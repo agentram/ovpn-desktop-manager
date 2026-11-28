@@ -16,6 +16,7 @@ export function actionGroup(action: Action): ActionGroup {
   if (action.destructive) return "danger";
   const id = action.id;
   if (id.startsWith("server.backend.") || id === "server.ha-apply") return "ha";
+  if (id === "server.set-xray-version") return "maintenance";
   if (id.startsWith("server.profile.") || id.startsWith("server.set-"))
     return "connections";
   if (
@@ -92,6 +93,7 @@ export function contextualActions(
       )
         return false;
       if (actionGroup(action) === "ha" && server.role !== "proxy") return false;
+      if (action.id === "server.set-xray-version" && server.role === "proxy") return false;
       return true;
     }
     return true;

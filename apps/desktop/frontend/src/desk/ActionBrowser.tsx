@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Action } from "./api";
 import { actionGroups, actionGroup } from "./actions";
 import type { ActionGroup } from "./actions";
 import { actionName } from "./i18n";
 import type { Language } from "./i18n";
 import { uiCopy } from "./uiCopy";
+import { actionDescription, commandHelp } from "./operator";
 
 export function ActionBrowser({
   actions,
@@ -16,6 +17,7 @@ export function ActionBrowser({
   onChoose: (action: Action) => void;
 }) {
   const t = uiCopy(language);
+  const prefix = useId();
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<ActionGroup>(
     actionGroups.find((group) =>
@@ -28,7 +30,7 @@ export function ActionBrowser({
   const search = query.trim().toLowerCase();
   const matching = actions.filter((action) =>
     search
-      ? `${actionName(action.id, action.title, language)} ${action.id}`
+      ? `${actionName(action.id, action.title, language)} ${action.id} ${commandHelp(action)} ${action.description}`
           .toLowerCase()
           .includes(search)
       : actionGroup(action) === group,
@@ -64,17 +66,23 @@ export function ActionBrowser({
         </div>
         <div className="desk-action-list">
           {matching.length ? (
-            matching.map((action) => (
-              <button
+            matching.map((action) => {
+              const description = actionDescription(action, language);
+              return <button
                 type="button"
                 key={action.id}
+                aria-labelledby={`${prefix}-${action.id}`}
+                aria-describedby={description ? `${prefix}-description-${action.id}` : undefined}
                 className={action.destructive ? "danger-text" : ""}
                 onClick={() => onChoose(action)}
               >
-                <span>{actionName(action.id, action.title, language)}</span>
+                <span>
+                  <span id={`${prefix}-${action.id}`}>{actionName(action.id, action.title, language)}</span>
+                  {description && <small id={`${prefix}-description-${action.id}`}>{description}</small>}
+                </span>
                 <span aria-hidden>›</span>
-              </button>
-            ))
+              </button>;
+            })
           ) : (
             <p>{t.noActions}</p>
           )}

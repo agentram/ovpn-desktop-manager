@@ -560,9 +560,11 @@ h4 {
   background: var(--surface);
   color: var(--text);
   padding: 0;
-  width: min(640px, calc(100vw - 40px));
+  box-sizing: border-box;
+  width: min(720px, calc(100vw - 32px));
   border-radius: 16px;
   max-height: 90vh;
+  overflow-x: hidden;
 }
 .desk-dialog::backdrop {
   background: #0009;
@@ -689,7 +691,7 @@ h4 {
   border-radius: 9px;
 }
 .desk-detail {
-  width: min(920px, calc(100vw - 40px));
+  width: min(920px, calc(100vw - 32px));
 }
 .desk-detail-actions,
 .desk-command-grid {
@@ -1028,4 +1030,279 @@ progress[data-level="warn"] {
 }
 .desk-ha .danger-text {
   color: var(--danger);
+}
+
+.desk-quick-actions {
+  margin-bottom: 22px;
+}
+.desk-quick-actions h2 {
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+.desk-quick-actions > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.desk-quick-action {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 12px;
+  padding: 14px;
+  text-align: start;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.desk-quick-action:not(:disabled):hover,
+.desk-quick-action:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+.desk-quick-icon {
+  display: grid;
+  flex: 0 0 34px;
+  height: 34px;
+  place-items: center;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border-radius: 8px;
+}
+.desk-quick-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.desk-quick-action small,
+.desk-context-action small,
+.desk-action-list > button small,
+.desk-server-health small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.desk-operations-rail {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 12px 30px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.desk-operations-rail > div:first-child,
+.desk-job-progress > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.desk-operations-rail > div:first-child {
+  margin-bottom: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.desk-operations-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 8px 20px;
+  max-height: 33vh;
+  overflow: auto;
+}
+.desk-operations-list > div {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.desk-job-progress {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}
+.desk-job-progress strong,
+.desk-job-progress > div > span {
+  color: var(--secondary);
+}
+.desk-job-progress progress,
+.desk-form > progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.desk-job-progress progress[data-state="partial"],
+.desk-job-progress progress[data-state="blocked"],
+.desk-job-progress progress[data-state="recovery_required"] {
+  accent-color: var(--warn);
+}
+.desk-job-progress progress[data-state="failed"] {
+  accent-color: var(--danger);
+}
+.desk-read-notice,
+.desk-server-health {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.desk-read-notice p {
+  margin: 0;
+}
+.desk-server-health {
+  padding: 14px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.desk-server-health h3 {
+  margin: 0 0 5px;
+}
+.desk-service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+}
+.desk-service-actions > p {
+  flex-basis: 100%;
+}
+.desk-context-action {
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  max-width: 310px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.desk-context-action.primary small {
+  color: inherit;
+}
+.desk-command-context {
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: 13px;
+}
+.desk-command-context p {
+  margin: 0 0 6px;
+}
+.desk-command-context code {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.desk-output pre {
+  max-height: 36vh;
+  margin: 8px 0 0;
+  padding: 12px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-sizing: border-box;
+  max-width: 100%;
+  white-space: pre;
+  overflow-wrap: normal;
+  font: 12px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.desk-output pre.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.desk-check-result.pass {
+  color: var(--green);
+}
+.desk-check-result.warn {
+  color: var(--warn);
+}
+.desk-check-result.fail {
+  color: var(--danger);
+}
+@media (max-width: 1060px) {
+  .desk-quick-actions > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .desk-quick-actions > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk-operations-rail {
+    padding-inline: 20px;
+  }
+}
+
+.desk-maintenance {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.desk-maintenance h3 {
+  margin-bottom: 4px;
+}
+.desk-maintenance > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.desk-maintenance .desk-context-action {
+  max-width: none;
+  text-align: start;
+}
+.desk-command-preview {
+  min-width: 0;
+  padding: 10px 12px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.desk-command-preview > strong:not(:first-child) {
+  display: block;
+  margin-top: 10px;
+}
+.desk-command-preview code {
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.desk-profile-results .desk-table {
+  width: 100%;
+  font-size: 13px;
+}
+.desk-profile-results th[scope="row"] {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: inherit;
+  white-space: normal;
+}
+.desk-profile-results th[scope="row"] > small,
+.desk-profile-results th[scope="row"] > code,
+.desk-profile-results th[scope="row"] > strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.desk-profile-results th[scope="row"] > code {
+  margin: 4px 0;
+  font-size: 11px;
+}
+.desk-output {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 540px) {
+  .desk-dialog > header,
+  .desk-dialog > footer,
+  .desk-dialog form > footer,
+  .desk-form,
+  .desk-command-context {
+    padding-inline: 14px;
+  }
+  .desk-dialog > footer,
+  .desk-dialog form > footer {
+    flex-wrap: wrap;
+  }
 }

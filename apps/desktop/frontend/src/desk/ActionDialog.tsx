@@ -14,6 +14,8 @@ import {
 } from "./i18n";
 import type { Language } from "./i18n";
 import { requestKey } from "./model";
+import { actionDescription, activeOperation, commandHelp, commandPreview, deployCommand, diagnosticCode, maintenanceStages, operatorCopy, requiresSeparateDeploy } from "./operator";
+import { JobProgress, OperationOutput, progressStepLabel } from "./OperationStatus";
 
 export interface Selection {
   action: Action;
@@ -28,7 +30,11 @@ export function ActionDialog({
   jobs,
   onClose,
   onStarted,
+  onViewActivity,
   onShare,
+  updatesUnavailable,
+  workerVersion,
+  onReviewDeploy,
 }: {
   selection: Selection;
   language: Language;
@@ -36,11 +42,16 @@ export function ActionDialog({
   users: User[];
   jobs: Job[];
   onClose: () => void;
-  onStarted: () => void;
+  onStarted: (job?: Job) => void;
+  onViewActivity: () => void;
   onShare?: (username: string) => void;
+  updatesUnavailable: boolean;
+  workerVersion: string;
+  onReviewDeploy: (server: string) => void;
 }) {
   const { action } = selection;
   const t = messages(language);
+  const operator = operatorCopy(language);
   const ref = useRef<HTMLDialogElement>(null);
   const [values, setValues] = useState<Record<string, string>>(
     selection.values ?? {},
@@ -49,6 +60,7 @@ export function ActionDialog({
   const [plan, setPlan] = useState<Plan | null>(null);
   const [jobId, setJobId] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  const [resultFailed, setResultFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [confirmation, setConfirmation] = useState("");
@@ -89,8 +101,17 @@ export function ActionDialog({
     };
   }, [trafficAction, selectedServer?.id]);
   const title = actionName(action.id, action.title, language);
-  const terminal = job && !["queued", "running"].includes(job.state);
+  const description = actionDescription(action, language);
+  const previewValues = action.id === "server.cleanup" ? { ...values, confirm: "CLEANUP" } : values;
+  const preview = commandPreview(action, previewValues, args);
+  const stages = maintenanceStages(action.id, language);
+  const separateDeploy = requiresSeparateDeploy(action.id);
+  const terminal = job && !activeOperation(job);
   const succeeded = job?.state === "succeeded";
+  const failureCode = job?.code === "APPLY_UNVERIFIED"
+    ? job.steps.find((step) => step.code)?.code ?? job.code
+    : job?.code;
+  const repeatableCheck = !action.mutation && ["doctor", "user.probe"].includes(action.id);
   const word =
     values.username || values.backend || args[0] || values.name || title;
   useEffect(() => {
@@ -105,7 +126,9 @@ export function ActionDialog({
       .then((value) => {
         if (alive) setResult(value);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setResultFailed(true);
+      });
     return () => {
       alive = false;
     };
@@ -118,7 +141,8 @@ export function ActionDialog({
       action.fields.every(
         (field) => !field.required || Boolean(selection.values?.[field.name]),
       );
-    if (action.mutation || !ready || autoStarted.current) return;
+    if (action.mutation || trafficAction || !ready || autoStarted.current ||
+        (action.id === "user.link" && !selectedServer)) return;
     autoStarted.current = true;
     setBusy(true);
     desk
@@ -131,13 +155,30 @@ export function ActionDialog({
         setPlan(value);
         const started = await desk.start(value, key.current);
         setJobId(started.id);
-        onStarted();
+        onStarted(started);
       })
-      .catch(setError)
+      .catch((failure) => {
+        autoStarted.current = false;
+        setPlan(null);
+        setError(failure);
+      })
       .finally(() => setBusy(false));
   }, []);
   function set(name: string, value: string) {
-    setValues((old) => ({ ...old, [name]: value }));
+    if (name === "server") setEligible([]);
+    setValues((old) => {
+      if (name !== "server" || !["user.link", "user.probe", "observe.diagnose"].includes(action.id))
+        return { ...old, [name]: value };
+      const server = servers.find((node) => node.name === value);
+      const user = users.find((person) => person.username === old.username);
+      const assigned = !user?.nodeIds || (server && user.nodeIds.includes(server.id));
+      return {
+        ...old,
+        server: value,
+        username: assigned ? old.username : "",
+        profile: server?.profiles.includes(old.profile) ? old.profile : "",
+      };
+    });
   }
   async function review(event?: React.FormEvent) {
     event?.preventDefault();
@@ -155,7 +196,7 @@ export function ActionDialog({
       if (!created.mutation) {
         const started = await desk.start(created, key.current);
         setJobId(started.id);
-        onStarted();
+        onStarted(started);
       }
     } catch (error) {
       setError(error);
@@ -170,7 +211,7 @@ export function ActionDialog({
     try {
       const started = await desk.start(plan, key.current);
       setJobId(started.id);
-      onStarted();
+      onStarted(started);
     } catch (error) {
       setError(error);
     } finally {
@@ -184,15 +225,17 @@ export function ActionDialog({
       setJobId("");
       setPlan(null);
       setResult(null);
+      setResultFailed(false);
       key.current = requestKey();
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await desk.resume(jobId);
+      const started = await desk.resume(jobId);
       setResult(null);
-      onStarted();
+      setResultFailed(false);
+      onStarted(started);
     } catch (error) {
       setError(error);
     } finally {
@@ -247,7 +290,7 @@ export function ActionDialog({
         <label key={field.name}>
           {label}
           <select
-            required={field.required}
+            required={field.required || (field.name === "server" && (trafficAction || action.id === "user.link"))}
             value={value}
             onChange={(event) => change(event.target.value)}
           >
@@ -260,7 +303,7 @@ export function ActionDialog({
                     ? server.role === "vpn" &&
                       server.enabled &&
                       server.profiles.includes("vless-reality-tcp-vision")
-                    : true,
+                    : action.id !== "server.set-xray-version" || server.role !== "proxy",
               )
               .map((server) => (
                 <option key={server.id} value={server.name}>
@@ -351,7 +394,11 @@ export function ActionDialog({
             value={value}
             onChange={(event) => change(event.target.value)}
           >
-            <option value="">{t.choose}</option>
+            <option value="">
+              {!field.required && selectedServer?.primaryProfile
+                ? `${operator.defaultProfile} · ${profileName(selectedServer.primaryProfile)}`
+                : t.choose}
+            </option>
             {profiles.map((profile) => (
               <option key={profile} value={profile}>
                 {profileName(profile)}
@@ -393,15 +440,17 @@ export function ActionDialog({
     "expiry",
     "date",
   ];
+  const showField = (field: Field) =>
+    !field.advanced || field.name === "server" || field.name === "username";
   const basic = action.fields
-    .filter((field) => !field.advanced)
+    .filter(showField)
     .sort(
       (a, b) =>
         (order.includes(a.name) ? order.indexOf(a.name) : 99) -
         (order.includes(b.name) ? order.indexOf(b.name) : 99),
     );
   const advanced = action.fields.filter(
-    (field) => field.advanced && field.name !== "confirm",
+    (field) => !showField(field) && field.name !== "confirm",
   );
   return (
     <dialog
@@ -426,15 +475,59 @@ export function ActionDialog({
           ×
         </button>
       </header>
+      <section className="desk-command-context">
+        {description && <p>{description}</p>}
+        <p>{action.mutation ? operator.appliesChanges : operator.readsStatus}</p>
+        {selectedServer && (autoStarted.current || plan) && (
+          <p>
+            <strong>{t.server}</strong> · {selectedServer.name}
+            {action.fields.some((field) => field.name === "profile") &&
+              (values.profile || selectedServer.primaryProfile) && (
+                <> · {profileName(values.profile || selectedServer.primaryProfile)}</>
+              )}
+          </p>
+        )}
+        {action.id === "deploy" && workerVersion && (
+          <p><strong>{operator.workerVersion}</strong> · {workerVersion}</p>
+        )}
+        {action.id === "server.set-xray-version" && !succeeded && selectedServer?.xrayVersion && (
+          <p><strong>{operator.desiredXray}</strong> · {selectedServer.xrayVersion}</p>
+        )}
+        {action.id === "deploy" && plan?.targets[0]?.xrayImage && (
+          <p><strong>{operator.plannedXrayImage}</strong> · <code>{plan.targets[0].xrayImage}</code></p>
+        )}
+        <div className="desk-command-preview">
+          <strong>{operator.currentCommand}</strong>
+          <code>{preview}</code>
+          {preview.includes("<") && <small>{operator.placeholders}</small>}
+          {separateDeploy && (
+            <>
+              <strong>{operator.nextCommand}</strong>
+              <code>{deployCommand(selectedServer?.name ?? args[0])}</code>
+            </>
+          )}
+        </div>
+        <details>
+          <summary>{operator.cli}</summary>
+          {action.description && description !== action.description && <p>{action.description}</p>}
+          <code>{commandHelp(action)}</code>
+        </details>
+        {stages.length > 0 && (
+          <details open={plan !== null && !jobId}>
+            <summary>{operator.stages}</summary>
+            <ol>{stages.map((stage) => <li key={stage}>{stage}</li>)}</ol>
+          </details>
+        )}
+      </section>
       {!succeeded && error !== null && (
         <div className="desk-alert danger" role="alert">
           <p>{errorMessage(error, language)}</p>
-          <details>
-            <summary>{t.details}</summary>
-            <code>
-              {error instanceof Error ? error.message : "OPERATION_UNAVAILABLE"}
-            </code>
-          </details>
+          {diagnosticCode(error) && (
+            <details>
+              <summary>{t.details}</summary>
+              <code>{diagnosticCode(error)}</code>
+            </details>
+          )}
         </div>
       )}
       {!plan && !autoStarted.current && (
@@ -465,7 +558,7 @@ export function ActionDialog({
       {plan && !jobId && !autoStarted.current && (
         <>
           <div className="desk-form">
-            <p>{t.reviewHint}</p>
+            {action.id !== "server.set-xray-version" && <p>{t.reviewHint}</p>}
             {plan.stopOnFailure && <p>{uiCopy(language).haApplyHint}</p>}
             {["user.add", "user.subscription.create"].includes(action.id) && !Number(values["quota-bytes"]) && (
               <p>
@@ -537,7 +630,7 @@ export function ActionDialog({
               }
               onClick={() => void apply()}
             >
-              {busy ? t.preparing : t.confirm}
+              {busy ? t.preparing : action.id === "server.set-xray-version" ? operator.saveXray : t.confirm}
             </button>
           </footer>
         </>
@@ -545,24 +638,21 @@ export function ActionDialog({
       {autoStarted.current && !jobId && (
         <div className="desk-form" role="status">
           {t.preparing}
+          <progress aria-label={t.preparing} />
         </div>
       )}
       {jobId && (
         <>
           <div className="desk-form" aria-live="polite">
-            <h3>
-              {terminal
-                ? succeeded
-                  ? t.succeeded
-                  : t.operationPartial
-                : t.running}
-            </h3>
-            {terminal && !succeeded && job.code && (
+            <h3>{job ? operationLabel(job.state, language, job.code) : t.queued}</h3>
+            {updatesUnavailable && !terminal && <p>{operator.jobs}</p>}
+            {job ? <JobProgress job={job} language={language} showState={false} /> : <progress aria-label={t.queued} />}
+            {terminal && !succeeded && failureCode && (
               <div className="desk-alert danger">
-                <p>{errorMessage(new Error(job.code), language)}</p>
+                <p>{errorMessage(new Error(failureCode), language)}</p>
                 <details>
                   <summary>{t.details}</summary>
-                  <code>{job.code}</code>
+                  <code>{failureCode}</code>
                 </details>
               </div>
             )}
@@ -575,7 +665,7 @@ export function ActionDialog({
                     className={`status-dot ${step.state === "succeeded" ? "ok" : step.state === "blocked" ? "neutral" : step.code ? "danger" : "warn"}`}
                   />
                   <strong>{step.target.name}</strong>
-                  <span>{operationLabel(step.state, language, step.code)}</span>
+                  <span>{progressStepLabel(job, step, language)}</span>
                   {step.code && (
                     <details>
                       <summary>{t.details}</summary>
@@ -609,18 +699,14 @@ export function ActionDialog({
                 </button>
               </>
             )}
-            {result?.text && (
-              <details open={!(plan?.mutation ?? action.mutation)}>
-                <summary>{t.output}</summary>
-                <pre>{result.text}</pre>
-              </details>
-            )}
+            {result && <OperationOutput result={result} action={action.id} language={language} />}
+            {resultFailed && <p>{operator.fetchResultError}</p>}
           </div>
           <footer>
             {!terminal && job?.cancellable && (
               <button
                 className="button"
-                onClick={() => void desk.cancel(jobId).then(onStarted)}
+                onClick={() => void desk.cancel(jobId).then(() => onStarted()).catch(setError)}
               >
                 {t.cancel}
               </button>
@@ -643,6 +729,7 @@ export function ActionDialog({
                   setPlan(null);
                   setJobId("");
                   setResult(null);
+                  setResultFailed(false);
                   key.current = requestKey();
                 }}
               >
@@ -651,9 +738,15 @@ export function ActionDialog({
             )}
             {terminal && !succeeded && (
               <button className="button" disabled={busy} onClick={() => void resume()}>
-                {job?.code === "STALE_PLAN" ? t.review : t.resume}
+                {job?.code === "STALE_PLAN" ? t.review : repeatableCheck ? operator.runAgain : t.resume}
               </button>
             )}
+            {succeeded && action.id === "server.set-xray-version" && selectedServer && (
+              <button className="button" onClick={() => onReviewDeploy(selectedServer.name)}>
+                {operator.reviewDeploy}
+              </button>
+            )}
+            <button className="button" onClick={onViewActivity}>{operator.activity}</button>
             <button className="button primary" onClick={onClose}>
               {t.close}
             </button>

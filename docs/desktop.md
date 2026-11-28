@@ -51,7 +51,7 @@ Development artifacts are available for 30 days.
 
 ## Everyday actions
 
-- **Overview:** open a server, user, connection problem or recent operation.
+- **Overview:** add a user or server, run server diagnostics, or check a user’s VPN profile. Open a server or user for its details.
 - **Users:** select **Add user**, enter a name and optional quota/end date,
   review every enabled server, then apply. Open a user to change access or
   explicitly reveal a connection link and QR. Search covers the whole loaded
@@ -61,9 +61,16 @@ Development artifacts are available for 30 days.
   registration and installation. Existing SSH-agent keys are supported. The
   account needs passwordless sudo. Use a supported Linux host with a domain
   pointing to it. Server details expose update, restart, logs and backups;
-  less common actions are under **More actions**, grouped by purpose with a search field. Settings offers the complete searchable command catalog.
-- **Activity:** inspect operation progress and per-server results, check history
-  and diagnostic jobs. A partial change retains completed steps. Resume
+  less common actions are under **More actions**. Action dialogs show CLI help and a review of the target before changes are applied. Settings offers the complete searchable command catalog.
+- **Activity:** inspect per-server steps, open available operation output, and see check history.
+  The status bar follows operations as you move between pages.
+
+On a configured server, **Change desired Xray version** saves a local image
+tag. **Deploy OVPN release and configuration** applies the saved configuration
+and matching worker runtime assets over SSH. Review each operation separately.
+The deployment review shows the worker version, the Xray image from the deployment plan, backup,
+validation, and service checks. **Connection methods** lists configured
+profiles. Connection checks provide separate evidence of access. A partial change retains completed steps. Resume
   reconciles interrupted user changes; other interrupted writes require a new
   reviewed plan. A changed workspace also requires a fresh review.
 

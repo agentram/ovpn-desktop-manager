@@ -55,6 +55,7 @@ test("context menus exclude unrelated global actions and keep role-specific cont
     { id: "server.backend.attach", area: "servers" },
     { id: "server.ha-apply", area: "servers" },
     { id: "server.logs", area: "servers" },
+    { id: "server.set-xray-version", area: "servers" },
     { id: "user.add", area: "users" },
     { id: "user.disable", area: "users" },
     { id: "user.enable", area: "users" },
@@ -63,12 +64,15 @@ test("context menus exclude unrelated global actions and keep role-specific cont
     contextualActions(catalog, undefined, { role: "vpn" } as Server).map(
       (a) => a.id,
     ),
-    ["server.logs"],
+    ["server.logs", "server.set-xray-version"],
   );
   assert.ok(
     contextualActions(catalog, undefined, proxy).some(
       (a) => a.id === "server.ha-apply",
     ),
+  );
+  assert.ok(
+    contextualActions(catalog, undefined, proxy).every((a) => a.id !== "server.set-xray-version"),
   );
   assert.deepEqual(
     contextualActions(catalog, {

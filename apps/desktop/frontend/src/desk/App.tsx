@@ -6,12 +6,17 @@ import type { Action, Job, Snapshot } from "./api";
 import { ServerWizard } from "./ServerWizard";
 import { ActionBrowser } from "./ActionBrowser";
 import { uiCopy } from "./uiCopy";
+import { actionValues, diagnosticCode, operatorCopy } from "./operator";
+import { QuickActions } from "./QuickActions";
+import { OperationsRail } from "./OperationStatus";
 import { toolName } from "./toolModel";
 import { ActionDialog } from "./ActionDialog";
 import type { Selection } from "./ActionDialog";
 import { Activity, Detail, Overview, Servers, Users } from "./components";
 import { actionName, errorMessage, messages } from "./i18n";
 import type { Language } from "./i18n";
+
+type ReadSource = "inventory" | "catalog" | "telemetry" | "history" | "jobs";
 
 type View = "overview" | "users" | "servers" | "activity";
 function preference(key: string, fallback: string): string {
@@ -39,16 +44,22 @@ export function App() {
   const [observation, setObservation] = useState(emptyObserver);
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [busy, setBusy] = useState(true);
+  const [readErrors, setReadErrors] = useState<Partial<Record<ReadSource, unknown>>>({});
+  const [snapshotReady, setSnapshotReady] = useState(false);
+  const [inventoryReady, setInventoryReady] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [detail, setDetail] = useState<{ user?: User; server?: Server } | null>(
     null,
   );
   const [version, setVersion] = useState("");
+  const [workerVersion, setWorkerVersion] = useState("");
   const mounted = useRef(true);
-  const refreshRunning = useRef(false);
+  const pendingReads = useRef(new Set<ReadSource>());
+  const jobRevision = useRef(0);
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const t = messages(language);
+  const operator = operatorCopy(language);
   useEffect(() => {
     document.documentElement.lang = language;
     try {
@@ -65,9 +76,24 @@ export function App() {
     if (settings) settingsDialog.current?.showModal();
     else settingsDialog.current?.close();
   }, [settings]);
-  const refresh = useCallback(async () => {
-    if (refreshRunning.current) return;
-    refreshRunning.current = true;
+  const read = useCallback(async (source: ReadSource, task: () => Promise<void>) => {
+    if (pendingReads.current.has(source)) return;
+    pendingReads.current.add(source);
+    try {
+      await task();
+      if (mounted.current) setReadErrors((current) => {
+        if (!(source in current)) return current;
+        const next = { ...current };
+        delete next[source];
+        return next;
+      });
+    } catch (failure) {
+      if (mounted.current) setReadErrors((current) => ({ ...current, [source]: failure }));
+    } finally {
+      pendingReads.current.delete(source);
+    }
+  }, []);
+  const refresh = useCallback(() => read("inventory", async () => {
     try {
       let cursor = "";
       const nodes: Server[] = [];
@@ -86,65 +112,63 @@ export function App() {
       if (mounted.current) {
         setServers(nodes);
         setUsers(people);
-        setError(null);
+        setInventoryReady(true);
       }
-    } catch (error) {
-      if (mounted.current) setError(error);
     } finally {
-      refreshRunning.current = false;
       if (mounted.current) setBusy(false);
     }
-  }, []);
-  const refreshJobs = useCallback(async () => {
-    try {
-      const next = await desk.jobs();
-      if (mounted.current) setJobs(next);
-    } catch {}
-  }, []);
+  }), [read]);
+  const refreshCatalog = useCallback(() => read("catalog", async () => {
+    const next = await desk.catalog();
+    if (mounted.current) setCatalog(next);
+    void backend.hello().then(({ engineVersion }) => {
+      if (mounted.current) setWorkerVersion(engineVersion);
+    }).catch(() => {
+      if (mounted.current) setWorkerVersion("");
+    });
+  }), [read]);
+  const refreshJobs = useCallback(() => read("jobs", async () => {
+    const revision = jobRevision.current;
+    const next = await desk.jobs();
+    if (mounted.current && revision === jobRevision.current) setJobs(next);
+  }), [read]);
+  const refreshSnapshot = useCallback(() => read("telemetry", async () => {
+    const next = await desk.snapshot();
+    if (mounted.current) {
+      setSnapshot(next);
+      setSnapshotReady(true);
+    }
+  }), [read]);
+  const refreshHistory = useCallback(() => read("history", async () => {
+    const next = await observerBackend.status();
+    if (mounted.current) setObservation(next);
+  }), [read]);
+  const retry = {
+    inventory: refresh,
+    catalog: refreshCatalog,
+    jobs: refreshJobs,
+    telemetry: refreshSnapshot,
+    history: refreshHistory,
+  };
   useEffect(() => {
     mounted.current = true;
-    Promise.all([backend.hello(), backend.appVersion()])
-      .then(([, appVersion]) => {
-        if (mounted.current) setVersion(appVersion);
-      })
-      .catch(setError);
-    desk
-      .catalog()
-      .then((value) => {
-        if (mounted.current) setCatalog(value);
-      })
-      .catch(setError);
-    void refresh();
-    const inventory = setInterval(() => void refresh(), 30000);
-    const changes = setInterval(() => void refreshJobs(), 2000);
-    let polling = false;
-    async function poll() {
-      if (polling) return;
-      polling = true;
-      try {
-        const [next, history] = await Promise.all([
-          desk.snapshot(),
-          observerBackend.status(),
-        ]);
-        if (mounted.current) setObservation(history);
-        if (mounted.current) setSnapshot(next);
-      } catch (error) {
-        if (mounted.current) {
-          setSnapshot((old) => ({ ...old, running: false }));
-          setError(error);
-        }
-      } finally {
-        polling = false;
-      }
-    }
-    void poll();
-    void refreshJobs();
-    const readings = setInterval(() => void poll(), 5000);
+    void backend.appVersion().then((appVersion) => {
+      if (mounted.current) setVersion(appVersion);
+    }).catch(() => {});
+    const refreshWorkspace = () => {
+      void refresh();
+      void refreshCatalog();
+      void refreshJobs();
+      void refreshSnapshot();
+      void refreshHistory();
+    };
+    refreshWorkspace();
+    const inventory = setInterval(refresh, 30000);
+    const changes = setInterval(refreshJobs, 2000);
+    const readings = setInterval(refreshSnapshot, 5000);
+    const history = setInterval(refreshHistory, 5000);
     function wake() {
-      if (document.visibilityState === "visible") {
-        void poll();
-        void refresh();
-      }
+      if (document.visibilityState === "visible") refreshWorkspace();
     }
     document.addEventListener("visibilitychange", wake);
     return () => {
@@ -152,13 +176,24 @@ export function App() {
       clearInterval(inventory);
       clearInterval(changes);
       clearInterval(readings);
+      clearInterval(history);
       document.removeEventListener("visibilitychange", wake);
     };
-  }, [refresh, refreshJobs]);
-  const completed = jobs.map((job) => `${job.id}/${job.state}`).join("|");
+  }, [refresh, refreshCatalog, refreshJobs, refreshSnapshot, refreshHistory]);
+  const completed = jobs
+    .filter((job) => job.finishedAt)
+    .map((job) => `${job.id}/${job.finishedAt}`)
+    .join("|");
   useEffect(() => {
-    void refresh();
+    if (completed) void refresh();
   }, [completed, refresh]);
+  function onJobChange(job?: Job) {
+    if (job) {
+      jobRevision.current++;
+      setJobs((old) => [job, ...old.filter((item) => item.id !== job.id)]);
+    }
+    void refreshJobs();
+  }
   function choose(
     id: string,
     values: Record<string, string> = {},
@@ -171,11 +206,26 @@ export function App() {
     const action = catalog.find((action) => action.id === id);
     if (!action) return;
     setDetail(null);
-    setSelection({ action, values, arguments: args });
+    setSelection({ action, values: actionValues(action, values), arguments: args });
   }
   async function configure(enabled: boolean) {
+    setError(null);
     try {
       setSnapshot(await desk.configure(enabled));
+      void refreshSnapshot();
+    } catch (error) {
+      setError(error);
+    }
+  }
+  async function installTool(engine: string) {
+    setError(null);
+    try {
+      const started = await observerBackend.install(engine);
+      setObservation((current) => ({
+        ...current,
+        jobs: [started, ...current.jobs.filter((job) => job.id !== started.id)],
+      }));
+      void refreshHistory();
     } catch (error) {
       setError(error);
     }
@@ -183,8 +233,13 @@ export function App() {
   function onAction(value: Selection) {
     setDetail(null);
     setSettings(false);
-    setSelection(value);
+    setSelection({ ...value, values: actionValues(value.action, value.values) });
   }
+  const visibleSnapshot = "telemetry" in readErrors ? { ...snapshot, running: false } : snapshot;
+  const isQuickActionAvailable = (id: string) =>
+    catalog.some((action) => action.id === id) &&
+    (id === "server.add" || (servers.some((server) => server.enabled) &&
+      (id !== "user.probe" || users.length > 0)));
   const title = view === "overview" ? t.welcome : t[view];
   return (
     <div className="desk-shell">
@@ -237,20 +292,26 @@ export function App() {
           <button
             className="button"
             disabled={busy}
-            onClick={() => void refresh()}
+            onClick={() => {
+              void refresh();
+              void refreshCatalog();
+              void refreshSnapshot();
+              void refreshHistory();
+              void refreshJobs();
+            }}
           >
             {t.refresh}
           </button>
         </header>
+        <OperationsRail jobs={jobs} tools={observation.jobs} language={language} onActivity={() => setView("activity")} />
         <main className="desk-main">
           <div className="desk-heading">
             <div>
-              <p className="eyebrow">OVPN</p>
               <h1>{title}</h1>
               {view === "overview" && <p>{t.intro}</p>}
             </div>
             <div className="desk-heading-actions">
-              {view === "servers" || servers.length === 0 ? (
+              {view === "servers" ? (
                 <button
                   className="button primary"
                   disabled={!catalog.length}
@@ -271,7 +332,7 @@ export function App() {
                   <button className="button" onClick={() => choose("user.add")}>{t.addUser}</button>
                 </>
               ) : (
-                view !== "activity" && (
+                view === "users" && (
                   <button
                     className="button primary"
                     disabled={!catalog.length || !servers.length}
@@ -284,51 +345,46 @@ export function App() {
             </div>
           </div>
           {error !== null && (
-            <div className="desk-alert danger" role="alert">
-              <p>{errorMessage(error, language)}</p>
-              <details>
-                <summary>{t.details}</summary>
-                <code>
-                  {error instanceof Error
-                    ? error.message
-                    : "WORKSPACE_UNAVAILABLE"}
-                </code>
-              </details>
-            </div>
+            <p className="desk-alert danger" role="alert">{errorMessage(error, language)}</p>
           )}
-          <section
-            className={`desk-monitor-banner ${snapshot.enabled ? "enabled" : ""}`}
-          >
-            <div>
-              <span
-                className={`status-dot ${snapshot.running && snapshot.enabled ? "ok" : "neutral"}`}
-              />
-              <strong>
-                {snapshot.enabled && snapshot.running
-                  ? t.autoRunning
-                  : t.autoPaused}
-              </strong>
-              <small>
-                {snapshot.enabled
-                  ? `${t.coverage} ${snapshot.checked} / ${snapshot.total}`
-                  : t.autoHint}
-              </small>
-            </div>
-            <button
-              className="button"
-              onClick={() => void configure(!snapshot.enabled)}
-            >
-              {snapshot.enabled ? t.pauseAuto : t.enableAuto}
-            </button>
-          </section>
-          {busy ? (
-            <p role="status">{t.preparing}</p>
+          {(["inventory", "catalog", "telemetry", "jobs", "history"] as const)
+            .filter((source) => source in readErrors && (source !== "history" || view === "activity" || settings))
+            .map((source) => (
+              <div className="desk-alert desk-read-notice" role="status" key={source}>
+                <div>
+                  <p>{operator[source]}</p>
+                  {diagnosticCode(readErrors[source]) && <code>{diagnosticCode(readErrors[source])}</code>}
+                </div>
+                <button className="button" onClick={() => void retry[source]()}>{operator.tryAgain}</button>
+              </div>
+            ))}
+          {view === "overview" && (
+            <QuickActions language={language} isAvailable={isQuickActionAvailable} onChoose={choose} />
+          )}
+          {snapshotReady && (
+            <section className={`desk-monitor-banner ${snapshot.enabled ? "enabled" : ""}`}>
+              <div>
+                <span className={`status-dot ${visibleSnapshot.running && snapshot.enabled ? "ok" : "neutral"}`} />
+                <strong>
+                  {"telemetry" in readErrors || (snapshot.enabled && !snapshot.running)
+                    ? t.unknown
+                    : snapshot.enabled ? t.autoRunning : t.autoPaused}
+                </strong>
+                <small>{snapshot.enabled ? `${t.coverage} ${snapshot.checked} / ${snapshot.total}` : t.autoHint}</small>
+              </div>
+              <button className="button" onClick={() => void configure(!snapshot.enabled)}>
+                {snapshot.enabled ? t.pauseAuto : t.enableAuto}
+              </button>
+            </section>
+          )}
+          {!inventoryReady && view !== "activity" ? (
+            busy && <p role="status">{operator.startDetails}…</p>
           ) : view === "overview" ? (
             <Overview
               language={language}
               servers={servers}
               users={users}
-              snapshot={snapshot}
+              snapshot={visibleSnapshot}
               jobs={jobs}
               onView={setView}
               onUser={(user) => setDetail({ user })}
@@ -339,7 +395,7 @@ export function App() {
               language={language}
               users={users}
               servers={servers}
-              snapshot={snapshot}
+              snapshot={visibleSnapshot}
               onOpen={(user) => setDetail({ user })}
               onAdd={() => choose("user.add")}
             />
@@ -347,7 +403,7 @@ export function App() {
             <Servers
               language={language}
               servers={servers}
-              snapshot={snapshot}
+              snapshot={visibleSnapshot}
               onOpen={(server) => setDetail({ server })}
               onAdd={() =>
                 choose("server.add", { "ssh-user": "root", "ssh-identity": "" })
@@ -365,9 +421,9 @@ export function App() {
           )}
         </main>
         <footer className="desk-footer">
-          <span>{snapshot.enabled ? t.checkInfo : t.autoPaused}</span>
+          <span>{snapshotReady && (snapshot.enabled ? t.checkInfo : t.autoPaused)}</span>
           <span>
-            {snapshot.active
+            {visibleSnapshot.running && snapshot.active
               ? `${snapshot.active} ${t.checking}`
               : `OVPN Desk ${version}`}
           </span>
@@ -386,6 +442,7 @@ export function App() {
             setView("activity");
             void refreshJobs();
           }}
+          onStarted={onJobChange}
           onChanged={() => {
             void refresh();
             void refreshJobs();
@@ -400,17 +457,21 @@ export function App() {
           servers={servers}
           users={users}
           jobs={jobs}
+          updatesUnavailable={"jobs" in readErrors}
+          workerVersion={workerVersion}
+          onReviewDeploy={(server) => choose("deploy", {}, [server])}
           onClose={() => {
             setSelection(null);
             void refresh();
           }}
           onShare={(username) =>
-            choose("user.link", {
-              username,
-              server: servers.find((node) => node.enabled)?.name ?? "",
-            })
+            choose("user.link", { username })
           }
-          onStarted={() => void refreshJobs()}
+          onStarted={onJobChange}
+          onViewActivity={() => {
+            setSelection(null);
+            setView("activity");
+          }}
         />
       )}
       {detail && (
@@ -418,9 +479,10 @@ export function App() {
           language={language}
           {...detail}
           servers={servers}
-          snapshot={snapshot}
+          snapshot={visibleSnapshot}
           catalog={catalog}
           onAction={onAction}
+          onRefresh={() => void refreshSnapshot()}
           onClose={() => setDetail(null)}
         />
       )}
@@ -490,17 +552,13 @@ export function App() {
             <div className="desk-detail-actions">
               <button
                 className="button"
-                onClick={() =>
-                  void observerBackend.install("checker").catch(setError)
-                }
+                onClick={() => void installTool("checker")}
               >
                 {t.installChecker}
               </button>
               <button
                 className="button"
-                onClick={() =>
-                  void observerBackend.install("knife").catch(setError)
-                }
+                onClick={() => void installTool("knife")}
               >
                 {t.installKnife}
               </button>

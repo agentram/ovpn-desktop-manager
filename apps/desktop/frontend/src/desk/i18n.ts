@@ -1,4 +1,5 @@
 import { uiCopy } from "./uiCopy.ts";
+import { operatorCopy } from "./operator.ts";
 import { actionLabels } from "./actionLabels.ts";
 export type Language = "en" | "ru" | "zh";
 const en = {
@@ -620,6 +621,7 @@ export function errorMessage(error: unknown, language: Language): string {
   if (text.includes("USER_ASSIGNMENT_CONFLICT")) return t.assignmentConflict;
   if (text.includes("STALE_PLAN")) return t.stalePlan;
   if (text.includes("WORKSPACE_BUSY")) return t.busy;
+  if (text.includes("RUNTIME_ASSET_UNAVAILABLE")) return operatorCopy(language).runtimeAssetsUnavailable;
   if (text.includes("WORKER")) return t.workerError;
   if (text.includes("OPERATION_UNAVAILABLE")) return t.operationUnavailable;
   return t.operationError;
@@ -683,10 +685,11 @@ export function actionName(
     "user.invite": t.code,
     "user.subscription.publish": t.publish,
     "server.init": t.install,
-    deploy: t.update,
+    deploy: operatorCopy(language).reviewServer,
+    "server.set-xray-version": operatorCopy(language).setXray,
     restart: t.restart,
     "server.logs": t.logs,
-    doctor: t.doctor,
+    doctor: operatorCopy(language).runDoctor,
     "server.backup": t.backup,
     "server.restore": t.restore,
     "server.cleanup": t.deleteServer,
@@ -712,6 +715,7 @@ export function operationLabel(
     return uiCopy(language).dependencyBlocked;
   if (state === "blocked") return t.busy;
   if (state === "partial") return t.operationPartial;
+  if (state === "recovery_required") return t.recover;
   if (state === "completed") return t.succeeded;
   return (t as Record<string, string>)[state] ?? t.recover;
 }

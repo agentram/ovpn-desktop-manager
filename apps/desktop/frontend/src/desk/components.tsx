@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Server, User, Observation, ObservationJob } from "../api";
 import { desk } from "./api";
-import type { Action, Job, Route, Snapshot, UserLive } from "./api";
+import type { Action, Job, Result, Route, Snapshot, UserLive } from "./api";
 import type { Language } from "./i18n";
 import { actionName, messages, profileName, operationLabel } from "./i18n";
 import {
@@ -19,6 +19,8 @@ import { HighAvailability } from "./HighAvailability";
 import { toolName, toolJobLabel, toolJobState } from "./toolModel";
 import { serverSignal } from "./haModel";
 import type { Selection } from "./ActionDialog";
+import { actionDescription, activeOperation, commandHelp, operatorCopy } from "./operator";
+import { JobProgress, OperationOutput, progressStepLabel } from "./OperationStatus";
 
 export function Signal({
   text,
@@ -177,7 +179,7 @@ export function Overview({
                     </small>
                   </span>
                   <Signal
-                    text={{ ...t, ...uiCopy(language) }[status.key]}
+                    text={{ ...t, ...uiCopy(language), ...operatorCopy(language) }[status.key]}
                     tone={state}
                   />
                 </button>
@@ -434,7 +436,7 @@ export function Servers({
             <div>
               <span className="desk-server-symbol">▤</span>
               <Signal
-                text={{ ...t, ...uiCopy(language) }[status.key]}
+                text={{ ...t, ...uiCopy(language), ...operatorCopy(language) }[status.key]}
                 tone={status.tone}
               />
             </div>
@@ -479,7 +481,21 @@ export function Activity({
   onRefresh: () => void;
 }) {
   const t = messages(language);
+  const operator = operatorCopy(language);
   const [error, setError] = useState("");
+  const [output, setOutput] = useState<{ id: string; result?: Result; failed?: boolean }>();
+  const resultDialog = useRef<HTMLDialogElement>(null);
+  async function openResult(id: string) {
+    setOutput({ id });
+    resultDialog.current?.showModal();
+    try {
+      const result = await desk.result(id);
+      setOutput((current) => current?.id === id ? { id, result: { text: result.text, data: result.data } } : current);
+    } catch {
+      setOutput((current) => current?.id === id ? { id, failed: true } : current);
+    }
+  }
+  const resultJob = jobs.find((job) => job.id === output?.id);
   if (!jobs.length && !history.length && !toolJobs.length)
     return <Empty title={t.activity} body={t.noActivity} />;
   return (
@@ -505,7 +521,7 @@ export function Activity({
                 </td>
                 <td>
                   <Signal
-                    text={operationLabel(job.state, language)}
+                    text={operationLabel(job.state, language, job.code)}
                     tone={
                       job.state === "succeeded"
                         ? "ok"
@@ -522,6 +538,7 @@ export function Activity({
                             : "neutral"
                     }
                   />
+                  {activeOperation(job) && <JobProgress job={job} language={language} />}
                   {job.code && (
                     <details>
                       <summary>{t.details}</summary>
@@ -538,7 +555,7 @@ export function Activity({
                       <span>
                         {step.target.name}
                         <small>
-                          {operationLabel(step.state, language, step.code)}
+                          {progressStepLabel(job, step, language)}
                         </small>
                       </span>
                     </div>
@@ -546,7 +563,10 @@ export function Activity({
                 </td>
                 <td className="small-time">{timestamp(job.startedAt)}</td>
                 <td>
-                  {["running", "queued"].includes(job.state) ? (
+                  {!activeOperation(job) && (
+                    <button className="text-button" onClick={() => void openResult(job.id)}>{operator.viewResult}</button>
+                  )}
+                  {activeOperation(job) ? (
                     job.cancellable && (
                       <button
                         className="text-button"
@@ -581,6 +601,30 @@ export function Activity({
           </tbody>
         </table>
       </div>
+      <dialog
+        ref={resultDialog}
+        className="desk-dialog"
+        onClose={() => setOutput(undefined)}
+      >
+        <header>
+          <h2>{resultJob ? actionName(resultJob.action, resultJob.title, language) : operator.result}</h2>
+          <button className="icon-button" aria-label={t.close} onClick={() => resultDialog.current?.close()}>×</button>
+        </header>
+        <div className="desk-form">
+          {resultJob && (
+            <>
+              <JobProgress job={resultJob} language={language} />
+              {output?.failed || (output?.result && !output.result.text && !output.result.data) ? (
+                <p>{operator.fetchResultError}</p>
+              ) : output?.result ? (
+                <OperationOutput result={output.result} action={resultJob.action} language={language} />
+              ) : (
+                <progress aria-label={t.preparing} />
+              )}
+            </>
+          )}
+        </div>
+      </dialog>
       {toolJobs.length > 0 && (
         <details className="desk-history desk-tool-history">
           <summary>
@@ -716,6 +760,7 @@ export function Detail({
   snapshot,
   catalog,
   onAction,
+  onRefresh,
   onClose,
 }: {
   language: Language;
@@ -725,9 +770,17 @@ export function Detail({
   snapshot: Snapshot;
   catalog: Action[];
   onAction: (selection: Selection) => void;
+  onRefresh: () => void;
   onClose: () => void;
 }) {
   const t = messages(language);
+  const operator = operatorCopy(language);
+  const lastReading = snapshot.servers.find((row) => row.serverId === server?.id);
+  const live = snapshot.running ? lastReading : undefined;
+  const health = server ? serverSignal(server, live) : undefined;
+  const stale = lastReading?.checkedAt && (!snapshot.running || !isRecent(lastReading.checkedAt));
+  const routesPassed = live?.users.reduce((sum, row) => sum + row.routesPassed, 0) ?? 0;
+  const routesTotal = live?.users.reduce((sum, row) => sum + row.routesTotal, 0) ?? 0;
   const ref = useRef<HTMLDialogElement>(null);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [advanced, setAdvanced] = useState(false);
@@ -775,17 +828,12 @@ export function Detail({
     if (server) {
       values.server = server.name;
       values.proxy = server.name;
-    } else if (user) {
-      const node =
-        servers.find(
-          (node) => node.enabled && user.nodeIds?.includes(node.id),
-        ) ??
-        servers.find(
-          (node) =>
-            node.enabled && rows.some((row) => row.serverId === node.id),
-        ) ??
-        servers.find((node) => node.enabled);
-      if (node) values.server = node.name;
+    } else if (user && id === "user.link") {
+      const assigned = servers.filter(
+        (node) => node.enabled && (user.nodeIds?.includes(node.id) ||
+          rows.some((row) => row.serverId === node.id)),
+      );
+      if (assigned.length === 1) values.server = assigned[0].name;
     }
     Object.assign(values, overrides);
     const args = action.arguments.map((field) =>
@@ -800,10 +848,29 @@ export function Detail({
   }
   const primary = user
     ? ["user.link", "user.probe"]
-    : [server?.role === "proxy" ? "server.ha-apply" : "deploy", "doctor"];
+    : server?.role === "proxy" ? ["doctor", "server.ha-apply"] : ["doctor"];
+  const maintenance = server?.role === "proxy" ? ["deploy"] : server ? ["deploy", "server.set-xray-version"] : [];
   const advancedActions = contextualActions(catalog, user, server).filter(
-    (action) => !primary.includes(action.id),
+    (action) => !primary.includes(action.id) && !maintenance.includes(action.id),
   );
+  function actionButton(id: string) {
+    const action = catalog.find((item) => item.id === id);
+    if (!action) return null;
+    const title = actionName(id, action.title, language);
+    const description = actionDescription(action, language);
+    return (
+      <button
+        key={id}
+        aria-label={title}
+        aria-describedby={description ? `context-action-${id}` : undefined}
+        className={`button desk-context-action ${id === "user.link" ? "primary" : ""}`}
+        onClick={() => choose(id)}
+      >
+        <strong>{title}</strong>
+        {description && <small id={`context-action-${id}`}>{description}</small>}
+      </button>
+    );
+  }
   return (
     <dialog ref={ref} className="desk-dialog desk-detail" onCancel={onClose}>
       <header>
@@ -816,21 +883,26 @@ export function Detail({
         </button>
       </header>
       <div className="desk-form">
+        {health && (
+          <section className="desk-server-health">
+            <div>
+              <h3>{operator.serviceState}</h3>
+              <Signal text={{ ...t, ...uiCopy(language), ...operator }[health.key]} tone={health.tone} />
+              <small>
+                {operator.latestReading} · {timestamp(lastReading?.checkedAt)}
+                {stale && <> · {operator.stale}</>}
+              </small>
+            </div>
+            <div>
+              <h3>{operator.connectionChecks}</h3>
+              <strong>{routesTotal ? `${routesPassed} / ${routesTotal}` : "—"}</strong>
+              <small>{t.coverage}</small>
+            </div>
+            <button className="button" onClick={onRefresh}>{operator.tryAgain}</button>
+          </section>
+        )}
         <div className="desk-detail-actions">
-          {primary.map((id) => {
-            const action = catalog.find((action) => action.id === id);
-            return (
-              action && (
-                <button
-                  key={id}
-                  className={`button ${id === "user.link" ? "primary" : ""}`}
-                  onClick={() => choose(id)}
-                >
-                  {actionName(id, action.title, language)}
-                </button>
-              )
-            );
-          })}
+          {primary.map(actionButton)}
           <button
             className="button"
             aria-expanded={advanced}
@@ -839,6 +911,13 @@ export function Detail({
             {uiCopy(language).more} <span aria-hidden>⌄</span>
           </button>
         </div>
+        {server && maintenance.some((id) => catalog.some((action) => action.id === id)) && (
+          <section className="desk-maintenance">
+            <h3>{uiCopy(language).maintenance}</h3>
+            {server.role !== "proxy" && server.xrayVersion && <p>{operator.desiredXray} · <strong>{server.xrayVersion}</strong></p>}
+            <div>{maintenance.map(actionButton)}</div>
+          </section>
+        )}
         {advanced && (
           <ActionBrowser
             actions={advancedActions}
@@ -855,7 +934,19 @@ export function Detail({
             onChoose={choose}
           />
         )}
-        {server && <p>{t.serverSetupHint}</p>}
+        {server && (
+          <div className="desk-service-actions">
+            {health?.tone === "warn" || health?.tone === "danger" ? <p>{operator.healthNext}</p> : null}
+            {["server.test", "server.status", "server.logs"].map((id) => {
+              const action = catalog.find((item) => item.id === id);
+              return action && (
+                <button key={id} className="text-button" title={commandHelp(action)} onClick={() => choose(id)}>
+                  {actionName(id, action.title, language)}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {user?.missingNodes ? (
           <p className="desk-alert warn">{t.missingAssignments}</p>
         ) : null}

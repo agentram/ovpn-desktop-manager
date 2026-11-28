@@ -647,3 +647,310 @@ test("server setup recovers from a rejected SSH key without registering the node
     release();
   }
 });
+
+test("a history failure cannot hide live server data and can be retried from Activity", async ({ page }) => {
+  let historyAvailable = false;
+  let telemetryAvailable = true;
+  const checkedAt = new Date().toISOString();
+  await page.route("**/wails/runtime", async (route) => {
+    const method = route.request().postDataJSON()?.args?.methodName;
+    if (method === "main.DeskService.ObserverStatus" && !historyAvailable) {
+      await route.fulfill({ status: 400, json: { kind: "RuntimeError", message: "WORKER_UNAVAILABLE" } });
+      return;
+    }
+    if (method === "main.DeskService.DeskSnapshot") {
+      await route.fulfill(telemetryAvailable ? {
+        json: {
+          enabled: true, running: true,
+          servers: [{ serverId: "node-1", state: "online", checkedAt, users: [] }],
+          routes: [], total: 3, checked: 2, active: 1,
+        },
+      } : { status: 400, json: { kind: "RuntimeError", message: "WORKER_UNAVAILABLE" } });
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Quick actions" })).toBeVisible();
+  await expect(page.getByText("Connections checked 2 / 3")).toBeVisible();
+  await page.getByRole("navigation").getByRole("button", { name: "Activity", exact: true }).click();
+  const error = page.getByRole("status").filter({ hasText: "Could not refresh diagnostic history." });
+  await expect(error).toBeVisible();
+  historyAvailable = true;
+  await error.getByRole("button", { name: "Retry now" }).click();
+  await expect(error).toHaveCount(0);
+  await expect(page.getByText("Connections checked 2 / 3")).toBeVisible();
+
+  await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+  await page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Primary fixture", exact: true }) }).click();
+  const dialog = page.getByRole("dialog");
+  const timestamp = dialog.getByText(/Last service check/);
+  await expect(timestamp).toBeVisible();
+  const received = await timestamp.textContent();
+  telemetryAvailable = false;
+  await dialog.getByRole("button", { name: "Retry now", exact: true }).click();
+  await expect(timestamp).toHaveText(`${received?.trim()} · Stale`);
+  await expect(dialog.getByText("Agent can reach the Xray API", { exact: true })).toHaveCount(0);
+});
+
+test("opening Activity preserves in-flight progress and shows a failed diagnostic report", async ({ page }) => {
+  const target = { id: "node-1", name: "Primary fixture" };
+  const plan: Plan = {
+    id: "fixture-doctor",
+    action: "doctor",
+    title: "Run server diagnostics",
+    digest: "fixture-digest",
+    targets: [target],
+    mutation: false,
+    destructive: false,
+    createdAt: "2026-01-01T00:00:00Z",
+  };
+  let job: Job | undefined;
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    switch (call?.methodName) {
+      case "main.DeskService.OperationPlan":
+        expect(call.args[0].arguments).toEqual([target.name]);
+        expect(call.args[0].values.json).toBe("true");
+        await route.fulfill({ json: plan });
+        return;
+      case "main.DeskService.OperationStart":
+        job = {
+          id: plan.id, planId: plan.id, action: plan.action, title: plan.title,
+          state: "running", startedAt: plan.createdAt, steps: [{ target, state: "applying" }],
+        };
+        await route.fulfill({ json: job });
+        return;
+      case "main.DeskService.OperationList":
+        await route.fulfill({ json: job ? [job] : [] });
+        return;
+      case "main.DeskService.OperationResult":
+        await route.fulfill({ json: { text: JSON.stringify({ checks: [{ name: "Agent health", status: "fail", message: "API unreachable" }] }) } });
+        return;
+      default:
+        await route.continue();
+    }
+  });
+  await page.goto("/");
+  await page.getByRole("region", { name: "Quick actions" }).getByRole("button", { name: "Run server diagnostics" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("ovpn doctor <server> --json=true", { exact: true })).toBeVisible();
+  await dialog.getByText("CLI command and help", { exact: true }).click();
+  await expect(dialog.getByText("ovpn doctor --help", { exact: true })).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Server", exact: true }).selectOption({ label: target.name });
+  await expect(dialog.getByText("ovpn doctor 'Primary fixture' --json=true", { exact: true })).toBeVisible();
+  await dialog.locator("button[type=submit]").click();
+  await expect(dialog.getByRole("progressbar")).not.toHaveAttribute("value");
+  await expect(dialog.getByText(/Primary fixture · Running command/)).toBeVisible();
+  await dialog.getByRole("button", { name: "View activity", exact: true }).click();
+  const rail = page.getByRole("region", { name: "Latest operation" });
+  await expect(rail).toContainText("Operations in progress");
+  if (!job) throw new Error("No operation started");
+  job = { ...job, state: "failed", code: "APPLY_UNVERIFIED", finishedAt: "2026-01-01T00:00:01Z", steps: [{ target, state: "recovery_required" }] };
+  await expect(rail.getByRole("progressbar")).toHaveAttribute("value", "1");
+  await expect(rail.getByText("Failed", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "View result", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("row", { name: "Agent health Failed API unreachable" })).toBeVisible();
+});
+
+test("failed VPN connection output is readable and a retry replaces it", async ({ page }) => {
+  const target = { id: "node-2", name: "Backup fixture" };
+  const plan: Plan = {
+    id: "fixture-probe",
+    action: "user.probe",
+    title: "Check connection",
+    digest: "fixture-digest",
+    targets: [target],
+    mutation: false,
+    destructive: false,
+    createdAt: "2026-01-01T00:00:00Z",
+  };
+  let job: Job | undefined;
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    switch (call?.methodName) {
+      case "main.DeskService.OperationPlan":
+        expect(call.args[0].action).toBe("user.probe");
+        expect(call.args[0].values).toMatchObject({ server: target.name, username: "bob" });
+        await route.fulfill({ json: plan });
+        return;
+      case "main.DeskService.OperationStart":
+        job = {
+          id: plan.id, planId: plan.id, action: plan.action, title: plan.title,
+          state: "failed", code: "APPLY_UNVERIFIED", startedAt: plan.createdAt,
+          finishedAt: "2026-01-01T00:00:01Z",
+          steps: [{ target, state: "recovery_required" }],
+        };
+        await route.fulfill({ json: job });
+        return;
+      case "main.DeskService.OperationResume":
+        expect(call.args).toEqual([plan.id]);
+        if (!job) throw new Error("Expected an earlier connection check");
+        job = {
+          ...job,
+          state: "succeeded",
+          finishedAt: "2026-01-01T00:00:02Z",
+          steps: [{ target, state: "succeeded" }],
+        };
+        await route.fulfill({ json: job });
+        return;
+      case "main.DeskService.OperationList":
+        await route.fulfill({ json: job ? [job] : [] });
+        return;
+      case "main.DeskService.OperationResult":
+        await route.fulfill({ json: {
+          text: job?.state === "failed" ? "traffic probe failed: TLS_FAILED (103 ms)" : "traffic probe passed: HTTP 200, 10 bytes, 100 ms (TTFB 85 ms)",
+        } });
+        return;
+      default:
+        await route.continue();
+    }
+  });
+  await page.goto("/");
+  await page.getByRole("region", { name: "Quick actions" }).getByRole("button", { name: "Check VPN connection" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Server", exact: true }).selectOption({ label: target.name });
+  await dialog.getByRole("combobox", { name: "User", exact: true }).selectOption("bob");
+  await dialog.locator("button[type=submit]").click();
+  await expect(dialog.getByText("traffic probe failed: TLS_FAILED (103 ms)", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Run again", exact: true }).click();
+  await expect(dialog.getByText(/traffic probe passed: HTTP 200/)).toBeVisible();
+  await expect(dialog.getByText(/TLS_FAILED/)).toHaveCount(0);
+});
+
+async function openPrimaryServer(page: Page) {
+  await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+  await page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Primary fixture", exact: true }) }).click();
+  return page.getByRole("dialog");
+}
+
+test("profile output uses a native table and preserves box drawing at narrow widths", async ({ page }) => {
+  await page.setViewportSize({ width: 490, height: 780 });
+  const target = { id: "node-1", name: "Primary fixture" };
+  const plan: Plan = {
+    id: "fixture-profiles", action: "server.profile.list", title: "Connection methods",
+    digest: "fixture-digest", targets: [target], mutation: false, destructive: false,
+    createdAt: "2026-01-01T00:00:00Z",
+  };
+  const box = `╭${"─".repeat(134)}╮\n│ vless-tcp-tls-selfsni-web ${" ".repeat(105)}│\n╰${"─".repeat(134)}╯`;
+  const profiles = [{
+    name: "vless-tcp-tls-selfsni-web", status: "camouflage", port: 443, enabled: true, primary: true,
+    description: "VLESS over TCP/TLS with HTTPS fallback to an internal web service.",
+  }];
+  let job: Job | undefined;
+  let structured = true;
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    switch (call?.methodName) {
+      case "main.DeskService.OperationPlan":
+        expect(call.args[0].arguments).toEqual([target.name]);
+        await route.fulfill({ json: plan });
+        return;
+      case "main.DeskService.OperationStart":
+        job = {
+          id: plan.id, planId: plan.id, action: plan.action, title: plan.title, state: "succeeded",
+          startedAt: plan.createdAt, finishedAt: "2026-01-01T00:00:01Z",
+          steps: [{ target, state: "succeeded" }],
+        };
+        await route.fulfill({ json: job });
+        return;
+      case "main.DeskService.OperationList":
+        await route.fulfill({ json: job ? [job] : [] });
+        return;
+      case "main.DeskService.OperationResult":
+        await route.fulfill({ json: { text: box, ...(structured ? { data: { profiles } } : {}) } });
+        return;
+      default:
+        await route.continue();
+    }
+  });
+  await page.goto("/");
+  const openProfileList = async () => {
+    let dialog = await openPrimaryServer(page);
+    await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+    await dialog.getByRole("searchbox").fill("server.profile.list");
+    await dialog.getByRole("button", { name: "Connection methods", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    return dialog;
+  };
+  const dialog = await openProfileList();
+  await expect(dialog.getByText("ovpn server profile list 'Primary fixture'", { exact: true })).toBeVisible();
+  const table = dialog.getByRole("table", { name: "Configured profiles" });
+  await expect(table.getByRole("row").filter({ hasText: "vless-tcp-tls-selfsni-web" })).toContainText("Primary");
+  await expect(table.getByRole("columnheader", { name: "Port" })).toBeVisible();
+  await expect(dialog.locator("pre")).toBeHidden();
+  const layout = await table.evaluate((element) => ({
+    tableFits: element.getBoundingClientRect().right <= element.closest("dialog")!.getBoundingClientRect().right,
+    dialogFits: element.closest("dialog")!.scrollWidth <= element.closest("dialog")!.clientWidth,
+  }));
+  expect(layout).toEqual({ tableFits: true, dialogFits: true });
+  await dialog.screenshot({ path: test.info().outputPath("narrow-configured-profiles.png") });
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+
+  structured = false;
+  await openProfileList();
+  const fallback = dialog.locator("pre");
+  await expect(fallback).toHaveText(box);
+  await expect(dialog.getByRole("checkbox", { name: "Wrap lines" })).not.toBeChecked();
+  await expect(fallback).toHaveCSS("white-space", "pre");
+  const { contained, horizontalScroll } = await fallback.evaluate((element) => ({
+    contained: element.getBoundingClientRect().right <= element.closest("dialog")!.getBoundingClientRect().right,
+    horizontalScroll: element.scrollWidth > element.clientWidth,
+  }));
+  expect(contained).toBe(true);
+  expect(horizontalScroll).toBe(true);
+});
+
+test("maintenance reviews a local Xray setting and a separate remote deploy without applying either", async ({ page }) => {
+  const target = { id: "node-1", name: "Primary fixture" };
+  const reviewed: { action: string; arguments: string[] }[] = [];
+  let started = 0;
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    if (call?.methodName === "main.DeskService.OperationPlan") {
+      const request = call.args[0];
+      reviewed.push({ action: request.action, arguments: request.arguments });
+      await route.fulfill({ json: {
+        id: request.action, action: request.action, title: request.action, digest: "fixture-digest",
+        targets: request.action === "deploy" ? [{ ...target, xrayImage: "ghcr.io/xtls/xray-core:26.7.28" }] : [target],
+        mutation: true, destructive: false, createdAt: "2026-01-01T00:00:00Z",
+      } satisfies Plan });
+      return;
+    }
+    if (call?.methodName === "main.DeskService.OperationStart") {
+      started++;
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto("/");
+  let dialog = await openPrimaryServer(page);
+  await dialog.getByRole("button", { name: "Change desired Xray version", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "version", exact: true }).fill("26.7.28");
+  await expect(dialog.getByText("ovpn server set-xray-version 'Primary fixture' 26.7.28", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Separate next operation", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("ovpn deploy 'Primary fixture'", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Review changes", exact: true }).click();
+  await expect(dialog.getByText("Back up the local workspace.", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Save desired version", exact: true })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
+  dialog = await openPrimaryServer(page);
+  await dialog.getByRole("button", { name: "Deploy OVPN release and configuration", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("ovpn deploy 'Primary fixture'", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/Matched OVPN worker/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Review changes", exact: true }).click();
+  await expect(dialog.getByText("ghcr.io/xtls/xray-core:26.7.28", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/26\.4\.1/)).toHaveCount(0);
+  await expect(dialog.getByText("Create and verify backups.", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Check that the agent can reach the Xray API.", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Apply changes", exact: true })).toBeEnabled();
+  expect(reviewed).toEqual([
+    { action: "server.set-xray-version", arguments: [target.name, "26.7.28"] },
+    { action: "deploy", arguments: [target.name] },
+  ]);
+  expect(started).toBe(0);
+});

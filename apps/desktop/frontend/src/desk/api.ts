@@ -29,7 +29,7 @@ export interface Plan {
   action: string;
   title: string;
   digest: string;
-  targets: { id: string; name: string }[];
+  targets: { id: string; name: string; xrayImage?: string }[];
   destructive: boolean;
   stopOnFailure?: boolean;
   mutation: boolean;

@@ -25,10 +25,12 @@ export function poolSignal(server: Server, ha?: HAStatus) {
 export function serverSignal(server: Server, live?: ServerLive) {
   if (!server.enabled || !isRecent(live?.checkedAt))
     return { tone: "neutral", key: "unknown" } as const;
-  if (["unreachable", "failed"].includes(live?.state ?? ""))
-    return { tone: "danger", key: "nodeUnavailable" } as const;
+  if (live?.state === "unreachable")
+    return { tone: "warn", key: "agentUnavailable" } as const;
+  if (live?.state === "failed")
+    return { tone: "danger", key: "xrayUnavailable" } as const;
   if (live?.state !== "online")
     return { tone: "neutral", key: "unknown" } as const;
   if (server.role === "proxy") return poolSignal(server, live.ha);
-  return { tone: "ok", key: "works" } as const;
+  return { tone: "ok", key: "xrayReady" } as const;
 }

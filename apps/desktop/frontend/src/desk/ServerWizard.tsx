@@ -6,6 +6,7 @@ import type { ActionRequest, Job, Result } from "./api";
 import { errorMessage, messages } from "./i18n";
 import type { Language } from "./i18n";
 import { requestKey } from "./model";
+import { JobProgress } from "./OperationStatus";
 
 // The wizard sends the same structured plans used by individual management actions.
 export function ServerWizard({
@@ -14,12 +15,14 @@ export function ServerWizard({
   onClose,
   onViewActivity,
   onChanged,
+  onStarted,
 }: {
   language: Language;
   servers: Server[];
   onClose: () => void;
   onViewActivity: () => void;
   onChanged: () => void;
+  onStarted: (job: Job) => void;
 }) {
   const t = messages(language);
   const ui = uiCopy(language);
@@ -61,7 +64,7 @@ export function ServerWizard({
     const plan = await desk.plan(input);
     const started = await desk.start(plan, requestKey());
     if (alive.current) setJob(started);
-    onChanged();
+    onStarted(started);
     const deadline = Date.now() + 20 * 60 * 1000;
     while (Date.now() < deadline) {
       const rows = await desk.jobs();
@@ -404,14 +407,7 @@ export function ServerWizard({
         )}
         {busy && (
           <div role="status" aria-live="polite">
-            <progress />
-            <p>{t.running}</p>
-            {job?.steps.map((s) => (
-              <p key={s.target.id}>
-                {s.target.name} ·{" "}
-                {(t as Record<string, string>)[s.state] ?? t.running}
-              </p>
-            ))}
+            {job ? <JobProgress job={job} language={language} /> : <progress aria-label={t.preparing} />}
           </div>
         )}
       </div>

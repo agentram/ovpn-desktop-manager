@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+- Put user creation, server setup, server diagnostics, and connection checks on Overview.
+- Explain operations with CLI help and show active progress, per-target steps, and readable output in Activity.
+- Keep live status independent of history and report which reading failed instead of marking the server unavailable.
+- Show native configured-profile results, preserve fixed-width terminal output, and separate Xray version settings from deployment with clear command previews.
+
 ## 0.1.2
 
 - Update GitHub issue and pull request templates to record ownership, review decisions, and release evidence.
