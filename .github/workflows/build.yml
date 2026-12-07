@@ -1,9 +1,12 @@
 name: Desk packages
 
+# Packages run on demand. On a ready PR, the `ci:full` label runs the Linux and
+# Windows packages; macOS packages and operator journeys run locally with
+# scripts/check_local.sh or through workflow_dispatch.
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
   workflow_dispatch:
     inputs:
       scope:
@@ -22,7 +25,11 @@ permissions:
 
 jobs:
   build:
-    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.scope != 'operator'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.scope != 'operator') ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+       contains(github.event.pull_request.labels.*.name, 'ci:full') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
     name: Desk ${{ matrix.platform }}
     runs-on: ${{ fromJSON('{"linux":"ubuntu-24.04","windows":"windows-2025","macos-arm64":"macos-15","macos-amd64":"macos-15-intel"}')[matrix.platform] }}
     timeout-minutes: 30
@@ -30,7 +37,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        platform: ${{ (github.event_name == 'pull_request' || inputs.scope == 'all') && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
+        platform: ${{ github.event_name == 'pull_request' && fromJSON('["linux","windows"]') || inputs.scope == 'all' && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
     env:
       OVPN_TARGET: ${{ startsWith(matrix.platform, 'macos-') && 'darwin' || matrix.platform }}
       OVPN_ARCH: ${{ matrix.platform == 'macos-arm64' && 'arm64' || 'amd64' }}
@@ -113,9 +120,8 @@ jobs:
   operator:
     needs: build
     if: >-
-      !cancelled() &&
-      ((github.event_name == 'pull_request' && needs.build.result == 'success') ||
-       (github.event_name == 'workflow_dispatch' && inputs.scope == 'operator'))
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (inputs.scope == 'operator' || (inputs.scope == 'all' && needs.build.result == 'success'))
     name: Desk operator journeys
     runs-on: macos-15
     timeout-minutes: 20

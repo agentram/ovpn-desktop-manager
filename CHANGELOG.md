@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- Run Desk packages on demand: the `ci:full` label builds Linux and Windows packages on a PR; macOS packages and operator journeys run manually. Run the Quality, macOS package and operator journey checks locally with `scripts/check_local.sh`.
+- Group Go dependency updates into one PR.
+- `scripts/check_local.sh --post-status` posts a `local/desk-macos` commit status on the tested PR head when every check passes.
+
 ## 0.1.4
 
 - Do not require a version bump on Dependabot pull requests; their release metadata must still be consistent.

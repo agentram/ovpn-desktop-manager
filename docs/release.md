@@ -48,15 +48,36 @@ The package matrix checks the native host and artifact layout on macOS,
 Windows, and Linux. Manual native UI acceptance and public installer signing
 are separate release steps.
 
+## Local checks
+
+On a Mac, run the checks of the Quality workflow, the macOS package build and
+verification, and the operator journeys from a clean commit:
+
+```sh
+scripts/check_local.sh
+```
+
+The script prepares the pinned core, runs the same steps as the macOS package
+and operator journey jobs for the host architecture and ends with
+`Desk checks passed`.
+
 ## GitHub Actions
 
 Run the local checks before pushing. Scan the staged changes with
 `gitleaks git --staged --redact=100 --no-banner` before committing.
-**Repository Quality** and **Desk packages** run on ready PRs into `main`.
-The workflow checks dependencies, builds and verifies the packages for Linux,
-Windows and macOS (Apple Silicon and Intel), then runs the operator journeys.
-Download the versioned archives from the PR run summaries and keep the
-bundled worker with the app.
+**Repository Quality** runs on ready PRs into `main`. **Desk packages** runs
+on demand. Add the `ci:full` label to a ready PR to build and verify the
+Linux and Windows packages. Run the workflow manually with `linux`,
+`windows`, `macos-arm64`, `macos-amd64`, `operator` or `all` for other
+platforms or downloadable archives. Download the versioned archives from the
+run summaries and keep the bundled worker with the app.
 
-The manual workflow supports a single platform, `operator` or `all` for targeted
-work. Merging the PR leaves the existing artifacts available without rerunning jobs.
+### Pull request flow
+
+1. Open the PR as a draft. Draft PRs run no jobs.
+2. Push, then run `scripts/check_local.sh --post-status` on the PR head. When
+   every check passes on a clean tree, it posts a `local/desk-macos` commit status on
+   that commit; a failed run posts nothing. Without the flag, it writes
+   nothing to GitHub.
+3. Mark the PR ready right before merge so CI runs once. Add `ci:full` when
+   the change affects Linux or Windows packaging or native hosts.
