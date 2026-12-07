@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+
+- Local checks on `main` or a merged commit no longer fail the version step; the increase is required only for commits not yet on `main`.
+
 ## 0.1.5
 
 - Run Desk packages on demand: the `ci:full` label builds Linux and Windows packages on a PR; macOS packages and operator journeys run manually. Run the Quality, macOS package and operator journey checks locally with `scripts/check_local.sh`.
