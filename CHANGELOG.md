@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- Do not require a version bump on Dependabot pull requests; their release metadata must still be consistent.
+
 ## 0.1.3
 
 - Put user creation, server setup, server diagnostics, and connection checks on Overview.
