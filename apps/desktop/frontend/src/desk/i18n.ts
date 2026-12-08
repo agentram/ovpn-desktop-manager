@@ -630,7 +630,7 @@ export function profileName(profile: string): string {
   const known: Record<string, string> = {
     "vless-reality-tcp-vision": "REALITY",
     "vless-tcp-tls-selfsni-web": "TLS",
-    "vless-xhttp-plain": "XHTTP",
+    "vless-xhttp-plain": "Plain XHTTP",
     "vless-xhttp-vlessenc": "Encrypted XHTTP",
   };
   return known[profile] ?? profile;

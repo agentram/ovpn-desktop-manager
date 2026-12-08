@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Embed Core 1.16.0 (`OVPN_CORE_COMMIT` 5cfd177). Subscriptions that Desk refreshes list profiles in client order (REALITY, TLS, Encrypted XHTTP, Plain XHTTP) with readable names, matching the 1.16.0 CLI. The worker also adds `server set-host`, `server remove`, `server delivery` and the `doctor` delivery check.
+- Label the `vless-xhttp-plain` profile "Plain XHTTP", as Core does.
+
 ## 0.1.8
 
 - Keep Go and npm caches on `main`: the Linux and Windows package jobs run there when a cache key input changes and weekly, without uploading packages.

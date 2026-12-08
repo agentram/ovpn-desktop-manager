@@ -340,6 +340,8 @@ test("managed subscription creation reviews the servers before publishing", asyn
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("combobox", { name: "Delivery method" })).toHaveValue("code");
   await dialog.getByRole("textbox", { name: "User", exact: true }).fill("subscription-pilot");
+  // The address defaults to a delivery server, so it is an advanced setting.
+  await dialog.getByText("Advanced settings", { exact: true }).click();
   await dialog.getByRole("textbox", { name: "HTTPS profile service address", exact: true }).fill("https://subscriptions.example.test");
   await dialog.getByRole("button", { name: "Review changes", exact: true }).click();
   await expect(dialog.getByText("Publish subscription", { exact: true })).toBeVisible();
@@ -411,6 +413,8 @@ test("subscription Resume clears old errors and shows the result of the latest a
   await page.getByRole("button", { name: "Create subscription" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "User", exact: true }).fill("subscription-pilot");
+  // The address defaults to a delivery server, so it is an advanced setting.
+  await dialog.getByText("Advanced settings", { exact: true }).click();
   await dialog.getByRole("textbox", { name: "HTTPS profile service address", exact: true }).fill("https://subscriptions.example.test");
   await dialog.getByRole("button", { name: "Review changes", exact: true }).click();
   await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
