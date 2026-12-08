@@ -14,6 +14,7 @@ import { ActionDialog } from "./ActionDialog";
 import type { Selection } from "./ActionDialog";
 import { Activity, Detail, Overview, Servers, Users } from "./components";
 import { actionName, errorMessage, messages } from "./i18n";
+import { readFailure } from "./reads";
 import type { Language } from "./i18n";
 
 type ReadSource = "inventory" | "catalog" | "telemetry" | "history" | "jobs";
@@ -56,6 +57,7 @@ export function App() {
   const [workerVersion, setWorkerVersion] = useState("");
   const mounted = useRef(true);
   const pendingReads = useRef(new Set<ReadSource>());
+  const readFailures = useRef<Partial<Record<ReadSource, number>>>({});
   const jobRevision = useRef(0);
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const t = messages(language);
@@ -76,11 +78,12 @@ export function App() {
     if (settings) settingsDialog.current?.showModal();
     else settingsDialog.current?.close();
   }, [settings]);
-  const read = useCallback(async (source: ReadSource, task: () => Promise<void>) => {
+  const read = useCallback(async function attempt(source: ReadSource, task: () => Promise<void>): Promise<void> {
     if (pendingReads.current.has(source)) return;
     pendingReads.current.add(source);
     try {
       await task();
+      readFailures.current[source] = 0;
       if (mounted.current) setReadErrors((current) => {
         if (!(source in current)) return current;
         const next = { ...current };
@@ -88,7 +91,15 @@ export function App() {
         return next;
       });
     } catch (failure) {
-      if (mounted.current) setReadErrors((current) => ({ ...current, [source]: failure }));
+      const next = readFailure(readFailures.current[source] ?? 0);
+      readFailures.current[source] = next.failures;
+      if (next.retryAfterMs !== null) {
+        setTimeout(() => {
+          if (mounted.current) void attempt(source, task);
+        }, next.retryAfterMs);
+      } else if (mounted.current) {
+        setReadErrors((current) => ({ ...current, [source]: failure }));
+      }
     } finally {
       pendingReads.current.delete(source);
     }
@@ -378,7 +389,7 @@ export function App() {
             </section>
           )}
           {!inventoryReady && view !== "activity" ? (
-            busy && <p role="status">{operator.startDetails}…</p>
+            !("inventory" in readErrors) && <p role="status">{operator.startDetails}…</p>
           ) : view === "overview" ? (
             <Overview
               language={language}

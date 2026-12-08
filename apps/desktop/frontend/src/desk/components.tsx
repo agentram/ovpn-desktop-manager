@@ -115,6 +115,7 @@ export function Overview({
           .flatMap((server) => server.users)
           .filter((row) => row.username === user.username),
         snapshot.running,
+        snapshot.enabled,
       ).key,
     ),
   );
@@ -148,7 +149,11 @@ export function Overview({
           <strong className={problems.length ? "warning-value" : ""}>
             {snapshot.running && snapshot.checked > 0 ? problems.length : "—"}
           </strong>
-          <small>{t.checks}</small>
+          <small>
+            {snapshot.enabled && snapshot.running && snapshot.checked < snapshot.total
+              ? `${t.checking} ${snapshot.checked} / ${snapshot.total}`
+              : t.checks}
+          </small>
         </button>
       </div>
       <div className="desk-two-columns">
@@ -294,7 +299,7 @@ export function Users({
               const live = snapshot.servers
                 .flatMap((server) => server.users)
                 .filter((row) => row.username === user.username);
-              const state = accessState(user, live, snapshot.running);
+              const state = accessState(user, live, snapshot.running, snapshot.enabled);
               const online = connectedState(live, snapshot.running);
               const quota = closestQuota(live);
               const knownTraffic = live.filter((row) => row.usedBytes !== null);
@@ -1060,9 +1065,7 @@ export function Detail({
                                 ? "ok"
                                 : key === "failed"
                                   ? "danger"
-                                  : key === "checking"
-                                    ? "warn"
-                                    : "neutral"
+                                  : "neutral"
                             }
                           />
                           {route.sample?.code && (

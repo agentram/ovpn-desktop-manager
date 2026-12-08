@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- While automatic checks are still running after Desk starts, users show "Checking…" instead of "Some connections need attention", and the Overview shows the progress of the check. Attention is raised only for a measured failure.
+- A failed read of the worker is retried once before Desk shows an error, so a single slow or early read no longer shows a warning.
+
 ## 0.2.1
 
 - Embed Core 1.16.1 (`OVPN_CORE_COMMIT` e1868c5): removing or cleaning up the server that delivers subscriptions is refused until delivery is turned off, and a server restore keeps the last verified profiles in subscriptions.

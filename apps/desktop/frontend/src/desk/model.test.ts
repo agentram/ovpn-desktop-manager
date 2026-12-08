@@ -29,6 +29,10 @@ test("green requires successful routes from every eligible assignment", () => {
     accessState(person, [row("1", 1), row("2", 0, 0)], true).key,
     "partial",
   );
+  assert.equal(
+    accessState(person, [row("1", 1), row("2", 0)], true).key,
+    "checking",
+  );
   assert.equal(accessState(person, [row("1", 1)], true).key, "partial");
   assert.equal(
     accessState(person, [row("1", 1), row("2", 1)], false).key,
@@ -80,4 +84,14 @@ test("quota blocks require fresh server data", () => {
 test("a successful configured route cannot hide missing access on another enabled server", () => {
   const partial = { ...person, eligibleNodes: 1, missingNodes: 1 };
   assert.equal(accessState(partial, [row("one", 1)], true).key, "partial");
+});
+test("unchecked routes show progress, not attention, until a check fails", () => {
+  const first = { ...person, eligibleNodes: 1 };
+  const pending = { ...row("1", 1, 3) };
+  assert.deepEqual(accessState(first, [pending], true), { key: "checking", tone: "neutral" });
+  assert.equal(accessState(first, [row("1", 0, 3)], true).key, "unknown");
+  assert.equal(accessState(first, [{ ...pending, routesFailed: 1 }], true).key, "partial");
+  assert.equal(accessState(first, [{ ...row("1", 0, 2), routesFailed: 2 }], true).key, "failed");
+  assert.equal(accessState(first, [row("1", 3, 3)], true).key, "works");
+  assert.equal(accessState(first, [pending], true, false).key, "partial");
 });

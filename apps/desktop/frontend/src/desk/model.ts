@@ -14,6 +14,7 @@ export function accessState(
   user: User,
   rows: UserLive[],
   running: boolean,
+  checksEnabled = true,
 ): {
   key:
     | "disabled"
@@ -22,6 +23,7 @@ export function accessState(
     | "works"
     | "partial"
     | "failed"
+    | "checking"
     | "unknown";
   tone: Tone;
 } {
@@ -48,6 +50,10 @@ export function accessState(
   const passed = rows.reduce((sum, row) => sum + row.routesPassed, 0);
   const failed = rows.reduce((sum, row) => sum + row.routesFailed, 0);
   if (!expected) return { key: "unknown", tone: "neutral" };
+  // Some routes have passed and the rest have no current result yet: the
+  // checks are still running. Only a measured failure needs attention.
+  if (checksEnabled && passed && !failed && passed < expected)
+    return { key: "checking", tone: "neutral" };
   if (
     passed === expected &&
     rows.filter((row) => row.routesTotal > 0).length >= user.eligibleNodes
