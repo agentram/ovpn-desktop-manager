@@ -14,10 +14,3 @@ updates:
     groups:
       frontend:
         patterns: ["*"]
-  - package-ecosystem: gomod
-    directory: /apps/desktop
-    schedule:
-      interval: monthly
-    groups:
-      go:
-        patterns: ["*"]

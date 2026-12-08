@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7
+
+- `scripts/check_local.sh` no longer requires a version increase on Dependabot pull requests, matching the Quality workflow; every other check still runs.
+- Stop Dependabot Go module updates for `apps/desktop`: its `go.mod` replaces `ovpn` with the Core checkout overlaid at build time, so those updates always failed. `scripts/check_local.sh` still scans the desktop Go dependencies with govulncheck.
+
 ## 0.1.6
 
 - Local checks on `main` or a merged commit no longer fail the version step; the increase is required only for commits not yet on `main`.
