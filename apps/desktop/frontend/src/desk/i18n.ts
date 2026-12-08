@@ -609,6 +609,10 @@ export function errorMessage(error: unknown, language: Language): string {
   if (text.includes("SSH_ACCESS_FAILED")) return t.sshAccessFailed;
   if (text.includes("SSH_HOST_KEY_CHANGED")) return t.hostKeyChanged;
   if (text.includes("DELIVERY_UNAVAILABLE")) return t.deliveryUnavailable;
+  if (text.includes("DELIVERY_HOST_ACTIVE"))
+    return language === "ru" ? "Этот сервер раздаёт подписки. Сначала отключите на нём доставку подписок."
+      : language === "zh" ? "此服务器正在分发订阅。请先关闭它的订阅分发。"
+      : "This server delivers subscriptions. Turn off subscription delivery on it first.";
   if (text.includes("SUBSCRIPTION_NO_READY_PROFILES"))
     return language === "ru" ? "Нет готовых профилей. Включите публикацию сервера и примените конфигурацию."
       : language === "zh" ? "没有可用的配置。请启用服务器发布并应用配置。"
