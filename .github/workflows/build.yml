@@ -3,7 +3,20 @@ name: Desk packages
 # Packages run on demand. On a ready PR, the `ci:full` label runs the Linux and
 # Windows packages; macOS packages and operator journeys run locally with
 # scripts/check_local.sh or through workflow_dispatch.
+# Pushes that change a cache key input, and a weekly run, build the Linux and
+# Windows packages on main without uploading them: PRs can only restore caches
+# saved on main.
 on:
+  push:
+    branches: [main]
+    paths:
+      - .go-version
+      - OVPN_CORE_COMMIT
+      - apps/desktop/go.sum
+      - apps/desktop/frontend/package-lock.json
+      - .github/workflows/build.yml
+  schedule:
+    - cron: '37 3 * * 1'
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review, labeled]
@@ -26,6 +39,7 @@ permissions:
 jobs:
   build:
     if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && inputs.scope != 'operator') ||
       (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
        contains(github.event.pull_request.labels.*.name, 'ci:full') &&
@@ -37,7 +51,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        platform: ${{ github.event_name == 'pull_request' && fromJSON('["linux","windows"]') || inputs.scope == 'all' && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
+        platform: ${{ github.event_name != 'workflow_dispatch' && fromJSON('["linux","windows"]') || inputs.scope == 'all' && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
     env:
       OVPN_TARGET: ${{ startsWith(matrix.platform, 'macos-') && 'darwin' || matrix.platform }}
       OVPN_ARCH: ${{ matrix.platform == 'macos-arm64' && 'arm64' || 'amd64' }}
@@ -95,6 +109,7 @@ jobs:
         shell: bash
       - name: Upload application archive
         id: upload
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.package.outputs.name }}
@@ -104,6 +119,7 @@ jobs:
           compression-level: 0
           overwrite: true
       - name: Download instructions
+        if: steps.upload.outcome == 'success'
         env:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
           PACKAGE_NAME: ${{ steps.package.outputs.name }}

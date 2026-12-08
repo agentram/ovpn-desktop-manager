@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8
+
+- Keep Go and npm caches on `main`: the Linux and Windows package jobs run there when a cache key input changes and weekly, without uploading packages.
+
 ## 0.1.7
 
 - `scripts/check_local.sh` no longer requires a version increase on Dependabot pull requests, matching the Quality workflow; every other check still runs.

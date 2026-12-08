@@ -71,6 +71,8 @@ Linux and Windows packages. Run the workflow manually with `linux`,
 `windows`, `macos-arm64`, `macos-amd64`, `operator` or `all` for other
 platforms or downloadable archives. Download the versioned archives from the
 run summaries and keep the bundled worker with the app.
+The Linux and Windows jobs also run on `main` when a Go or npm cache key input
+changes, and weekly, so PRs restore warm caches; those runs upload nothing.
 
 ### Pull request flow
 
