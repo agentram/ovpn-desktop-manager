@@ -1197,3 +1197,56 @@ test("subscription mode shows where subscriptions come from and offers the next 
   await expect(change.getByRole("heading", { name: "Publish server in subscriptions" })).toBeVisible();
   await change.getByRole("button", { name: "Cancel", exact: true }).click();
 });
+
+test("monitoring is checked on request and keeps Telegram setup out of an HA pool", async ({ page, request }) => {
+  // Primary fixture serves in the HA pool, where Telegram setup would redeploy it out of order.
+  expect([204, 500]).toContain((await request.post("/fixture/add-ha")).status());
+  const targets = [{ id: "node-1", name: "Primary fixture" }];
+  const plans: Record<string, Plan> = {};
+  const jobs: Job[] = [];
+  const status = [
+    "NAME   IMAGE   COMMAND   SERVICE   CREATED   STATUS   PORTS",
+    ...["prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor"].map(
+      (service) => `ovpn-${service}   image:v1   "/bin/run"   ${service}   1 hour ago   Up 1 hour   `,
+    ),
+  ].join("\n");
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    const request = call?.args?.[0];
+    if (call?.methodName === "main.DeskService.OperationPlan" && request.action === "server.monitor.status") {
+      const plan: Plan = {
+        id: "plan-monitor", action: request.action, title: request.action, digest: "fixture-digest",
+        targets, mutation: false, destructive: false, createdAt: "2026-01-01T00:00:00Z",
+      };
+      plans[plan.id] = plan;
+      await route.fulfill({ json: plan });
+    } else if (call?.methodName === "main.DeskService.OperationStart" && plans[request.planId]) {
+      const plan = plans[request.planId];
+      const job: Job = {
+        id: "job-monitor", planId: plan.id, action: plan.action, title: plan.title, state: "succeeded",
+        startedAt: plan.createdAt, finishedAt: plan.createdAt, steps: [{ target: targets[0], state: "succeeded" }],
+      };
+      jobs.unshift(job);
+      await route.fulfill({ json: job });
+    } else if (call?.methodName === "main.DeskService.OperationList" && jobs.length) {
+      await route.fulfill({ json: jobs });
+    } else if (call?.methodName === "main.DeskService.OperationResult" && request === "job-monitor") {
+      await route.fulfill({ json: { text: status } });
+    } else {
+      await route.continue();
+    }
+  });
+  await page.goto("/");
+  await page.evaluate(() => localStorage.removeItem("ovpn-desk-monitor:node-1"));
+  await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+  await page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Primary fixture", exact: true }) }).click();
+  const monitoring = page.getByRole("dialog").getByRole("region", { name: "Monitoring" });
+  await expect(monitoring.getByText("Not checked yet.")).toBeVisible();
+  await expect(monitoring.getByRole("button", { name: "Set up Telegram alerts" })).toHaveCount(0);
+  await monitoring.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(monitoring.getByText("Monitoring runs. Telegram alerts are not set up.")).toBeVisible();
+  await expect(monitoring.getByText(/^Checked /)).toBeVisible();
+  await expect(monitoring.getByRole("button", { name: "Turn on monitoring" })).toHaveCount(0);
+  await expect(monitoring.getByRole("button", { name: "Set up Telegram alerts" })).toHaveCount(0);
+  await expect(monitoring.getByText(/in an HA pool. Telegram setup redeploys it/)).toBeVisible();
+});

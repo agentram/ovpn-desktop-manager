@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- The server panel has a Monitoring section. Check reads the monitoring stack status over SSH, only when asked. Desk keeps the last result per server with its time.
+- The result says whether monitoring runs, runs partly (with the services that are down) or is off, and whether Telegram alerts are set up. Without a bot token the stack runs and the bot stays off.
+- After a check the section offers the next step: turn monitoring on, set up Telegram alerts, or stop monitoring. Unhealthy, paused and restarting services count as down.
+- Telegram setup explains what it needs and that it redeploys the server. The bot token goes to the server; Desk keeps it only in its encrypted operation journal. Setup is not offered for servers in an HA pool or with unapplied changes, because it redeploys the server on its own.
+
 ## 0.8.0
 
 - Users: a Subscriptions panel shows whether subscriptions are off, waiting for Apply, or served, and from which server. A delivery server last deployed by an older version is shown as unconfirmed and offers Apply once.

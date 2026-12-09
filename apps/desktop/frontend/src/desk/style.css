@@ -2094,3 +2094,36 @@ progress[data-level="warn"] {
   display: flex;
   gap: 6px;
 }
+
+/* Monitoring in the server panel */
+.desk-monitoring {
+  margin: 8px 0 20px;
+}
+.desk-monitoring .desk-section-heading small,
+.desk-monitoring-state small {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.desk-monitoring-state {
+  margin: 10px 0;
+}
+.desk-monitoring-state p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.desk-monitoring-state p.desk-monitoring-failed {
+  color: var(--danger);
+}
+.desk-monitoring-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk-monitoring-note {
+  margin: 8px 0 0;
+  color: var(--secondary);
+  font-size: 12px;
+}

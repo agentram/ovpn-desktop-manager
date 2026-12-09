@@ -417,6 +417,7 @@ export function App() {
           onAction={onAction}
           onRefresh={() => void refreshSnapshot()}
           onClose={() => setDetail(null)}
+          onStarted={onJobChange}
         />
       )}
       <dialog

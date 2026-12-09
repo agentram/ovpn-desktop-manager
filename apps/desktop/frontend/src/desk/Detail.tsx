@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Server, User } from "../api";
 import { desk } from "./api";
-import type { Action, Route, Snapshot, UserLive } from "./api";
+import type { Action, Job, Route, Snapshot, UserLive } from "./api";
 import type { Language } from "./strings";
 import { actionName, messages, profileName, uiCopy, actionDescription, operatorCopy } from "./strings";
 import { bytes, connectedState, isRecent, timestamp } from "./model";
@@ -9,6 +9,7 @@ import { ActionBrowser } from "./ActionBrowser";
 import { contextualActions } from "./actions";
 import { HighAvailability } from "./HighAvailability";
 import { ConnectionMethods } from "./ConnectionMethods";
+import { Monitoring } from "./Monitoring";
 import { serverSignal } from "./haModel";
 import type { Selection } from "./ActionDialog";
 import { commandHelp } from "./operator";
@@ -24,6 +25,7 @@ export function Detail({
   onAction,
   onRefresh,
   onClose,
+  onStarted,
 }: {
   language: Language;
   user?: User;
@@ -34,6 +36,7 @@ export function Detail({
   onAction: (selection: Selection) => void;
   onRefresh: () => void;
   onClose: () => void;
+  onStarted?: (job: Job) => void;
 }) {
   const t = messages(language);
   const operator = operatorCopy(language);
@@ -194,6 +197,16 @@ export function Detail({
             language={language}
             canChoose={(id) => catalog.some((action) => action.id === id)}
             onChoose={choose}
+          />
+        )}
+        {server && (
+          <Monitoring
+            server={server}
+            servers={servers}
+            language={language}
+            canChoose={(id) => catalog.some((action) => action.id === id)}
+            onChoose={(id) => choose(id)}
+            onStarted={(job) => onStarted?.(job)}
           />
         )}
         {server?.role === "proxy" && (
