@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+- The server panel shows all four connection methods (REALITY, TLS, Encrypted XHTTP, Plain XHTTP), with which one is the default and which are on.
+- Each method offers only the changes Core accepts:
+  - REALITY and TLS share port 443, so one replaces the other instead of being added next to it;
+  - the default method cannot be turned off until another one is the default;
+  - TLS needs a domain;
+  - servers in an HA pool keep REALITY;
+  - a subscription delivery server keeps TLS.
+- Methods that need preparation outside Desk say so before they are turned on: DNS, port 80 and a certificate for TLS; port 13180 for Encrypted XHTTP. Plain XHTTP is marked as unencrypted, for emergencies only.
+- When saved changes are not applied yet, the panel offers Apply. For a server in a pool, Apply runs through its entry.
+
 ## 0.6.0
 
 - Servers: an HA entry server and its backends are shown together as a pool, with how many servers accept traffic. Backends taken out of the pool are dashed.

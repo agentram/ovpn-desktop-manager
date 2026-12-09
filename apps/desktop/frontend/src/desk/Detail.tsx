@@ -8,6 +8,7 @@ import { bytes, connectedState, isRecent, timestamp } from "./model";
 import { ActionBrowser } from "./ActionBrowser";
 import { contextualActions } from "./actions";
 import { HighAvailability } from "./HighAvailability";
+import { ConnectionMethods } from "./ConnectionMethods";
 import { serverSignal } from "./haModel";
 import type { Selection } from "./ActionDialog";
 import { commandHelp } from "./operator";
@@ -98,7 +99,7 @@ export function Detail({
     }
     Object.assign(values, overrides);
     const args = action.arguments.map((field) =>
-      field.name === "server" ? (server?.name ?? "") : "",
+      overrides[field.name] ?? (field.name === "server" ? (server?.name ?? "") : ""),
     );
     const known = Object.fromEntries(
       Object.entries(values).filter(([key]) =>
@@ -184,6 +185,15 @@ export function Detail({
             actions={advancedActions}
             language={language}
             onChoose={(action) => choose(action.id)}
+          />
+        )}
+        {server && (
+          <ConnectionMethods
+            server={server}
+            servers={servers}
+            language={language}
+            canChoose={(id) => catalog.some((action) => action.id === id)}
+            onChoose={choose}
           />
         )}
         {server?.role === "proxy" && (
