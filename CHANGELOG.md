@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+- Users: a Subscriptions panel shows whether subscriptions are off, waiting for Apply, or served, and from which server. A delivery server last deployed by an older version is shown as unconfirmed and offers Apply once.
+- Setting up lists every server that could serve subscriptions. A server is offered only if it is standalone, has a domain and has TLS on. Other servers show why they cannot: disabled, HA entry, in an HA pool, no domain, no TLS. When none qualifies, the panel explains the two ways forward: turn on TLS on a server with a domain, or use an external delivery service.
+- Each server can be offered in subscriptions or taken out, with Apply when the change waits for a deploy. The panel warns that taking a server out removes its profiles from every subscription, and that taking out the last one leaves subscriptions empty. For HA, the panel suggests offering the entry server.
+- Stop serving explains that subscription links and unused setup codes stop working at once, while profiles already imported keep working.
+- Once delivery is confirmed by a deploy and at least one server is offered, Create and share creates a subscription (link or setup code with QR). Direct access stays available next to it.
+
 ## 0.7.0
 
 - The server panel shows all four connection methods (REALITY, TLS, Encrypted XHTTP, Plain XHTTP), with which one is the default and which are on.

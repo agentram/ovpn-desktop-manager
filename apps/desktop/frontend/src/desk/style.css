@@ -2020,3 +2020,77 @@ progress[data-level="warn"] {
   gap: 12px;
   margin-top: 10px;
 }
+
+/* Subscription mode on the Users screen */
+.desk-subscriptions {
+  padding: 16px 20px;
+  margin-bottom: 18px;
+}
+.desk-subscriptions > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.desk-subscriptions > header > div {
+  flex: 1;
+}
+.desk-subscriptions h2 {
+  margin: 0 0 2px;
+  font-size: 16px;
+}
+.desk-subscriptions header p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.desk-subscriptions details {
+  margin-top: 12px;
+}
+.desk-subscriptions summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+}
+.desk-subscriptions-step {
+  margin-top: 14px;
+}
+.desk-subscriptions-step h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.desk-subscriptions-step p {
+  margin: 0 0 8px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.desk-subscriptions-step p.desk-subscriptions-empty {
+  color: var(--warn);
+}
+.desk-subscriptions-step ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.desk-subscriptions-step li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.desk-subscriptions-step li small {
+  flex: 1;
+  color: var(--secondary);
+}
+.desk-subscriptions-step li strong {
+  min-width: 140px;
+}
+.desk-subscriptions-step li.blocked strong {
+  color: var(--secondary);
+}
+.desk-subscriptions-actions {
+  display: flex;
+  gap: 6px;
+}

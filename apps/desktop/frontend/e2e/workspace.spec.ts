@@ -1172,3 +1172,28 @@ test("connection methods follow Core rules and open the matching change", async 
   await expect(change.getByText(/ovpn server profile enable 'Primary fixture' vless-xhttp-vlessenc/)).toBeVisible();
   await change.getByRole("button", { name: "Cancel", exact: true }).click();
 });
+
+test("subscription mode shows where subscriptions come from and offers the next step", async ({ page, request }) => {
+  // With the HA pool in place no fixture server can deliver: each one says why.
+  expect([204, 500]).toContain((await request.post("/fixture/add-ha")).status());
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "Users", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Subscriptions" });
+  await expect(panel.getByText("Off. New users get direct links to each server.")).toBeVisible();
+  await panel.getByText("Set up subscriptions", { exact: true }).click();
+  const candidates = panel.getByRole("list", { name: "Choose the server that serves subscriptions" });
+  await expect(candidates.getByRole("listitem").filter({ hasText: "Primary fixture" })).toContainText("In an HA pool");
+  await expect(candidates.getByRole("listitem").filter({ hasText: "Entry fixture" })).toContainText("HA entry server");
+  await expect(candidates.getByRole("button")).toHaveCount(0);
+  await expect(panel.getByText(/No server can serve subscriptions yet/)).toBeVisible();
+  await expect(panel.getByText(/For HA, offer the entry server/)).toBeVisible();
+  // Without delivery, Create and share still gives direct access.
+  await page.getByRole("button", { name: /Create and share/ }).first().click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Add user" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+  const offered = panel.getByRole("list", { name: "Servers offered" });
+  await offered.getByRole("button", { name: "Offer: Entry fixture" }).click();
+  const change = page.getByRole("dialog");
+  await expect(change.getByRole("heading", { name: "Publish server in subscriptions" })).toBeVisible();
+  await change.getByRole("button", { name: "Cancel", exact: true }).click();
+});

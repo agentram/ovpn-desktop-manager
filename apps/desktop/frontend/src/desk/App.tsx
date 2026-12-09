@@ -4,7 +4,9 @@ import type { Server, User } from "../api";
 import { desk } from "./api";
 import { ServerWizard } from "./ServerWizard";
 import { ActionBrowser } from "./ActionBrowser";
-import { uiCopy, operatorCopy, actionName, errorMessage, messages, usersCopy } from "./strings";
+import { uiCopy, operatorCopy, actionName, errorMessage, messages, subscriptionsCopy, usersCopy } from "./strings";
+import { Subscriptions } from "./Subscriptions";
+import { shareMode } from "./subscriptionModel";
 import { actionValues, diagnosticCode } from "./operator";
 import { QuickActions } from "./QuickActions";
 import { OperationsRail } from "./OperationStatus";
@@ -131,6 +133,11 @@ export function App() {
     (id === "server.add" || (servers.some((server) => server.enabled) &&
       (id !== "user.probe" || users.length > 0)));
   const title = view === "overview" ? t.welcome : t[view];
+  // Once subscriptions are served and offer a server, new users get one.
+  const createAction =
+    shareMode(servers) === "subscription" && catalog.some((action) => action.id === "user.subscription.create")
+      ? "user.subscription.create"
+      : "user.add";
   const monitorBanner = snapshotReady ? (
     <section className={`desk-monitor-banner ${snapshot.enabled ? "enabled" : ""}`}>
       <div>
@@ -237,14 +244,20 @@ export function App() {
                     <button
                       className="button primary"
                       disabled={!catalog.length || !servers.some((server) => server.enabled)}
-                      onClick={() => choose("user.add")}
+                      onClick={() => choose(createAction)}
                     >
                       ＋ {usersCopy(language).createAndShare}
                     </button>
-                    {catalog.some((action) => action.id === "user.subscription.create") && (
-                      <button className="button" onClick={() => choose("user.subscription.create")}>
-                        {actionName("user.subscription.create", "Create subscription", language)}
+                    {createAction === "user.subscription.create" ? (
+                      <button className="button" onClick={() => choose("user.add")}>
+                        {subscriptionsCopy(language).directAccess}
                       </button>
+                    ) : (
+                      catalog.some((action) => action.id === "user.subscription.create") && (
+                        <button className="button" onClick={() => choose("user.subscription.create")}>
+                          {actionName("user.subscription.create", "Create subscription", language)}
+                        </button>
+                      )
                     )}
                   </>
                 )
@@ -286,14 +299,22 @@ export function App() {
               onServer={(server) => setDetail({ server })}
             />
           ) : view === "users" ? (
-            <Users
-              language={language}
-              users={users}
-              servers={servers}
-              snapshot={visibleSnapshot}
-              onOpen={(user) => setDetail({ user })}
-              onAdd={() => choose("user.add")}
-            />
+            <>
+              <Subscriptions
+                servers={servers}
+                language={language}
+                canChoose={(id) => catalog.some((action) => action.id === id)}
+                onChoose={(id, values, args) => choose(id, values, args)}
+              />
+              <Users
+                language={language}
+                users={users}
+                servers={servers}
+                snapshot={visibleSnapshot}
+                onOpen={(user) => setDetail({ user })}
+                onAdd={() => choose(createAction)}
+              />
+            </>
           ) : view === "servers" ? (
             <Servers
               language={language}
