@@ -17,6 +17,10 @@ import { Overview } from "./Overview";
 import { Servers } from "./Servers";
 import { Users } from "./Users";
 import { useWorkspace } from "./useWorkspace";
+import { CommandPalette } from "./CommandPalette";
+import type { Screen } from "./CommandPalette";
+import { Icon } from "./Icons";
+import { isPaletteShortcut } from "./palette";
 import type { Language } from "./strings";
 
 type View = "overview" | "users" | "servers" | "activity";
@@ -38,6 +42,7 @@ export function App() {
   const [view, setView] = useState<View>("overview");
   const [serverWizard, setServerWizard] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [palette, setPalette] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [detail, setDetail] = useState<{ user?: User; server?: Server } | null>(
@@ -65,6 +70,15 @@ export function App() {
       localStorage.setItem("ovpn-desk.theme", theme);
     } catch {}
   }, [theme]);
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!isPaletteShortcut(event)) return;
+      event.preventDefault();
+      setPalette((open) => !open);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (settings) settingsDialog.current?.showModal();
     else settingsDialog.current?.close();
@@ -140,13 +154,7 @@ export function App() {
                   setSettings(false);
                 }}
               >
-                <span aria-hidden>
-                  {
-                    { overview: "◫", users: "♙", servers: "▤", activity: "⌁" }[
-                      item
-                    ]
-                  }
-                </span>
+                <Icon name={item} />
                 {t[item]}
               </button>
             ),
@@ -155,7 +163,10 @@ export function App() {
         <div className="desk-sidebar-bottom">
           <span className="desk-local-dot" />
           {t.current}
-          <button onClick={() => setSettings(true)}>⚙ {t.settings}</button>
+          <button onClick={() => setSettings(true)}>
+            <Icon name="settings" />
+            {t.settings}
+          </button>
           <small>OVPN Desk {version}</small>
         </div>
       </aside>
@@ -164,6 +175,16 @@ export function App() {
           <span>
             OVPN Desk <span>/</span> {t[view]}
           </span>
+          <div className="desk-topbar-actions">
+          <button
+            className="button desk-palette-button"
+            onClick={() => setPalette(true)}
+            aria-keyshortcuts="Meta+K Control+K"
+          >
+            <Icon name="search" />
+            {uiCopy(language).paletteOpen}
+            <kbd>⌘K</kbd>
+          </button>
           <button
             className="button"
             disabled={busy}
@@ -171,6 +192,7 @@ export function App() {
           >
             {t.refresh}
           </button>
+          </div>
         </header>
         <OperationsRail jobs={jobs} tools={observation.jobs} language={language} onActivity={() => setView("activity")} />
         <main className="desk-main">
@@ -343,6 +365,23 @@ export function App() {
           }}
         />
       )}
+      <CommandPalette
+        open={palette}
+        actions={catalog}
+        language={language}
+        onClose={() => setPalette(false)}
+        onScreen={(screen: Screen) => {
+          if (screen === "settings") {
+            setSelection(null);
+            setDetail(null);
+            setSettings(true);
+            return;
+          }
+          setSettings(false);
+          setView(screen);
+        }}
+        onAction={(action) => onAction({ action })}
+      />
       {detail && (
         <Detail
           language={language}

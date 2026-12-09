@@ -963,3 +963,27 @@ test("maintenance reviews a local Xray setting and a separate remote deploy with
   ]);
   expect(started).toBe(0);
 });
+
+test("the command palette opens screens and actions from the keyboard", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Search/ })).toBeEnabled();
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Search screens and actions" });
+  await expect(palette).toBeVisible();
+  await palette.getByRole("combobox").fill("serv");
+  await expect(palette.getByRole("option").first()).toContainText("Servers");
+  await page.keyboard.press("Enter");
+  await expect(palette).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1, name: "Servers" })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Search/ }).click();
+  await palette.getByRole("combobox").fill("user.probe");
+  await palette.getByRole("option", { name: /Check now/ }).click();
+  await expect(palette).toBeHidden();
+  await expect(
+    page.getByRole("dialog").getByRole("combobox", { name: "Server", exact: true }),
+  ).toBeVisible();
+});

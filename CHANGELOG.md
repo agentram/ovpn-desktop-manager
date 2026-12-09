@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- New look: a blue-black palette with a cobalt accent in the dark theme (the default) and a matching light theme. Green, amber and red are used only for state.
+- Press Cmd+K (Ctrl+K on Windows and Linux) or Search in the top bar to open any screen or action by name.
+- Navigation and the top bar use one set of line icons instead of text symbols, focus is always visible, and animations are off when the system asks to reduce motion.
+
 ## 0.2.4
 
 - Embed Core 1.16.2 (`OVPN_CORE_COMMIT` 8e968fd): after Desk restarts, automatic checks keep results that are still fresh instead of checking every connection again, and a failed check is repeated once before it is reported. The operator journey for automatic checks waits for that repeat.
