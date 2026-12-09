@@ -1006,3 +1006,25 @@ test("the overview answers whether access works and maps the setup", async ({ pa
   await expect(verdict).not.toHaveText("Access is not being checked");
   await expect(page.getByText("Automatic checks are running", { exact: true })).toBeVisible();
 });
+
+test("the embedded worker reports deploy and subscription state per server", async ({ page }) => {
+  const responses: unknown[] = [];
+  page.on("response", async (response) => {
+    if (!response.url().includes("/wails/runtime")) return;
+    if (response.request().postDataJSON()?.args?.methodName !== "main.DeskService.Servers") return;
+    responses.push(await response.json().catch(() => null));
+  });
+  await page.goto("/");
+  await expect.poll(() => responses.length).toBeGreaterThan(0);
+  const page0 = responses[0] as { items: Record<string, unknown>[] };
+  expect(page0.items.length).toBeGreaterThan(0);
+  for (const server of page0.items) {
+    expect(["never", "unknown", "current", "pending"]).toContain(server.deploy);
+    expect(["off", "pending", "published"]).toContain(server.subscription);
+    expect(typeof server.hasDomain).toBe("boolean");
+    expect(typeof server.delivery).toBe("boolean");
+    // Addresses and domains never reach the UI.
+    expect(server).not.toHaveProperty("host");
+    expect(server).not.toHaveProperty("domain");
+  }
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Embed Core 1.17.0 (`OVPN_CORE_COMMIT` a6168cd). The server inventory now reports whether a server has a domain name (without returning it), whether it delivers subscriptions, its managed-subscription state (`off`, `pending`, `published`), the last deploy time and whether saved settings wait for a deploy (`never`, `unknown`, `current`, `pending`). Screens start using these in the next releases; a journey checks that the embedded worker sends them and never sends addresses.
+
 ## 0.4.0
 
 - The Overview opens with one answer: access works, works with issues, has a problem, is being checked, or is not checked because automatic checks are off. It names the servers behind an issue and counts users whose checks fail. A server turns the answer red only after a confirmed failure; an unreachable agent or a degraded HA pool is an issue.

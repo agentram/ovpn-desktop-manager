@@ -1,4 +1,8 @@
-export interface Server { proxyPreset?: string; backends?: {serverId: string; enabled: boolean; priority: number}[]; id: string; name: string; role: string; enabled: boolean; primaryProfile: string; profiles: string[]; xrayVersion: string; runtime: string }
+export interface Server { proxyPreset?: string; backends?: {serverId: string; enabled: boolean; priority: number}[]; id: string; name: string; role: string; enabled: boolean; primaryProfile: string; profiles: string[]; xrayVersion: string; runtime: string; hasDomain?: boolean; delivery?: boolean; subscription?: SubscriptionState; deploy?: DeployState; lastDeployAt?: string }
+/** Managed-subscription publication of a server (Core 1.17.0+). */
+export type SubscriptionState = 'off' | 'pending' | 'published';
+/** Whether saved server settings wait for a deploy (Core 1.17.0+). */
+export type DeployState = 'never' | 'unknown' | 'current' | 'pending';
 export interface ServerPage { items: Server[]; nextCursor?: string }
 export interface User { missingNodes?: number; nodeIds?: string[]; username: string; configuredNodes: number; enabledNodes: number; eligibleNodes: number; disabledNodes: number; expiredNodes: number; blockedNodes: number; earliestExpiry?: string; quotaMinBytes: number; quotaMaxBytes: number; defaultQuotaNodes?: number; unmeteredNodes?: number; policyDiff: boolean; identityConflict: boolean }
 export interface UserPage { items: User[]; nextCursor?: string }
