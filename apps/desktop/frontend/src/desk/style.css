@@ -1698,3 +1698,124 @@ progress[data-level="warn"] {
     animation: none;
   }
 }
+
+/* Panels open from the right so the list behind them stays visible. */
+.desk-dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(620px, 100vw);
+  height: 100vh;
+  max-height: 100vh;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  display: none;
+  flex-direction: column;
+  overflow-y: auto;
+  box-shadow: -24px 0 60px #0006;
+}
+.desk-dialog[open] {
+  display: flex;
+  animation: desk-drawer-in 0.18s ease-out;
+}
+.desk-dialog > form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.desk-dialog > footer,
+.desk-dialog form > footer {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+}
+.desk-dialog::backdrop {
+  background: #0005;
+  backdrop-filter: none;
+}
+.desk-detail {
+  width: min(720px, 100vw);
+}
+.desk-filters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.desk-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.desk-filters button span {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.desk-filters button.active {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+.desk-ends {
+  font-size: 13px;
+}
+.desk-ends.warn {
+  color: var(--warn);
+}
+.desk-ends.neutral {
+  color: var(--secondary);
+}
+@keyframes desk-drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-dialog[open] {
+    animation: none;
+  }
+}
+.desk-table-toolbar {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.desk-table-toolbar input[type="search"] {
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+.desk-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.desk-presets button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.desk-presets button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text);
+}

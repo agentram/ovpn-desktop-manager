@@ -252,7 +252,7 @@ test("linked design screens expose the main user journey", async ({ page }) => {
   await page.getByRole("searchbox").fill("bob");
   await capture("users");
   await page
-    .getByRole("button", { name: "Add user", exact: false })
+    .getByRole("button", { name: "Create and share", exact: false })
     .first()
     .click();
   await capture("add-user");
@@ -1027,4 +1027,91 @@ test("the embedded worker reports deploy and subscription state per server", asy
     expect(server).not.toHaveProperty("host");
     expect(server).not.toHaveProperty("domain");
   }
+});
+
+test("users are filtered and a new user's access opens right after it is created", async ({ page }) => {
+  const targets = [{ id: "node-1", name: "Primary fixture" }];
+  const plans: Record<string, Plan> = {};
+  const jobs: Job[] = [];
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    const request = call?.args?.[0];
+    switch (call?.methodName) {
+      case "main.DeskService.OperationPlan": {
+        const plan: Plan = {
+          id: `plan-${request.action}`,
+          action: request.action,
+          title: request.action,
+          digest: "fixture-digest",
+          targets,
+          mutation: request.action === "user.add",
+          destructive: false,
+          createdAt: "2026-01-01T00:00:00Z",
+        };
+        plans[plan.id] = plan;
+        await route.fulfill({ json: plan });
+        return;
+      }
+      case "main.DeskService.OperationStart": {
+        const plan = plans[request.planId];
+        const job: Job = {
+          id: `job-${plan.action}`, planId: plan.id, action: plan.action, title: plan.title,
+          state: "succeeded", startedAt: plan.createdAt, finishedAt: plan.createdAt,
+          steps: [{ target: targets[0], state: "succeeded" }],
+        };
+        jobs.unshift(job);
+        await route.fulfill({ json: job });
+        return;
+      }
+      case "main.DeskService.OperationList":
+        await route.fulfill({ json: jobs });
+        return;
+      case "main.DeskService.OperationResult":
+        await route.fulfill({
+          json: request === "job-user.link"
+            ? { content: "vless://example.invalid/share-fixture", text: "" }
+            : { text: "{}" },
+        });
+        return;
+      default:
+        await route.continue();
+    }
+  });
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "Users", exact: true }).click();
+  const filters = page.getByRole("group", { name: "Show users" });
+  await expect(filters.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+  const disabled = filters.getByRole("button", { name: /^Disabled/ });
+  await disabled.click();
+  await expect(disabled).toHaveAttribute("aria-pressed", "true");
+  const count = Number((await disabled.locator("span").textContent()) ?? "-1");
+  await expect(page.locator(".desk-person")).toHaveCount(count);
+  await expect(page.getByRole("button", { name: "expired-00", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "bob", exact: true })).toHaveCount(0);
+  await filters.getByRole("button", { name: /^All/ }).click();
+  await expect(page.getByRole("columnheader", { name: "Access ends" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Create and share" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "User", exact: true }).fill("grace");
+  const limits = dialog.getByRole("group", { name: "Traffic limit presets" });
+  await expect(limits.getByRole("button", { name: "Server default" })).toHaveAttribute("aria-pressed", "true");
+  await limits.getByRole("button", { name: "100 GB" }).click();
+  await expect(dialog.getByRole("spinbutton")).toHaveValue("100");
+  const ends = dialog.getByRole("group", { name: "Access end presets" });
+  await ends.getByRole("button", { name: "1 month" }).click();
+  await expect(ends.getByRole("button", { name: "1 month" })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await dialog.getByRole("button", { name: "Apply changes" }).click();
+  // The share step opens by itself with the new user filled in. With one
+  // enabled server it starts at once; otherwise it asks for the server.
+  const serverChoice = dialog.getByRole("combobox", { name: "Server", exact: true });
+  const shared = dialog.getByRole("textbox", { name: "Share access" });
+  await expect(serverChoice.or(shared)).toBeVisible();
+  if (await serverChoice.isVisible()) {
+    await expect(dialog.getByRole("combobox", { name: "User", exact: true })).toHaveValue("grace");
+    await serverChoice.selectOption({ index: 1 });
+    await dialog.locator("button[type=submit]").click();
+  }
+  await expect(shared).toHaveValue("vless://example.invalid/share-fixture");
 });

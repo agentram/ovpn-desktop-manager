@@ -4,7 +4,7 @@ import type { Server, User } from "../api";
 import { desk } from "./api";
 import { ServerWizard } from "./ServerWizard";
 import { ActionBrowser } from "./ActionBrowser";
-import { uiCopy, operatorCopy, actionName, errorMessage, messages } from "./strings";
+import { uiCopy, operatorCopy, actionName, errorMessage, messages, usersCopy } from "./strings";
 import { actionValues, diagnosticCode } from "./operator";
 import { QuickActions } from "./QuickActions";
 import { OperationsRail } from "./OperationStatus";
@@ -14,6 +14,7 @@ import type { Selection } from "./ActionDialog";
 import { Activity } from "./Activity";
 import { Detail } from "./Detail";
 import { Overview } from "./Overview";
+import { shareDefaults } from "./usersModel";
 import { Servers } from "./Servers";
 import { Users } from "./Users";
 import { useWorkspace } from "./useWorkspace";
@@ -230,22 +231,22 @@ export function App() {
                 >
                   ＋ {t.addServer}
                 </button>
-              ) : view === "users" && catalog.some((action) => action.id === "user.subscription.create") ? (
-                <>
-                  <button className="button primary" onClick={() => choose("user.subscription.create")}>
-                    ＋ {actionName("user.subscription.create", "Create subscription", language)}
-                  </button>
-                  <button className="button" onClick={() => choose("user.add")}>{t.addUser}</button>
-                </>
               ) : (
                 view === "users" && (
-                  <button
-                    className="button primary"
-                    disabled={!catalog.length || !servers.length}
-                    onClick={() => choose("user.add")}
-                  >
-                    ＋ {t.addUser}
-                  </button>
+                  <>
+                    <button
+                      className="button primary"
+                      disabled={!catalog.length || !servers.some((server) => server.enabled)}
+                      onClick={() => choose("user.add")}
+                    >
+                      ＋ {usersCopy(language).createAndShare}
+                    </button>
+                    {catalog.some((action) => action.id === "user.subscription.create") && (
+                      <button className="button" onClick={() => choose("user.subscription.create")}>
+                        {actionName("user.subscription.create", "Create subscription", language)}
+                      </button>
+                    )}
+                  </>
                 )
               )}
             </div>
@@ -358,9 +359,7 @@ export function App() {
             setSelection(null);
             void refresh();
           }}
-          onShare={(username) =>
-            choose("user.link", { username })
-          }
+          onShare={(username) => choose("user.link", shareDefaults(username, servers))}
           onStarted={onJobChange}
           onViewActivity={() => {
             setSelection(null);

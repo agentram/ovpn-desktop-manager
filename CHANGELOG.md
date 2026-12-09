@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- Users: filters for All, Online, Needs attention and Disabled with counts, combined with the search. Needs attention covers failing or partial access, 10% or less of a traffic limit left and access ending within 7 days. Presence counts only while automatic checks run.
+- A new Access ends column shows the days left, Ends today, Ended or No end date, and the date.
+- Create and share: the main button on Users creates the user and then opens its access to share in the same place. With one enabled server, or one HA entry server, the link opens right away; otherwise Desk asks which server to use. Create subscription stays next to it when the worker supports it.
+- The create form offers one-click traffic limits (server default, 50, 100, 300 GB) and access ends (no end date, 1 month, 3 months, 1 year).
+- Panels (details, actions, the server wizard) open from the right, so the list behind them stays visible.
+- A user created a moment ago stays selected in the next action even before the user list refreshes.
+
 ## 0.4.1
 
 - Embed Core 1.17.0 (`OVPN_CORE_COMMIT` a6168cd). The server inventory now reports whether a server has a domain name (without returning it), whether it delivers subscriptions, its managed-subscription state (`off`, `pending`, `published`), the last deploy time and whether saved settings wait for a deploy (`never`, `unknown`, `current`, `pending`). Screens start using these in the next releases; a journey checks that the embedded worker sends them and never sends addresses.

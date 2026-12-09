@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { Server, User } from "../api";
-import { desk } from "./api";
 import type { Snapshot } from "./api";
 import type { Language } from "./strings";
-import { messages } from "./strings";
+import { fill, messages, usersCopy } from "./strings";
 import { accessState, bytes, closestQuota, connectedState, timestamp } from "./model";
+import { daysLeft, filterUsers, userFilters } from "./usersModel";
+import type { UserFilter } from "./usersModel";
 import { Signal, Empty } from "./primitives";
 
 export function Users({
@@ -23,7 +24,15 @@ export function Users({
   onAdd: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<UserFilter>("all");
   const t = messages(language);
+  const u = usersCopy(language);
+  const label: Record<UserFilter, string> = {
+    all: u.filterAll,
+    online: u.filterOnline,
+    attention: u.filterAttention,
+    disabled: u.filterDisabled,
+  };
   if (!users.length)
     return (
       <Empty
@@ -33,12 +42,30 @@ export function Users({
         onAction={onAdd}
       />
     );
-  const rows = users.filter((user) =>
-    user.username.toLowerCase().includes(query.toLowerCase()),
-  );
+  const { rows, counts } = filterUsers(users, snapshot, filter, query);
+  const ends = (user: User) => {
+    const days = daysLeft(user);
+    if (days === null) return { text: u.noEndDate, tone: "" };
+    if (days < 0) return { text: u.ended, tone: "neutral" };
+    if (days === 0) return { text: u.endsToday, tone: "warn" };
+    return { text: fill(u.endsIn, { n: days }), tone: days <= 7 ? "warn" : "" };
+  };
   return (
     <section className="panel">
       <div className="desk-table-toolbar">
+        <div className="desk-filters" role="group" aria-label={u.filters}>
+          {userFilters.map((name) => (
+            <button
+              key={name}
+              className={filter === name ? "active" : ""}
+              aria-pressed={filter === name}
+              onClick={() => setFilter(name)}
+            >
+              {label[name]}
+              <span>{counts[name]}</span>
+            </button>
+          ))}
+        </div>
         <input
           type="search"
           aria-label={t.search}
@@ -59,6 +86,7 @@ export function Users({
               <th>{t.connected}</th>
               <th>{t.traffic}</th>
               <th>{t.remaining}</th>
+              <th>{u.accessEnds}</th>
               <th />
             </tr>
           </thead>
@@ -148,12 +176,16 @@ export function Users({
                     )}
                   </td>
                   <td>
+                    <span className={`desk-ends ${ends(user).tone}`}>{ends(user).text}</span>
+                    {user.earliestExpiry && <small>{timestamp(user.earliestExpiry).slice(0, 10)}</small>}
+                  </td>
+                  <td>
                     <button
                       className="text-button"
                       aria-label={`${t.viewUser} ${user.username}`}
                       onClick={() => onOpen(user)}
                     >
-                      {t.details} →
+                      {t.details}
                     </button>
                   </td>
                 </tr>
@@ -161,6 +193,7 @@ export function Users({
             })}
           </tbody>
         </table>
+        {!rows.length && <p className="desk-panel-empty">{u.noMatches}</p>}
       </div>
     </section>
   );

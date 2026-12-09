@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { uiCopy, actionName, operationLabel, errorMessage, fieldName, messages, profileName, actionDescription, operatorCopy } from "./strings";
+import { uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy } from "./strings";
+import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
 import type { Server, User } from "../api";
 import { desk } from "./api";
@@ -98,6 +99,8 @@ export function ActionDialog({
   const preview = commandPreview(action, previewValues, args);
   const stages = maintenanceStages(action.id, language);
   const separateDeploy = requiresSeparateDeploy(action.id);
+  const u = usersCopy(language);
+  const creating = ["user.add", "user.subscription.create"].includes(action.id);
   const terminal = job && !activeOperation(job);
   const succeeded = job?.state === "succeeded";
   const failureCode = job?.code === "APPLY_UNVERIFIED"
@@ -110,6 +113,11 @@ export function ActionDialog({
     ref.current?.showModal();
     return () => ref.current?.close();
   }, []);
+  // Create and share: a new user's access opens in the same place right away.
+  useEffect(() => {
+    if (terminal && succeeded && action.id === "user.add" && onShare && values.username)
+      onShare(values.username);
+  }, [terminal, succeeded]);
   useEffect(() => {
     if (!terminal) return;
     let alive = true;
@@ -266,6 +274,25 @@ export function ActionDialog({
               )
             }
           />
+          {creating && (
+            <span className="desk-presets" role="group" aria-label={u.quotaPresets}>
+              {[0, ...quotaPresetsGB].map((gb) => {
+                const bytes = String(gb * 1073741824);
+                const active = gb ? value === bytes : !Number(value);
+                return (
+                  <button
+                    type="button"
+                    key={gb}
+                    className={active ? "active" : ""}
+                    aria-pressed={active}
+                    onClick={() => change(gb ? bytes : "0")}
+                  >
+                    {gb ? fill(u.gigabytes, { n: gb }) : u.serverDefault}
+                  </button>
+                );
+              })}
+            </span>
+          )}
           <small>
             {t.quotaWindow} · {t.inherited}
           </small>
@@ -315,12 +342,17 @@ export function ActionDialog({
             onChange={(event) => change(event.target.value)}
           >
             <option value="">{t.choose}</option>
+            {/* A user created a moment ago is not in the inventory yet. */}
+            {value && !trafficAction && !users.some((user) => user.username === value) && (
+              <option key={value}>{value}</option>
+            )}
             {users
               .filter((user) =>
                 trafficAction
                   ? eligible.includes(user.username)
                   : !selectedServer ||
-                    user.nodeIds?.includes(selectedServer.id),
+                    user.nodeIds?.includes(selectedServer.id) ||
+                    user.username === value,
               )
               .map((user) => (
                 <option key={user.username}>{user.username}</option>
@@ -418,6 +450,25 @@ export function ActionDialog({
           autoComplete="off"
           onChange={(event) => change(event.target.value)}
         />
+        {creating && field.name === "expiry" && (
+          <span className="desk-presets" role="group" aria-label={u.expiryPresets}>
+            {[0, ...expiryPresetsMonths].map((months) => {
+              const date = months ? monthsFromNow(months) : "";
+              const active = value === date;
+              return (
+                <button
+                  type="button"
+                  key={months}
+                  className={active ? "active" : ""}
+                  aria-pressed={active}
+                  onClick={() => change(date)}
+                >
+                  {months ? u[`months${months}` as "months1"] : u.noEndDate}
+                </button>
+              );
+            })}
+          </span>
+        )}
       </label>
     );
   }
@@ -703,16 +754,6 @@ export function ActionDialog({
                 {t.cancel}
               </button>
             )}
-            {terminal &&
-              job?.state === "succeeded" &&
-              action.id === "user.add" && (
-                <button
-                  className="button primary"
-                  onClick={() => onShare?.(values.username)}
-                >
-                  {t.share}
-                </button>
-              )}
             {terminal && action.id === "user.link" && (
               <button
                 className="button"
