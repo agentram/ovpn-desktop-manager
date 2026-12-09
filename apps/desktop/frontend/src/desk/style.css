@@ -1819,3 +1819,131 @@ progress[data-level="warn"] {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--text);
 }
+
+/* Servers: HA pools, cards, add-server card */
+.desk-pool {
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 20px;
+}
+.desk-pool > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-bottom: 16px;
+}
+.desk-pool > header .status-dot {
+  align-self: center;
+}
+.desk-pool > header h2 {
+  font-size: 16px;
+}
+.desk-pool > header span:not(.status-dot) {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.desk-pool > header small {
+  margin-left: auto;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.desk-server-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.desk-server-card.danger {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+}
+.desk-server-card.off {
+  border-style: dashed;
+  opacity: 0.8;
+}
+.desk-server-open {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 20px 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.desk-server-open:hover h2 {
+  color: var(--accent);
+}
+.desk-server-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+.desk-server-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.desk-server-badge {
+  color: var(--secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.desk-server-card dl {
+  width: 100%;
+  margin: 4px 0 0;
+  box-sizing: border-box;
+  font-size: 12px;
+}
+.desk-server-card dd {
+  text-align: right;
+}
+.desk-server-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0 20px 14px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.desk-server-notes li {
+  padding-top: 6px;
+}
+.desk-server-notes li.warn {
+  color: var(--warn);
+}
+.desk-server-actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 20px 18px;
+  margin-top: auto;
+}
+.desk-server-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 180px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 13px;
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.desk-server-add span {
+  font-size: 26px;
+}
+.desk-server-add strong {
+  color: var(--text);
+  font-size: 15px;
+}
+.desk-server-add small {
+  font-size: 12px;
+}
+.desk-server-add:hover {
+  border-color: var(--accent);
+}

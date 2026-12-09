@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+- Servers: an HA entry server and its backends are shown together as a pool, with how many servers accept traffic. Backends taken out of the pool are dashed.
+- Each server card shows its state, traffic in the last 30 days, agent version and connection methods. It also notes when OVPN is not installed yet, when saved changes wait to be applied, and when subscriptions are delivered from it.
+- Install and Apply on a card follow the pool: a server in a pool is applied through its entry, and while an entry has unapplied changes a server outside the pool waits for the entry first. This keeps the entry from sending traffic to a server that no longer accepts pool connections.
+- An Add server card sits next to the servers.
+- Adding a server takes two steps:
+  - address, domain and SSH;
+  - then compare the host key and install, in one action. A rejected SSH key still stops before installing and can be fixed without saving the server again.
+- A new standalone server can join an existing HA pool. The setup lists the servers the pool apply also updates. After installing, the server is attached and the pool is applied backend first.
+
 ## 0.5.0
 
 - Users: filters for All, Online, Needs attention and Disabled with counts, combined with the search. Needs attention covers failing or partial access, 10% or less of a traffic limit left and access ending within 7 days. Presence counts only while automatic checks run.

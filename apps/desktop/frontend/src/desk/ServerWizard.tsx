@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Server } from "../api";
-import { uiCopy, errorMessage, messages } from "./strings";
+import { uiCopy, errorMessage, fill, messages, serversCopy } from "./strings";
+import { installPlan, joinablePools, poolTargets } from "./serversModel";
 import { desk } from "./api";
 import type { ActionRequest, Job, Result } from "./api";
 import type { Language } from "./strings";
@@ -28,6 +29,10 @@ export function ServerWizard({
   const [role, setRole] = useState("vpn");
   const [preset, setPreset] = useState("ru");
   const [backends, setBackends] = useState<string[]>([]);
+  const [pool, setPool] = useState("");
+  const [registered, setRegistered] = useState(false);
+  const pools = joinablePools(servers);
+  const sc = serversCopy(language);
   const eligibleBackends = servers.filter(
     (server) =>
       server.role === "vpn" &&
@@ -133,9 +138,8 @@ export function ServerWizard({
       setSSHVerified(true);
     });
   }
-  async function register() {
-    await execute(async () => {
-      await run({
+  async function addServer() {
+    await run({
         action: "server.add",
         values: {
           name,
@@ -149,27 +153,39 @@ export function ServerWizard({
           "trust-fingerprint": fingerprint,
         },
         arguments: [],
-      });
+    });
+    if (alive.current) {
+      setRegistered(true);
       setRegisteredPort(port);
-      setStep(2);
-      await run({ action: "server.test", values: {}, arguments: [name] });
-      setSSHVerified(true);
+    }
+  }
+  async function installSteps() {
+    for (const request of installPlan(role, name, backends, pool)) {
+      // Closing the panel stops before the next step; what already ran stays
+      // and the server card offers Install or Apply to finish.
+      if (!alive.current) return;
+      await run(request);
+    }
+    if (alive.current) setStep(3);
+  }
+  // Step 2 in one action: save the server with the reviewed host key, confirm
+  // SSH access, then install. A failed SSH check stops before any install and
+  // offers to fix the SSH settings without saving the server again.
+  async function trustAndInstall() {
+    await execute(async () => {
+      if (!registered) await addServer();
+      try {
+        await run({ action: "server.test", values: {}, arguments: [name] });
+      } catch (failure) {
+        if (alive.current) setStep(2);
+        throw failure;
+      }
+      if (alive.current) setSSHVerified(true);
+      await installSteps();
     });
   }
   async function install() {
-    await execute(async () => {
-      if (role === "proxy") {
-        for (const backend of backends)
-          await run({
-            action: "server.backend.attach",
-            values: { proxy: name, backend },
-            arguments: [],
-          });
-        await run({ action: "server.ha-apply", values: {}, arguments: [name] });
-      } else
-        await run({ action: "server.init", values: {}, arguments: [name] });
-      if (alive.current) setStep(3);
-    });
+    await execute(installSteps);
   }
   return (
     <dialog
@@ -183,9 +199,9 @@ export function ServerWizard({
       <header>
         <div>
           <small>
-            {t.serverSetup} · {step + 1} / 4
+            {step < 3 ? fill(sc.steps, { n: step === 0 ? 1 : 2 }) : t.serverSetup}
           </small>
-          <h2>{t.addServer}</h2>
+          <h2>{step === 0 ? t.addServer : step < 3 ? sc.verifyInstall : t.serverReady}</h2>
         </div>
         <button className="icon-button" aria-label={t.close} onClick={onClose}>
           ×
@@ -255,6 +271,19 @@ export function ServerWizard({
                 </fieldset>
                 <p>{ui.proxyWarning}</p>
               </>
+            )}
+            {role === "vpn" && pools.length > 0 && (
+              <label>
+                {sc.joinPool}
+                <select value={pool} onChange={(e) => setPool(e.target.value)}>
+                  <option value="">{sc.noPool}</option>
+                  {pools.map((entry) => (
+                    <option key={entry.id} value={entry.name}>
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
             <label>
               {t.name}
@@ -328,6 +357,7 @@ export function ServerWizard({
               {t.fingerprint}
               <select
                 value={fingerprint}
+                disabled={registered}
                 onChange={(e) => setFingerprint(e.target.value)}
               >
                 {keys.map((k) => (
@@ -337,6 +367,15 @@ export function ServerWizard({
             </label>
             <code>{fingerprint}</code>
             <p>{t.serverRegistrationHint}</p>
+            <p>{t.installHint}</p>
+            <p>{sc.methodsAfterInstall}</p>
+            {role === "vpn" && pool && (
+              <>
+                <p>{sc.joinPoolHint}</p>
+                <p>{fill(sc.joinPoolTargets, { names: poolTargets(pool, servers).join(", ") })}</p>
+              </>
+            )}
+            {role === "proxy" && <p>{ui.haApplyHint}</p>}
           </>
         )}
         {step === 2 && (
@@ -428,9 +467,9 @@ export function ServerWizard({
           <button
             className="button primary"
             disabled={busy}
-            onClick={() => void register()}
+            onClick={() => void trustAndInstall()}
           >
-            {t.trustContinue}
+            {sc.trustInstall}
           </button>
         )}
         {step === 2 && (

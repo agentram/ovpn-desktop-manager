@@ -299,6 +299,8 @@ export function App() {
               language={language}
               servers={servers}
               snapshot={visibleSnapshot}
+              canChoose={(id) => catalog.some((action) => action.id === id)}
+              onChoose={(id, values, args) => choose(id, values, args)}
               onOpen={(server) => setDetail({ server })}
               onAdd={() =>
                 choose("server.add", { "ssh-user": "root", "ssh-identity": "" })

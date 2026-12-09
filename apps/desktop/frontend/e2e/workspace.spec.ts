@@ -618,6 +618,11 @@ test("server setup recovers from a rejected SSH key without registering the node
   page, request,
 }) => {
   const ssh = await (await request.get("/fixture/ssh")).json();
+  let registrations = 0;
+  page.on("request", (sent) => {
+    const body = sent.postData() ?? "";
+    if (body.includes("main.DeskService.OperationPlan") && /server\.add\\?"/.test(body)) registrations++;
+  });
   const dialog = await openServerWizard(page);
   await dialog.getByLabel("Name", { exact: true }).fill("SSH recovery fixture");
   await dialog.getByLabel("Server address", { exact: true }).fill("127.0.0.1");
@@ -627,13 +632,14 @@ test("server setup recovers from a rejected SSH key without registering the node
   await dialog.getByText("Advanced settings", { exact: true }).click();
   await dialog.getByLabel("SSH port", { exact: true }).fill(String(ssh.port));
   await dialog.getByRole("button", { name: "Continue", exact: true }).click();
-  await dialog.getByRole("button", { name: "Trust this key and continue" }).click();
+  await dialog.getByRole("button", { name: "Trust this key and install" }).click();
   await expect(dialog.getByRole("alert")).toContainText(/SSH access failed/i, { timeout: 20000 });
   await expect(dialog.getByRole("button", { name: "Install OVPN", exact: true })).toBeDisabled();
   await dialog.getByLabel("SSH key file", { exact: true }).fill(ssh.identity);
   await dialog.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Install OVPN", exact: true })).toBeEnabled({ timeout: 20000 });
   await expect(dialog.getByRole("alert")).toHaveCount(0);
+  expect(registrations).toBe(1);
 
   // Leave the install request pending to exercise the busy wizard footer
   // without deploying services on the synthetic SSH host.
@@ -1114,4 +1120,27 @@ test("users are filtered and a new user's access opens right after it is created
     await dialog.locator("button[type=submit]").click();
   }
   await expect(shared).toHaveValue("vless://example.invalid/share-fixture");
+});
+
+test("servers group an HA pool with its entry and offer a two-step setup that can join it", async ({ page, request }) => {
+  // The HA journey may have added the pool already; the fixture refuses a second copy.
+  expect([204, 500]).toContain((await request.post("/fixture/add-ha")).status());
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+  const pool = page.getByRole("region", { name: "HA pool via Entry fixture" });
+  await expect(pool).toBeVisible();
+  await expect(pool.getByRole("heading", { name: "Entry fixture", exact: true })).toBeVisible();
+  await expect(pool.locator(".desk-server-card")).toHaveCount(3);
+  await expect(pool.getByText("Entry", { exact: true })).toBeVisible();
+  await expect(pool.getByText("Apply from the entry: it updates its servers, then itself")).toBeVisible();
+
+  await page.locator(".desk-server-add").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Step 1 of 2", { exact: true })).toBeVisible();
+  const join = dialog.getByRole("combobox", { name: "Add to an HA pool" });
+  await expect(join).toHaveValue("");
+  await join.selectOption({ label: "Entry fixture" });
+  await dialog.getByLabel("Connection type").selectOption("proxy");
+  await expect(join).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 });
