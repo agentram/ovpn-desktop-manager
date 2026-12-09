@@ -1,0 +1,5 @@
+// One entry point for every user-facing string in Desk.
+export * from "./messages.ts";
+export * from "./ui.ts";
+export * from "./operator.ts";
+export * from "./actions.ts";

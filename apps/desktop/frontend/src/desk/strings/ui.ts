@@ -1,4 +1,4 @@
-import type { Language } from "./i18n";
+import type { Language } from "./messages.ts";
 const en = {
   dependencyBlocked: "Not started because an earlier step failed",
   haMetricsDown: "HAProxy is not responding. Check its service and logs.",

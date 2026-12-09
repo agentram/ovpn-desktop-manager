@@ -1,6 +1,5 @@
-import { actionName } from "./i18n";
-import type { Language } from "./i18n";
-import { operatorCopy } from "./operator";
+import { actionName, operatorCopy } from "./strings";
+import type { Language } from "./strings";
 
 const quick = [
   { id: "user.add", icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M20 8v6m-3-3h6", description: "addUser", fallback: "Add user" },

@@ -1,8 +1,7 @@
 import type { Server } from "../api";
 import type { Snapshot } from "./api";
-import type { Language } from "./i18n";
-import { messages } from "./i18n";
-import { uiCopy } from "./uiCopy";
+import type { Language } from "./strings";
+import { messages, uiCopy } from "./strings";
 import { poolSignal } from "./haModel";
 import { isRecent, timestamp } from "./model";
 

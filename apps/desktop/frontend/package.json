@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 8940 --strictPort",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test src/*.test.ts src/desk/*.test.ts",
+    "test": "node --test src/desk/*.test.ts src/desk/strings/*.test.ts",
     "e2e": "playwright test"
   },
   "dependencies": {

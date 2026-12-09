@@ -1,6 +1,6 @@
-import type { Language } from "./i18n";
+import type { Language } from "./strings/index.ts";
 import type { ObservationJob } from "../api";
-import { uiCopy } from "./uiCopy.ts";
+import { uiCopy } from "./strings/index.ts";
 export function toolName(engine: string, language: Language): string {
   return (
     {

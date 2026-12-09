@@ -2,10 +2,9 @@ import { useId, useState } from "react";
 import type { Action } from "./api";
 import { actionGroups, actionGroup } from "./actions";
 import type { ActionGroup } from "./actions";
-import { actionName } from "./i18n";
-import type { Language } from "./i18n";
-import { uiCopy } from "./uiCopy";
-import { actionDescription, commandHelp } from "./operator";
+import { actionName, uiCopy, actionDescription } from "./strings";
+import type { Language } from "./strings";
+import { commandHelp } from "./operator";
 
 export function ActionBrowser({
   actions,

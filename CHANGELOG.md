@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- While the window is hidden, Desk reads only the check status, which keeps automatic checks running; operations, history and inventory are read again when the window is shown.
+- Remove the unused first-generation screens, keep every interface string in one place with a test that each exists in English, Russian and Chinese, and split the screens into separate files. No visible changes.
+
 ## 0.2.2
 
 - While automatic checks are still running after Desk starts, users show "Checking…" instead of "Some connections need attention", and the Overview shows the progress of the check. Attention is raised only for a measured failure.

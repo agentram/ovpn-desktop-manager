@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { ObservationJob } from "../api";
 import type { Job, Result } from "./api";
 import { toolJobLabel, toolJobState } from "./toolModel";
-import { actionName, messages, operationLabel, profileName } from "./i18n";
-import type { Language } from "./i18n";
-import { activeOperation, checkLabels, diagnosticChecks, operationProgress, operatorCopy, profileRows } from "./operator";
+import { actionName, messages, operationLabel, profileName, operatorCopy } from "./strings";
+import type { Language } from "./strings";
+import { activeOperation, checkLabels, diagnosticChecks, operationProgress, profileRows } from "./operator";
 
 export function progressStepLabel(job: Job, step: Job["steps"][number], language: Language) {
   if (!activeOperation(job) && step.state === "queued") return operatorCopy(language).notStarted;

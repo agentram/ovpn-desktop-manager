@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { accessState, connectedState, closestQuota } from "./model.ts";
-import { en, ru, zh } from "./i18n.ts";
 import type { UserLive } from "./api";
 import type { User } from "../api";
 const person = { eligibleNodes: 2, blockedNodes: 0, expiredNodes: 0 } as User;
@@ -59,12 +58,6 @@ test("remaining quota selects the closest server limit and preserves missing rea
   const second = { ...row("two", 1), quotaBytes: 20, remainingBytes: 1 };
   assert.equal(closestQuota([first, second])?.serverId, "two");
   assert.equal(closestQuota([row("unknown", 1)]), undefined);
-});
-test("all ordinary UI messages exist in the three supported languages", () => {
-  assert.deepEqual(Object.keys(en).sort(), Object.keys(ru).sort());
-  assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort());
-  for (const dictionary of [en, ru, zh])
-    for (const value of Object.values(dictionary)) assert.ok(value.trim());
 });
 test("quota blocks require fresh server data", () => {
   const rows = [

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Server } from "../api";
-import { uiCopy } from "./uiCopy";
+import { uiCopy, errorMessage, messages } from "./strings";
 import { desk } from "./api";
 import type { ActionRequest, Job, Result } from "./api";
-import { errorMessage, messages } from "./i18n";
-import type { Language } from "./i18n";
+import type { Language } from "./strings";
 import { requestKey } from "./model";
 import { JobProgress } from "./OperationStatus";
 

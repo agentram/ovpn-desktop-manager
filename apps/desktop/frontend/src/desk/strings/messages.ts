@@ -1,6 +1,6 @@
-import { uiCopy } from "./uiCopy.ts";
+import { uiCopy } from "./ui.ts";
 import { operatorCopy } from "./operator.ts";
-import { actionLabels } from "./actionLabels.ts";
+import { actionLabels } from "./actions.ts";
 export type Language = "en" | "ru" | "zh";
 const en = {
   missingAssignments:

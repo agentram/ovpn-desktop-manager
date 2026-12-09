@@ -1,20 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { uiCopy } from "./uiCopy";
+import { uiCopy, actionName, operationLabel, errorMessage, fieldName, messages, profileName, actionDescription, operatorCopy } from "./strings";
 import { backend } from "../api";
 import type { Server, User } from "../api";
 import { desk } from "./api";
 import type { Action, Job, Plan, Result, Field } from "./api";
-import {
-  actionName,
-  operationLabel,
-  errorMessage,
-  fieldName,
-  messages,
-  profileName,
-} from "./i18n";
-import type { Language } from "./i18n";
+import type { Language } from "./strings";
 import { requestKey } from "./model";
-import { actionDescription, activeOperation, commandHelp, commandPreview, deployCommand, diagnosticCode, maintenanceStages, operatorCopy, requiresSeparateDeploy } from "./operator";
+import { activeOperation, commandHelp, commandPreview, deployCommand, diagnosticCode, maintenanceStages, requiresSeparateDeploy } from "./operator";
 import { JobProgress, OperationOutput, progressStepLabel } from "./OperationStatus";
 
 export interface Selection {

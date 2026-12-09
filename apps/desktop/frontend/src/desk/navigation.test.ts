@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { contextualActions, actionGroup } from "./actions.ts";
 import { serverSignal, poolSignal } from "./haModel.ts";
 import { toolName, toolJobState, toolJobLabel } from "./toolModel.ts";
-import { uiCopy } from "./uiCopy.ts";
+import { uiCopy } from "./strings/index.ts";
 import type { Action, HAStatus, ServerLive } from "./api";
 import type { Server, User, ObservationJob } from "../api";
 const proxy = {
