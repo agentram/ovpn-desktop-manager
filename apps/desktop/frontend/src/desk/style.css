@@ -2127,3 +2127,17 @@ progress[data-level="warn"] {
   color: var(--secondary);
   font-size: 12px;
 }
+
+/* Activity: day groups */
+.desk-table tr.desk-day th {
+  padding: 16px 12px 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+}
+.desk-empty-filter {
+  color: var(--secondary);
+  font-size: 13px;
+}

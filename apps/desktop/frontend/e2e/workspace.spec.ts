@@ -278,18 +278,11 @@ test("connection checks offer only eligible users assigned to the selected serve
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: false }).click();
-  await page
-    .getByRole("dialog")
-    .getByText("Advanced settings", { exact: true })
-    .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("searchbox", { name: "Find an action" })
-    .fill("user.probe");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Check now", exact: true })
-    .click();
+  await page.getByRole("dialog").getByText("Advanced settings", { exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Search actions", exact: true }).click();
+  const palette = page.getByRole("dialog", { name: "Search screens and actions" });
+  await palette.getByRole("combobox").fill("user.probe");
+  await palette.getByRole("option", { name: /Check now/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog
     .getByRole("combobox", { name: "Server", exact: true })
@@ -1249,4 +1242,30 @@ test("monitoring is checked on request and keeps Telegram setup out of an HA poo
   await expect(monitoring.getByRole("button", { name: "Turn on monitoring" })).toHaveCount(0);
   await expect(monitoring.getByRole("button", { name: "Set up Telegram alerts" })).toHaveCount(0);
   await expect(monitoring.getByText(/in an HA pool. Telegram setup redeploys it/)).toBeVisible();
+});
+
+test("activity groups operations by day and filters what needs attention", async ({ page }) => {
+  const now = new Date();
+  const earlier = new Date(now.getTime() - 3 * 86_400_000).toISOString();
+  const jobs: Job[] = [
+    { id: "job-ok", planId: "p1", action: "user.add", title: "user.add", state: "succeeded", startedAt: now.toISOString(),
+      steps: [{ target: { id: "node-1", name: "Primary fixture" }, state: "succeeded" }] },
+    { id: "job-failed", planId: "p2", action: "deploy", title: "deploy", state: "failed", code: "SSH_UNREACHABLE", startedAt: earlier,
+      steps: [{ target: { id: "node-1", name: "Primary fixture" }, state: "failed", code: "SSH_UNREACHABLE" }] },
+  ];
+  await page.route("**/wails/runtime", async (route) => {
+    if (route.request().postDataJSON()?.args?.methodName === "main.DeskService.OperationList") await route.fulfill({ json: jobs });
+    else await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "Activity", exact: true }).click();
+  const filters = page.getByRole("group", { name: "Show operations" });
+  await expect(filters.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("rowheader", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: earlier.slice(0, 10) })).toBeVisible();
+  await filters.getByRole("button", { name: /^Needs attention/ }).click();
+  await expect(page.getByRole("rowheader", { name: "Today" })).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: "Primary fixture" })).toHaveCount(1);
+  await filters.getByRole("button", { name: /^Checks/ }).click();
+  await expect(page.getByText("No operations match this filter.")).toBeVisible();
 });

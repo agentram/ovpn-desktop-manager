@@ -3,8 +3,7 @@ import { observerBackend } from "../api";
 import type { Server, User } from "../api";
 import { desk } from "./api";
 import { ServerWizard } from "./ServerWizard";
-import { ActionBrowser } from "./ActionBrowser";
-import { uiCopy, operatorCopy, actionName, errorMessage, messages, subscriptionsCopy, usersCopy } from "./strings";
+import { activityCopy, uiCopy, operatorCopy, actionName, errorMessage, messages, subscriptionsCopy, usersCopy } from "./strings";
 import { Subscriptions } from "./Subscriptions";
 import { shareMode } from "./subscriptionModel";
 import { actionValues, diagnosticCode } from "./operator";
@@ -334,6 +333,7 @@ export function App() {
               history={observation.history}
               nodes={servers}
               toolJobs={observation.jobs}
+              reads={new Set(catalog.filter((action) => !action.mutation).map((action) => action.id))}
               onRefresh={() => void refreshJobs()}
             />
           )}
@@ -500,12 +500,16 @@ export function App() {
           </section>
           <details>
             <summary>{t.advanced}</summary>
-            <p>{t.advancedHint}</p>
-            <ActionBrowser
-              actions={catalog}
-              language={language}
-              onChoose={(action) => onAction({ action })}
-            />
+            <p>{activityCopy(language).findActions}</p>
+            <button
+              className="button"
+              onClick={() => {
+                setSettings(false);
+                setPalette(true);
+              }}
+            >
+              {activityCopy(language).openSearch}
+            </button>
           </details>
           <small>
             {t.about} · {version}

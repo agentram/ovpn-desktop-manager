@@ -9,6 +9,9 @@ import { toolName, toolJobLabel, toolJobState } from "./toolModel";
 import { activeOperation } from "./operator";
 import { JobProgress, OperationOutput, progressStepLabel } from "./OperationStatus";
 import { Signal, Empty } from "./primitives";
+import { activityCopy } from "./strings";
+import { activityFilters, filterJobs, groupByDay } from "./activityModel";
+import type { ActivityFilter } from "./activityModel";
 
 export function Activity({
   language,
@@ -16,6 +19,7 @@ export function Activity({
   history,
   toolJobs,
   nodes,
+  reads,
   onRefresh,
 }: {
   language: Language;
@@ -23,8 +27,14 @@ export function Activity({
   history: Observation[];
   toolJobs: ObservationJob[];
   nodes: Server[];
+  /** Catalog actions that change nothing. */
+  reads: Set<string>;
   onRefresh: () => void;
 }) {
+  const a = activityCopy(language);
+  const [filter, setFilter] = useState<ActivityFilter>("all");
+  const { rows, counts } = filterJobs(jobs, filter, reads);
+  const days = groupByDay(rows);
   const t = messages(language);
   const operator = operatorCopy(language);
   const [error, setError] = useState("");
@@ -46,6 +56,21 @@ export function Activity({
   return (
     <section className="panel">
       {error && <p role="alert">{error}</p>}
+      {jobs.length > 0 && (
+        <div className="desk-filters" role="group" aria-label={a.filters}>
+          {activityFilters.map((key) => (
+            <button
+              key={key}
+              className="button"
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+            >
+              {a[key]} <span className="desk-count">{counts[key]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {jobs.length > 0 && rows.length === 0 && <p className="desk-empty-filter">{a.noMatches}</p>}
       <div className="table-scroll">
         <table className="desk-table">
           <thead>
@@ -58,7 +83,13 @@ export function Activity({
             </tr>
           </thead>
           <tbody>
-            {jobs.map((job) => (
+            {days.flatMap(({ day, jobs: group }) => [
+              <tr key={`day-${day}`} className="desk-day">
+                <th colSpan={5} scope="rowgroup">
+                  {day === "today" ? a.today : day === "yesterday" ? a.yesterday : day || "—"}
+                </th>
+              </tr>,
+              ...group.map((job) => (
               <tr key={job.id}>
                 <td>
                   <strong>{actionName(job.action, job.title, language)}</strong>
@@ -142,7 +173,8 @@ export function Activity({
                   )}
                 </td>
               </tr>
-            ))}
+              )),
+            ])}
           </tbody>
         </table>
       </div>

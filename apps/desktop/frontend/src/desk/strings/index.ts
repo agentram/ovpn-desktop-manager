@@ -9,3 +9,4 @@ export * from "./servers.ts";
 export * from "./methods.ts";
 export * from "./subscriptions.ts";
 export * from "./monitoring.ts";
+export * from "./activity.ts";

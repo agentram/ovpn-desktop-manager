@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- Activity groups operations by day (Today, Yesterday, then dates) and filters them: All, Needs attention, Changes, Checks, each with a count. Per-server step results stay on each row.
+- Settings no longer embed the raw action catalog. Advanced settings point to search (⌘K or Ctrl+K), which opens from there and finds every action.
+
 ## 0.9.0
 
 - The server panel has a Monitoring section. Check reads the monitoring stack status over SSH, only when asked. Desk keeps the last result per server with its time.
