@@ -189,6 +189,8 @@ test("a stale reviewed change fails before backup or remote writes", async ({
 test("automatic checks discover eligible assignments without reporting probes as connected users", async ({
   page,
 }) => {
+  // A failed check is reported only after its repeat 30 seconds later.
+  test.setTimeout(120_000);
   await page.goto("/");
   await page
     .getByRole("button", { name: "Enable automatic checks", exact: true })
@@ -208,7 +210,10 @@ test("automatic checks discover eligible assignments without reporting probes as
   ).toBeVisible({ timeout: 15000 });
   await expect(
     dialog.getByRole("table").getByText("Connection failed", { exact: true }),
-  ).toBeVisible({ timeout: 35000 });
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole("table").getByText("Connection failed", { exact: true }),
+  ).toBeVisible({ timeout: 80000 });
   await expect(dialog.getByText("Connected now", { exact: true })).toHaveCount(
     0,
   );

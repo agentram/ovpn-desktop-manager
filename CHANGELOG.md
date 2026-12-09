@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Embed Core 1.16.2 (`OVPN_CORE_COMMIT` 8e968fd): after Desk restarts, automatic checks keep results that are still fresh instead of checking every connection again, and a failed check is repeated once before it is reported. The operator journey for automatic checks waits for that repeat.
+
 ## 0.2.3
 
 - While the window is hidden, Desk reads only the check status, which keeps automatic checks running; operations, history and inventory are read again when the window is shown.
