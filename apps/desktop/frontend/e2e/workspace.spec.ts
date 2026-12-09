@@ -234,7 +234,7 @@ test("linked design screens expose the main user journey", async ({ page }) => {
   const version = process.env.OVPN_DESK_EXPECTED_VERSION ?? "dev";
   await expect(page.getByText(`OVPN Desk ${version}`, { exact: true }).first()).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Your OVPN workspace" }),
+    page.getByRole("heading", { level: 1, name: "Access is not being checked" }),
   ).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
   const capture = async (name: string) => {
@@ -986,4 +986,23 @@ test("the command palette opens screens and actions from the keyboard", async ({
   await expect(
     page.getByRole("dialog").getByRole("combobox", { name: "Server", exact: true }),
   ).toBeVisible();
+});
+
+test("the overview answers whether access works and maps the setup", async ({ page }) => {
+  await page.goto("/");
+  const verdict = page.getByRole("heading", { level: 1 });
+  await expect(verdict).toHaveText("Access is not being checked");
+  await expect(page.getByText(/^Turn on automatic checks to see whether access works\./)).toBeVisible();
+  const map = page.getByRole("group", { name: "Setup" });
+  const primary = map.getByRole("button", { name: /^Primary fixture:/ });
+  await expect(primary).toBeVisible();
+  await expect(map.getByRole("button", { name: /^Backup fixture:/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Needs attention" })).toBeVisible();
+  await primary.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Primary fixture" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Enable automatic checks", exact: true }).click();
+  await expect(verdict).not.toHaveText("Access is not being checked");
+  await expect(page.getByText("Automatic checks are running", { exact: true })).toBeVisible();
 });

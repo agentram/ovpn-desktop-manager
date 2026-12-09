@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { actionLabels, messages, operatorCopy, uiCopy } from "./index.ts";
+import { actionLabels, fill, messages, operatorCopy, overviewCopy, uiCopy } from "./index.ts";
 import type { Language } from "./index.ts";
 
 const languages: Language[] = ["en", "ru", "zh"];
-const catalogs = { messages, ui: uiCopy, operator: operatorCopy };
+const catalogs = { messages, ui: uiCopy, operator: operatorCopy, overview: overviewCopy };
 
 for (const [name, catalog] of Object.entries(catalogs)) {
   test(`${name} strings exist in every supported language`, () => {
@@ -22,5 +22,16 @@ test("action labels have Russian and Chinese names", () => {
   for (const [id, [ru, zh]] of Object.entries(actionLabels)) {
     assert.ok(ru.trim(), `${id} ru`);
     assert.ok(zh.trim(), `${id} zh`);
+  }
+});
+
+test("placeholders are filled and unknown ones stay visible", () => {
+  assert.equal(fill("{up} of {total}", { up: 2, total: 3 }), "2 of 3");
+  assert.equal(fill("{missing}", {}), "{missing}");
+  for (const language of languages) {
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    const en = overviewCopy("en") as Record<string, string>;
+    for (const [key, value] of Object.entries(overviewCopy(language)))
+      assert.deepEqual(placeholders(value), placeholders(en[key]), `${language}.${key}`);
   }
 });

@@ -130,6 +130,22 @@ export function App() {
     (id === "server.add" || (servers.some((server) => server.enabled) &&
       (id !== "user.probe" || users.length > 0)));
   const title = view === "overview" ? t.welcome : t[view];
+  const monitorBanner = snapshotReady ? (
+    <section className={`desk-monitor-banner ${snapshot.enabled ? "enabled" : ""}`}>
+      <div>
+        <span className={`status-dot ${visibleSnapshot.running && snapshot.enabled ? "ok" : "neutral"}`} />
+        <strong>
+          {"telemetry" in readErrors || (snapshot.enabled && !snapshot.running)
+            ? t.unknown
+            : snapshot.enabled ? t.autoRunning : t.autoPaused}
+        </strong>
+        <small>{snapshot.enabled ? `${t.coverage} ${snapshot.checked} / ${snapshot.total}` : t.autoHint}</small>
+      </div>
+      <button className="button" onClick={() => void configure(!snapshot.enabled)}>
+        {snapshot.enabled ? t.pauseAuto : t.enableAuto}
+      </button>
+    </section>
+  ) : null;
   return (
     <div className="desk-shell">
       <aside className="desk-sidebar">
@@ -196,10 +212,9 @@ export function App() {
         </header>
         <OperationsRail jobs={jobs} tools={observation.jobs} language={language} onActivity={() => setView("activity")} />
         <main className="desk-main">
-          <div className="desk-heading">
+          {view !== "overview" && <div className="desk-heading">
             <div>
               <h1>{title}</h1>
-              {view === "overview" && <p>{t.intro}</p>}
             </div>
             <div className="desk-heading-actions">
               {view === "servers" ? (
@@ -234,7 +249,7 @@ export function App() {
                 )
               )}
             </div>
-          </div>
+          </div>}
           {error !== null && (
             <p className="desk-alert danger" role="alert">{errorMessage(error, language)}</p>
           )}
@@ -249,25 +264,7 @@ export function App() {
                 <button className="button" onClick={() => void retry[source]()}>{operator.tryAgain}</button>
               </div>
             ))}
-          {view === "overview" && (
-            <QuickActions language={language} isAvailable={isQuickActionAvailable} onChoose={choose} />
-          )}
-          {snapshotReady && (
-            <section className={`desk-monitor-banner ${snapshot.enabled ? "enabled" : ""}`}>
-              <div>
-                <span className={`status-dot ${visibleSnapshot.running && snapshot.enabled ? "ok" : "neutral"}`} />
-                <strong>
-                  {"telemetry" in readErrors || (snapshot.enabled && !snapshot.running)
-                    ? t.unknown
-                    : snapshot.enabled ? t.autoRunning : t.autoPaused}
-                </strong>
-                <small>{snapshot.enabled ? `${t.coverage} ${snapshot.checked} / ${snapshot.total}` : t.autoHint}</small>
-              </div>
-              <button className="button" onClick={() => void configure(!snapshot.enabled)}>
-                {snapshot.enabled ? t.pauseAuto : t.enableAuto}
-              </button>
-            </section>
-          )}
+          {view !== "overview" && monitorBanner}
           {!inventoryReady && view !== "activity" ? (
             !("inventory" in readErrors) && <p role="status">{operator.startDetails}…</p>
           ) : view === "overview" ? (
@@ -277,6 +274,12 @@ export function App() {
               users={users}
               snapshot={visibleSnapshot}
               jobs={jobs}
+              monitor={monitorBanner}
+              quickActions={
+                <QuickActions language={language} isAvailable={isQuickActionAvailable} onChoose={choose} />
+              }
+              canChoose={(id) => catalog.some((action) => action.id === id)}
+              onChoose={(id, values) => choose(id, values)}
               onView={setView}
               onUser={(user) => setDetail({ user })}
               onServer={(server) => setDetail({ server })}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- The Overview opens with one answer: access works, works with issues, has a problem, is being checked, or is not checked because automatic checks are off. It names the servers behind an issue and counts users whose checks fail. A server turns the answer red only after a confirmed failure; an unreachable agent or a degraded HA pool is an issue.
+- Next to it: users online now, traffic in the last 30 days and users with access.
+- A setup map shows users, HA entry servers with their backends (out-of-pool backends dashed) and servers reached directly, coloured by their latest checked state. Select a server on the map to open it.
+- Needs attention lists failed or degraded servers with a Diagnose button, users not set up on every assigned server, users whose checks fail, users with 10% or less of their traffic limit left (Change limit) and users whose access ends within 7 days (Extend).
+- The automatic checks switch moved into the Overview header; quick actions and recent changes stay below.
+
 ## 0.3.0
 
 - New look: a blue-black palette with a cobalt accent in the dark theme (the default) and a matching light theme. Green, amber and red are used only for state.
