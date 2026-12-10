@@ -613,10 +613,11 @@ export function errorMessage(error: unknown, language: Language): string {
     return language === "ru" ? "Этот сервер раздаёт подписки. Сначала отключите на нём доставку подписок."
       : language === "zh" ? "此服务器正在分发订阅。请先关闭它的订阅分发。"
       : "This server delivers subscriptions. Turn off subscription delivery on it first.";
+  // Core returns one code whether the user or the servers are the reason.
   if (text.includes("SUBSCRIPTION_NO_READY_PROFILES"))
-    return language === "ru" ? "Нет готовых профилей. Включите публикацию сервера и примените конфигурацию."
-      : language === "zh" ? "没有可用的配置。请启用服务器发布并应用配置。"
-      : "No profiles are ready. Enable server publishing and apply its configuration.";
+    return language === "ru" ? "Ни один сервер не может дать профиль этому пользователю. Проверьте, что доступ пользователя включён, не истёк и лимит трафика не исчерпан. Затем проверьте, что хотя бы один сервер предлагается в подписках, применён и отвечает."
+      : language === "zh" ? "没有服务器可以为该用户提供配置。请检查用户的访问是否已启用、未过期且流量额度未用完，然后检查是否至少有一台服务器已在订阅中提供、已应用并可访问。"
+      : "No server can give this user a profile. Check that the user's access is on, has not expired and is within the traffic limit. Then check that at least one server is offered in subscriptions, applied and reachable.";
   if (text.includes("SUBSCRIPTION_NODE_UNAVAILABLE"))
     return language === "ru" ? "Часть серверов не ответила. Для них сохранены предыдущие профили."
       : language === "zh" ? "部分服务器无响应，已保留这些服务器的原有配置。"

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { actionLabels, fill, messages, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy } from "./index.ts";
+import { actionLabels, errorMessage, fill, messages, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy } from "./index.ts";
 import type { Language } from "./index.ts";
 
 const languages: Language[] = ["en", "ru", "zh"];
@@ -22,6 +22,18 @@ test("action labels have Russian and Chinese names", () => {
   for (const [id, [ru, zh]] of Object.entries(actionLabels)) {
     assert.ok(ru.trim(), `${id} ru`);
     assert.ok(zh.trim(), `${id} zh`);
+  }
+});
+
+test("a subscription without ready profiles names the user's limits and the servers", () => {
+  const causes = {
+    en: ["expired", "traffic limit", "offered"],
+    ru: ["истёк", "лимит трафика", "предлагается"],
+    zh: ["过期", "流量额度", "提供"],
+  };
+  for (const language of languages) {
+    const text = errorMessage(new Error("SUBSCRIPTION_NO_READY_PROFILES"), language);
+    for (const cause of causes[language]) assert.ok(text.includes(cause), `${language}: ${cause}`);
   }
 });
 

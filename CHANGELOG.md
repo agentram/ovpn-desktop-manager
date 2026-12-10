@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.3
+
+- When a subscription has no ready profiles, the message now also names the user's access: disabled, expired or over the traffic limit. Before, it only advised enabling server publishing.
+
 ## 0.10.2
 
 - Embed Core 1.18.0 (`OVPN_CORE_COMMIT` 0a14630). Desk now publishes the access status (expiry, quota and usage) with managed subscriptions, and takes a server that blocks the user by quota out of that user's subscription until traffic frees up. Screens, links and setup codes do not change.
