@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.5
+
+- Embed Core 1.18.1 (`OVPN_CORE_COMMIT` 8754ed5). It behaves the same as 1.18.0.
+
 ## 0.10.4
 
 - Diagnose on the Overview checks the server at once. Since 0.4.0 it failed with `INVALID_PARAMS` for every server.
