@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1
+
+- Desk packages built by Actions are kept for 3 days instead of 30.
+
 ## 0.10.0
 
 - Activity groups operations by day (Today, Yesterday, then dates) and filters them: All, Needs attention, Changes, Checks, each with a count. Per-server step results stay on each row.

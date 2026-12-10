@@ -115,7 +115,7 @@ jobs:
           name: ${{ steps.package.outputs.name }}
           path: .build/core/${{ steps.package.outputs.directory }}
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
           compression-level: 0
           overwrite: true
       - name: Download instructions

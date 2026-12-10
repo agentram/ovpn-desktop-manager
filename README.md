@@ -1,6 +1,6 @@
 # OVPN Desk
 
-Version **0.10.0**. Manage existing OVPN installations, users, access, server health, and high availability from a desktop app.
+Version **0.10.1**. Manage existing OVPN installations, users, access, server health, and high availability from a desktop app.
 
 ## Get the app
 
