@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2
+
+- Embed Core 1.18.0 (`OVPN_CORE_COMMIT` 0a14630). Desk now publishes the access status (expiry, quota and usage) with managed subscriptions, and takes a server that blocks the user by quota out of that user's subscription until traffic frees up. Screens, links and setup codes do not change.
+- Apply the delivery server once so it sends the status to clients. The first refresh copies the subscriptions there once.
+- Update Desk and the CLI together when both use one workspace. An earlier Desk removes the status or leaves it out of date, and lists quota-blocked servers again.
+
 ## 0.10.1
 
 - Desk packages built by Actions are kept for 3 days instead of 30.

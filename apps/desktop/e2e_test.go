@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"ovpn/internal/desktop"
+	operations "ovpn/internal/operations/api"
 	"ovpn/internal/store/local"
 )
 
@@ -53,6 +55,7 @@ func TestDeskBrowserJourneys(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer service.ServiceShutdown()
+	checkSubscriptionStatus(t, ctx, fixture, service.cfg)
 
 	web, err := fs.Sub(assets, "frontend/dist")
 	if err != nil {
@@ -128,6 +131,138 @@ func seedAppliedSubscriptionProfiles(t *testing.T, ctx context.Context, dir stri
 			t.Fatal(err)
 		}
 	}
+}
+
+// checkSubscriptionStatus lists and refreshes a subscription whose bundle has an
+// access status. The stale second entry makes the refresh rewrite the bundle, which
+// removes the status when the embedded worker does not know it.
+func checkSubscriptionStatus(t *testing.T, ctx context.Context, fixture string, cfg desktop.Config) {
+	t.Helper()
+	const id = "0123456789abcdef0123456789abcdef"
+	dir := t.TempDir()
+	if err := exec.CommandContext(ctx, fixture, "workspace", dir).Run(); err != nil {
+		t.Fatal(err)
+	}
+	seedAppliedSubscriptionProfiles(t, ctx, dir)
+	path := filepath.Join(dir, "delivery", "bundles", id+".json")
+	seedSubscriptionBundle(t, ctx, dir, path, id)
+
+	cfg.DataDir = dir
+	service := &DeskService{cfg: cfg}
+	if err := service.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	defer service.ServiceShutdown()
+	if text := runDeskAction(t, ctx, service, "subscription.list", "succeeded"); !strings.Contains(text, "alice  "+id+"  active  2 profiles") {
+		t.Fatalf("subscription list before refresh = %q", text)
+	}
+	// The refresh saves the bundle, then reports that the fixture servers are unreachable.
+	runDeskAction(t, ctx, service, "subscription.sync", "failed")
+	if text := runDeskAction(t, ctx, service, "subscription.list", "succeeded"); !strings.Contains(text, "alice  "+id+"  active  1 profiles") {
+		t.Fatalf("subscription list after refresh = %q", text)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bundle struct {
+		Status struct {
+			State      string `json:"state"`
+			QuotaBytes int64  `json:"quota_bytes"`
+			UsedBytes  int64  `json:"used_bytes"`
+		} `json:"status"`
+	}
+	if err := json.Unmarshal(raw, &bundle); err != nil {
+		t.Fatal(err)
+	}
+	if got := bundle.Status; got.State != "active" || got.QuotaBytes != 1000 || got.UsedBytes != 250 {
+		t.Fatalf("access status after refresh = %+v", got)
+	}
+}
+
+func seedSubscriptionBundle(t *testing.T, ctx context.Context, dir, path, id string) {
+	t.Helper()
+	store, err := local.Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	var nodes []int64
+	for _, name := range []string{"Primary fixture", "Backup fixture"} {
+		server, err := store.GetServerByName(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Nothing listens here, so both servers are unreachable at once.
+		server.SSHPort = 1
+		if err := store.UpdateServer(ctx, server); err != nil {
+			t.Fatal(err)
+		}
+		nodes = append(nodes, server.ID)
+	}
+	alice, err := store.GetUser(ctx, nodes[0], "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := "vless://" + alice.UUID + "@127.0.0.1:443?encryption=none&flow=xtls-rprx-vision&security=tls&sni=fixture.invalid&fp=chrome&type=tcp#Fixture"
+	identity, token := sha256.Sum256([]byte(alice.UUID)), sha256.Sum256([]byte("fixture"))
+	now := time.Now().UTC()
+	raw, err := json.Marshal(map[string]any{
+		"version": 1, "id": id, "owner": "alice", "title": "ovpn",
+		"token_hash": hex.EncodeToString(token[:]), "managed_key": hex.EncodeToString(identity[:]), "updated_at": now,
+		// Alice has no account on the second server.
+		"entries": []map[string]any{{"link": link, "node_id": nodes[0]}, {"link": link, "node_id": nodes[1]}},
+		"status":  map[string]any{"state": "active", "quota_bytes": 1000, "used_bytes": 250, "usage_at": now, "node_id": nodes[0]},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// runDeskAction plans and starts an action as the UI does, expects its final state and
+// returns its output.
+func runDeskAction(t *testing.T, ctx context.Context, service *DeskService, action, state string) string {
+	t.Helper()
+	plan, err := service.OperationPlan(ctx, operations.Request{Action: action, Values: map[string]string{}, Arguments: []string{}})
+	if err != nil {
+		t.Fatalf("plan %s: %v", action, err)
+	}
+	job, err := service.OperationStart(ctx, operations.Start{PlanID: plan.ID, Digest: plan.Digest, Key: plan.ID, Confirmed: true})
+	if err != nil {
+		t.Fatalf("start %s: %v", action, err)
+	}
+	for deadline := time.Now().Add(time.Minute); job.State == "queued" || job.State == "running"; {
+		if time.Now().After(deadline) {
+			t.Fatalf("%s did not finish: %+v", action, job)
+		}
+		time.Sleep(100 * time.Millisecond)
+		jobs, err := service.OperationList(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range jobs {
+			if item.ID == job.ID {
+				job = item
+			}
+		}
+	}
+	if job.State != state {
+		t.Fatalf("%s = %+v, want %s", action, job, state)
+	}
+	if state != "succeeded" {
+		return ""
+	}
+	result, err := service.OperationResult(ctx, job.ID)
+	if err != nil {
+		t.Fatalf("result of %s: %v", action, err)
+	}
+	return result.Text
 }
 
 // Replace the WebView transport only. The production JS runtime still sends
