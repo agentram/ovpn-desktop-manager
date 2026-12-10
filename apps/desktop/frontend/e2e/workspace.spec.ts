@@ -1004,6 +1004,13 @@ test("the overview answers whether access works and maps the setup", async ({ pa
   await page.getByRole("button", { name: "Enable automatic checks", exact: true }).click();
   await expect(verdict).not.toHaveText("Access is not being checked");
   await expect(page.getByText("Automatic checks are running", { exact: true })).toBeVisible();
+
+  // The fixture servers have no agent. Diagnose starts the check for that server at once.
+  await page.getByRole("button", { name: "Diagnose: Primary fixture", exact: true }).click({ timeout: 45_000 });
+  const diagnose = page.getByRole("dialog");
+  await expect(diagnose.getByText("ovpn doctor 'Primary fixture' --json=true", { exact: true })).toBeVisible();
+  await expect(diagnose.getByText("INVALID_PARAMS", { exact: true })).toBeHidden();
+  await expect(diagnose.getByText("Local config sanity", { exact: true })).toBeVisible({ timeout: 45_000 });
 });
 
 test("the embedded worker reports deploy and subscription state per server", async ({ page }) => {

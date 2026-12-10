@@ -292,7 +292,7 @@ export function App() {
                 <QuickActions language={language} isAvailable={isQuickActionAvailable} onChoose={choose} />
               }
               canChoose={(id) => catalog.some((action) => action.id === id)}
-              onChoose={(id, values) => choose(id, values)}
+              onChoose={(id, values, args) => choose(id, values, args)}
               onView={setView}
               onUser={(user) => setDetail({ user })}
               onServer={(server) => setDetail({ server })}

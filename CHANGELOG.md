@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.4
+
+- Diagnose on the Overview checks the server at once. Since 0.4.0 it failed with `INVALID_PARAMS` for every server.
+
 ## 0.10.3
 
 - When a subscription has no ready profiles, the message now also names the user's access: disabled, expired or over the traffic limit. Before, it only advised enabling server publishing.

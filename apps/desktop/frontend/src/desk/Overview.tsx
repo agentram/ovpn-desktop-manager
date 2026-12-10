@@ -40,7 +40,7 @@ export function Overview({
   monitor: ReactNode;
   quickActions: ReactNode;
   canChoose: (id: string) => boolean;
-  onChoose: (id: string, values: Record<string, string>) => void;
+  onChoose: (id: string, values: Record<string, string>, args?: string[]) => void;
   onView: (view: "users" | "servers" | "activity") => void;
   onUser: (user: User) => void;
   onServer: (server: Server) => void;
@@ -187,7 +187,7 @@ function AttentionRow({
   copy: Copy;
   status: Record<string, string>;
   canChoose: (id: string) => boolean;
-  onChoose: (id: string, values: Record<string, string>) => void;
+  onChoose: (id: string, values: Record<string, string>, args?: string[]) => void;
   onUser: (user: User) => void;
   onServer: (server: Server) => void;
 }) {
@@ -195,16 +195,17 @@ function AttentionRow({
   let text = "";
   let label = copy.open;
   let run = () => (item.server ? onServer(item.server) : item.user && onUser(item.user));
-  const action = (id: string, values: Record<string, string>, title: string) => {
+  const action = (id: string, values: Record<string, string>, title: string, args?: string[]) => {
     if (!canChoose(id)) return;
     label = title;
-    run = () => onChoose(id, values);
+    run = () => onChoose(id, values, args);
   };
   switch (item.reason) {
     case "serverDown":
     case "serverDegraded":
       text = status[String(item.detail)] ?? "";
-      action("doctor", { server: name }, copy.diagnose);
+      // doctor takes the server as an argument; Core rejects it as a named value.
+      action("doctor", {}, copy.diagnose, [name]);
       break;
     case "userFailed":
       text = copy.userFailed;
