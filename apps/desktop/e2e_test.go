@@ -56,6 +56,7 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	}
 	defer service.ServiceShutdown()
 	checkSubscriptionStatus(t, ctx, fixture, service.cfg)
+	checkDeliveryDisableIsDestructive(t, ctx, service)
 
 	web, err := fs.Sub(assets, "frontend/dist")
 	if err != nil {
@@ -129,6 +130,40 @@ func seedAppliedSubscriptionProfiles(t *testing.T, ctx context.Context, dir stri
 		}
 		if err := store.SaveAppliedSubscriptionNode(ctx, *server); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// checkDeliveryDisableIsDestructive expects the worker to warn before subscription
+// delivery is turned off: that removes the subscription files from the server at once.
+func checkDeliveryDisableIsDestructive(t *testing.T, ctx context.Context, service *DeskService) {
+	t.Helper()
+	catalog, err := service.Catalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, action := range catalog {
+		if action.ID == "server.delivery" {
+			found = action.Destructive
+		}
+	}
+	if !found {
+		t.Fatal("catalog does not mark server.delivery as destructive")
+	}
+	for _, tc := range []struct {
+		values      map[string]string
+		destructive bool
+	}{
+		{values: map[string]string{"enable": "true"}},
+		{values: map[string]string{"disable": "true"}, destructive: true},
+	} {
+		plan, err := service.OperationPlan(ctx, operations.Request{Action: "server.delivery", Values: tc.values, Arguments: []string{"Primary fixture"}})
+		if err != nil {
+			t.Fatalf("plan delivery %v: %v", tc.values, err)
+		}
+		if plan.Destructive != tc.destructive {
+			t.Fatalf("delivery %v: destructive=%t, want %t", tc.values, plan.Destructive, tc.destructive)
 		}
 	}
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.7
+
+- Embed Core 1.18.5 (`OVPN_CORE_COMMIT` 1bfbc89). Core 1.18.4 asks to upgrade Desk together with Core: Desk now records which HA backends each entry routes to when it deploys.
+- Turning subscription delivery off asks for a destructive confirmation, because it removes the subscription files from the server at once.
+- An issued subscription shows only the short summary next to the QR image, without a terminal QR code in the text.
+- The operations journal no longer keeps credentials passed with an operation or the servers' private keys.
+
 ## 0.10.6
 
 - Embed Core 1.18.2 (`OVPN_CORE_COMMIT` 8704e96). Servers whose SSH login is slow no longer show "Agent status unavailable" without traffic data.
