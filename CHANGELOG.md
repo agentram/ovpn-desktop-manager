@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.6
+
+- Embed Core 1.18.2 (`OVPN_CORE_COMMIT` 8704e96). Servers whose SSH login is slow no longer show "Agent status unavailable" without traffic data.
+- Build with Go 1.27.5 for GO-2026-7052; Core and Desk update `golang.org/x/net` to 0.64.0 for GO-2026-7051 and `golang.org/x/crypto` to 0.60.0.
+
 ## 0.10.5
 
 - Embed Core 1.18.1 (`OVPN_CORE_COMMIT` 8754ed5). It behaves the same as 1.18.0.
