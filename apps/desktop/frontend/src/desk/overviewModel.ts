@@ -1,5 +1,5 @@
 import type { Server, User } from "../api";
-import type { Snapshot } from "./api";
+import type { Job, Snapshot } from "./api";
 import { serverSignal } from "./haModel.ts";
 import { accessState, closestQuota, connectedState, isRecent } from "./model.ts";
 import type { Tone } from "./model.ts";
@@ -301,4 +301,16 @@ export function profileUsage(servers: Server[], snapshot: Snapshot): ProfileUsag
     summary.rows.push(...rows);
   }
   return summary;
+}
+
+/** The newest operations, for the one-line summary on the Overview. */
+export function recentJobs(jobs: Job[], count = 3): Job[] {
+  return [...jobs].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0, count);
+}
+
+export function jobTone(job: Pick<Job, "state">): Tone {
+  if (job.state === "succeeded") return "ok";
+  if (job.state === "running" || job.state === "queued") return "warn";
+  if (job.state === "cancelled") return "neutral";
+  return "danger";
 }

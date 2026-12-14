@@ -6,13 +6,14 @@ import {
   actionName,
   fill,
   messages,
+  operationLabel,
   operatorCopy,
   overviewCopy,
   profileName,
   uiCopy,
 } from "./strings";
 import { bytes, timestamp } from "./model";
-import { attention, facts, MAP_LEGEND, mapLineTone, profileUsage, topology, verdict } from "./overviewModel";
+import { attention, facts, jobTone, MAP_LEGEND, mapLineTone, profileUsage, recentJobs, topology, verdict } from "./overviewModel";
 import type { AttentionItem, ProfileUsageSummary, TopologyNode } from "./overviewModel";
 
 type Copy = ReturnType<typeof overviewCopy>;
@@ -145,27 +146,24 @@ export function Overview({
         </section>
       </div>
       {servers.length > 0 && <ProfileUsagePanel copy={o} usage={usage} />}
-      <section className="panel desk-overview-panel" aria-labelledby="desk-events-title">
+      <section className="panel desk-overview-panel desk-recent" aria-labelledby="desk-recent-title">
         <div className="panel-title">
-          <h2 id="desk-events-title">{t.events}</h2>
+          <h2 id="desk-recent-title">{o.recent}</h2>
           <button className="text-button" onClick={() => onView("activity")}>
-            {t.details}
+            {o.allActivity}
           </button>
         </div>
         {jobs.length ? (
-          <div className="desk-list">
-            {jobs.slice(0, 5).map((job) => (
-              <button key={job.id} onClick={() => onView("activity")}>
-                <span
-                  className={`status-dot ${job.state === "succeeded" ? "ok" : ["running", "queued"].includes(job.state) ? "warn" : "danger"}`}
-                />
-                <span>
-                  <strong>{actionName(job.action, job.title, language)}</strong>
-                  <small>{timestamp(job.startedAt)}</small>
-                </span>
-              </button>
+          <ol className="desk-recent-list">
+            {recentJobs(jobs).map((job) => (
+              <li key={job.id}>
+                <span className={`status-dot ${jobTone(job)}`} aria-hidden="true" />
+                <strong>{actionName(job.action, job.title, language)}</strong>
+                <span>{operationLabel(job.state, language, job.code)}</span>
+                <time dateTime={job.startedAt}>{timestamp(job.startedAt)}</time>
+              </li>
             ))}
-          </div>
+          </ol>
         ) : (
           <p className="desk-panel-empty">{t.noActivity}</p>
         )}

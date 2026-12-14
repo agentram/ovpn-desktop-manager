@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attention, facts, MAP_LEGEND, mapLineTone, profileUsage, topology, verdict } from "./overviewModel.ts";
+import { attention, facts, jobTone, MAP_LEGEND, mapLineTone, profileUsage, recentJobs, topology, verdict } from "./overviewModel.ts";
 import type { ProfileUsage, ServerLive, Snapshot, UserLive } from "./api";
 import type { Server, User } from "../api";
 
@@ -269,4 +269,18 @@ test("every map line state has a legend entry and a neutral or unlinked server i
     }
   }
   assert.deepEqual([...MAP_LEGEND].sort(), ["danger", "off", "ok", "warn"]);
+});
+
+test("the overview summarizes the three newest operations", () => {
+  const job = (id: string, startedAt: string, state = "succeeded") =>
+    ({ id, planId: id, action: "deploy", title: "deploy", state, startedAt, steps: [] });
+  const jobs = [
+    job("old", "2030-01-01T00:00:00Z"),
+    job("new", "2030-01-04T00:00:00Z", "running"),
+    job("mid", "2030-01-03T00:00:00Z", "failed"),
+    job("older", "2029-12-31T00:00:00Z"),
+  ];
+  assert.deepEqual(recentJobs(jobs).map((j) => j.id), ["new", "mid", "old"]);
+  assert.deepEqual(recentJobs(jobs).map(jobTone), ["warn", "danger", "ok"]);
+  assert.equal(jobTone({ state: "cancelled" }), "neutral");
 });

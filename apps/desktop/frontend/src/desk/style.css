@@ -1682,6 +1682,35 @@ progress[data-level="warn"] {
 .desk-overview-panel {
   margin-bottom: 18px;
 }
+.desk-recent-list {
+  margin: 0;
+  padding: 0 20px 8px;
+  list-style: none;
+}
+.desk-recent-list li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.desk-recent-list li:first-child {
+  border-top: 0;
+}
+.desk-recent-list strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.desk-recent-list span:not(.status-dot),
+.desk-recent-list time {
+  color: var(--secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
 .desk-usage .panel-title small {
   color: var(--secondary);
   font-size: 12px;

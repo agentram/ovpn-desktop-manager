@@ -57,6 +57,8 @@ Development artifacts are available for 30 days.
   connections, blocked connections and active users where connection
   diagnostics are on. Servers report it after a deploy with Core 1.19.0 or
   later; the panel names servers that do not report it yet or did not answer.
+  **Recent activity** shows the three newest operations on one line each;
+  **All activity** opens Activity.
 - **Users:** select **Add user**, enter a name and optional quota/end date,
   review every enabled server, then apply. Open a user to change access or
   explicitly reveal a connection link and QR. Search covers the whole loaded

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.3
+
+- The Overview replaces the **Recent changes** list with **Recent activity**: the three newest operations, one line each with their state and start time, and a link to all activity. Setup, attention and usage keep most of the screen.
+
 ## 0.11.2
 
 - Activity no longer offers **Continue after checking state** for a user create that failed with `APPLY_UNVERIFIED` (agentram/ovpn#105): that job created no user, and Core 1.19.1 asks to create the user again. The row says so and offers **Create again**.

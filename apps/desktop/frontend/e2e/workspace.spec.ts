@@ -1415,3 +1415,25 @@ test("a failed user create is created again, failed operations can be dismissed,
   await create.getByRole("button", { name: "Create again", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("textbox", { name: "User", exact: true })).toBeVisible();
 });
+
+test("the overview summarizes the three newest operations on one line each and links to Activity", async ({ page }) => {
+  const now = Date.now();
+  const jobs: Job[] = ["deploy", "user.add", "doctor", "user.remove", "deploy"].map((action, index) => ({
+    id: `recent-${index}`, planId: `p${index}`, action, title: action, state: index === 1 ? "failed" : "succeeded",
+    startedAt: new Date(now - index * 60_000).toISOString(),
+    steps: [{ target: { id: "node-1", name: "Primary fixture" }, state: "succeeded" }],
+  }));
+  await page.route("**/wails/runtime", async (route) => {
+    if (route.request().postDataJSON()?.args?.methodName === "main.DeskService.OperationList") await route.fulfill({ json: jobs });
+    else await route.continue();
+  });
+  await page.goto("/");
+  const recent = page.getByRole("region", { name: "Recent activity" });
+  const items = recent.getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(1)).toContainText("Failed");
+  for (const item of await items.all()) expect((await item.boundingBox())!.height).toBeLessThan(44);
+  await expect(page.getByRole("heading", { name: "Recent changes" })).toHaveCount(0);
+  await recent.getByRole("button", { name: "All activity", exact: true }).click();
+  await expect(page.getByRole("navigation").getByRole("button", { name: "Activity", exact: true })).toHaveAttribute("aria-current", "page");
+});
