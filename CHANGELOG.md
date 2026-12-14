@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.2
+
+- Activity no longer offers **Continue after checking state** for a user create that failed with `APPLY_UNVERIFIED` (agentram/ovpn#105): that job created no user, and Core 1.19.1 asks to create the user again. The row says so and offers **Create again**.
+- A failed operation can be dismissed from Activity. Dismissed operations leave **Needs attention**, are kept on this computer, and can be restored from **Dismissed**.
+- Activity rows are compact: the start time sits under the operation name, each server's step fits on one line, and the actions stay inside the window at narrow widths.
+
 ## 0.11.1
 
 - The setup map draws every line in the colour of its legend entry: a working direct server is green, not blue, like a working HA backend. The legend also names **partly working**, and a server with no result yet is drawn as idle. The operator journeys compare the colour of every drawn line with its legend sample.

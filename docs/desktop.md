@@ -67,7 +67,7 @@ Development artifacts are available for 30 days.
   account needs passwordless sudo. Use a supported Linux host with a domain
   pointing to it. Server details expose update, restart, logs and backups;
   less common actions are under **More actions**. Action dialogs show CLI help and a review of the target before changes are applied. Settings offers the complete searchable command catalog.
-- **Activity:** inspect per-server steps, open available operation output, and see check history.
+- **Activity:** inspect per-server steps, open available operation output, and see check history. A failed operation can be dismissed; dismissed operations are kept on this computer under **Dismissed** and can be restored. A user create that failed with `APPLY_UNVERIFIED` (Core before 1.19.1) created no user: Activity offers **Create again** instead of continuing it.
   The status bar follows operations as you move between pages.
 
 On a configured server, **Change desired Xray version** saves a local image

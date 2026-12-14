@@ -10,7 +10,7 @@ import { activeOperation } from "./operator";
 import { JobProgress, OperationOutput, progressStepLabel } from "./OperationStatus";
 import { Signal, Empty } from "./primitives";
 import { activityCopy } from "./strings";
-import { activityFilters, filterJobs, groupByDay } from "./activityModel";
+import { activityFilters, canDismiss, filterJobs, followUp, groupByDay, loadDismissed, saveDismissed } from "./activityModel";
 import type { ActivityFilter } from "./activityModel";
 
 export function Activity({
@@ -21,6 +21,7 @@ export function Activity({
   nodes,
   reads,
   onRefresh,
+  onCreate,
 }: {
   language: Language;
   jobs: Job[];
@@ -30,10 +31,20 @@ export function Activity({
   /** Catalog actions that change nothing. */
   reads: Set<string>;
   onRefresh: () => void;
+  /** Opens the create panel again, for a user create that created nobody. */
+  onCreate?: (action: string) => void;
 }) {
   const a = activityCopy(language);
   const [filter, setFilter] = useState<ActivityFilter>("all");
-  const { rows, counts } = filterJobs(jobs, filter, reads);
+  const [dismissed, setDismissed] = useState(() => loadDismissed());
+  const { rows, counts } = filterJobs(jobs, filter, reads, dismissed);
+  const filters = counts.dismissed || filter === "dismissed" ? [...activityFilters, "dismissed" as const] : activityFilters;
+  function toggleDismissed(id: string) {
+    const next = new Set(dismissed);
+    if (!next.delete(id)) next.add(id);
+    saveDismissed(next);
+    setDismissed(next);
+  }
   const days = groupByDay(rows);
   const t = messages(language);
   const operator = operatorCopy(language);
@@ -58,7 +69,7 @@ export function Activity({
       {error && <p role="alert">{error}</p>}
       {jobs.length > 0 && (
         <div className="desk-filters" role="group" aria-label={a.filters}>
-          {activityFilters.map((key) => (
+          {filters.map((key) => (
             <button
               key={key}
               className="button"
@@ -72,20 +83,19 @@ export function Activity({
       )}
       {jobs.length > 0 && rows.length === 0 && <p className="desk-empty-filter">{a.noMatches}</p>}
       <div className="table-scroll">
-        <table className="desk-table">
+        <table className="desk-table desk-activity">
           <thead>
             <tr>
               <th>{t.action}</th>
               <th>{t.current}</th>
               <th>{t.servers}</th>
-              <th>{t.time}</th>
-              <th />
+              <th><span className="sr-only">{a.actions}</span></th>
             </tr>
           </thead>
           <tbody>
             {days.flatMap(({ day, jobs: group }) => [
               <tr key={`day-${day}`} className="desk-day">
-                <th colSpan={5} scope="rowgroup">
+                <th colSpan={4} scope="rowgroup">
                   {day === "today" ? a.today : day === "yesterday" ? a.yesterday : day || "—"}
                 </th>
               </tr>,
@@ -93,7 +103,9 @@ export function Activity({
               <tr key={job.id}>
                 <td>
                   <strong>{actionName(job.action, job.title, language)}</strong>
-                  <small className="mono">{job.id.slice(0, 8)}</small>
+                  <small>
+                    <time dateTime={job.startedAt}>{timestamp(job.startedAt)}</time> · <span className="mono">{job.id.slice(0, 8)}</span>
+                  </small>
                 </td>
                 <td>
                   <Signal
@@ -115,6 +127,7 @@ export function Activity({
                     }
                   />
                   {activeOperation(job) && <JobProgress job={job} language={language} />}
+                  {followUp(job) === "recreate" && <small>{a.recreateHint}</small>}
                   {job.code && (
                     <details>
                       <summary>{t.details}</summary>
@@ -129,47 +142,52 @@ export function Activity({
                         className={`status-dot ${step.state === "succeeded" ? "ok" : step.state === "blocked" ? "neutral" : step.code ? "danger" : "neutral"}`}
                       />
                       <span>
-                        {step.target.name}
-                        <small>
-                          {progressStepLabel(job, step, language)}
-                        </small>
+                        {step.target.name} <small>{progressStepLabel(job, step, language)}</small>
                       </span>
                     </div>
                   ))}
                 </td>
-                <td className="small-time">{timestamp(job.startedAt)}</td>
-                <td>
+                <td className="desk-row-actions">
                   {!activeOperation(job) && (
                     <button className="text-button" onClick={() => void openResult(job.id)}>{operator.viewResult}</button>
                   )}
-                  {activeOperation(job) ? (
-                    job.cancellable && (
-                      <button
-                        className="text-button"
-                        onClick={() =>
-                          void desk
-                            .cancel(job.id)
-                            .then(onRefresh)
-                            .catch(() => setError(t.operationError))
-                        }
-                      >
-                        {t.cancel}
-                      </button>
-                    )
-                  ) : (
-                    job.state !== "succeeded" && (
-                      <button
-                        className="text-button"
-                        onClick={() =>
-                          void desk
-                            .resume(job.id)
-                            .then(onRefresh)
-                            .catch(() => setError(t.operationError))
-                        }
-                      >
-                        {t.resume}
-                      </button>
-                    )
+                  {activeOperation(job) && job.cancellable && (
+                    <button
+                      className="text-button"
+                      onClick={() =>
+                        void desk
+                          .cancel(job.id)
+                          .then(onRefresh)
+                          .catch(() => setError(t.operationError))
+                      }
+                    >
+                      {t.cancel}
+                    </button>
+                  )}
+                  {!dismissed.has(job.id) && followUp(job) === "resume" && (
+                    <button
+                      className="text-button"
+                      onClick={() =>
+                        void desk
+                          .resume(job.id)
+                          .then(onRefresh)
+                          .catch(() => setError(t.operationError))
+                      }
+                    >
+                      {t.resume}
+                    </button>
+                  )}
+                  {!dismissed.has(job.id) && followUp(job) === "recreate" && onCreate && (
+                    <button className="text-button" onClick={() => onCreate(job.action)}>{a.createAgain}</button>
+                  )}
+                  {(dismissed.has(job.id) || canDismiss(job)) && (
+                    <button
+                      className="text-button"
+                      aria-label={`${dismissed.has(job.id) ? a.restore : a.dismiss}: ${actionName(job.action, job.title, language)} ${job.id.slice(0, 8)}`}
+                      onClick={() => toggleDismissed(job.id)}
+                    >
+                      {dismissed.has(job.id) ? a.restore : a.dismiss}
+                    </button>
                   )}
                 </td>
               </tr>

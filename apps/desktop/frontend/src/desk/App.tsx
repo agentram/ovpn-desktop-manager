@@ -335,6 +335,7 @@ export function App() {
               toolJobs={observation.jobs}
               reads={new Set(catalog.filter((action) => !action.mutation).map((action) => action.id))}
               onRefresh={() => void refreshJobs()}
+              onCreate={(action) => choose(action)}
             />
           )}
         </main>

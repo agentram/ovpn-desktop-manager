@@ -2142,6 +2142,54 @@ progress[data-level="warn"] {
   font-size: 12px;
 }
 
+/* Activity: one compact row per operation, actions kept inside the window.
+   Tables keep their cells on one line by default; these rows wrap instead. */
+.desk-activity {
+  white-space: normal;
+}
+.desk-activity td:first-child {
+  min-width: 140px;
+}
+.desk-activity time,
+.desk-activity .mono,
+.desk-activity code {
+  white-space: nowrap;
+}
+.desk-activity td {
+  padding: 10px 12px;
+  vertical-align: top;
+}
+.desk-activity td small {
+  margin-top: 3px;
+}
+.desk-activity .desk-step {
+  margin: 0 0 3px;
+  align-items: baseline;
+}
+.desk-activity .desk-step small {
+  display: inline;
+  margin: 0 0 0 4px;
+  color: var(--secondary);
+}
+.desk-activity .desk-step .status-dot {
+  flex: none;
+  transform: translateY(-1px);
+}
+.desk-activity details {
+  margin-top: 3px;
+}
+.desk-row-actions {
+  width: 1%;
+  text-align: right;
+}
+.desk-row-actions .text-button {
+  display: block;
+  margin-left: auto;
+  max-width: 13em;
+  padding: 2px 0;
+  text-align: right;
+}
+
 /* Activity: day groups */
 .desk-table tr.desk-day th {
   padding: 16px 12px 6px;

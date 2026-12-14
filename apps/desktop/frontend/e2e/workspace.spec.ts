@@ -1363,3 +1363,55 @@ test("activity groups operations by day and filters what needs attention", async
   await filters.getByRole("button", { name: /^Checks/ }).click();
   await expect(page.getByText("No operations match this filter.")).toBeVisible();
 });
+
+test("a failed user create is created again, failed operations can be dismissed, and rows fit the window", async ({ page }) => {
+  const now = new Date();
+  const jobs: Job[] = [
+    { id: "c0ffee01-create", planId: "p1", action: "user.subscription.create", title: "user.subscription.create", state: "failed",
+      code: "APPLY_UNVERIFIED", startedAt: now.toISOString(),
+      steps: [
+        { target: { id: "node-1", name: "Primary fixture" }, state: "failed", code: "INVALID_PARAMS" },
+        { target: { id: "node-2", name: "Backup fixture" }, state: "failed", code: "INVALID_PARAMS" },
+      ] },
+    { id: "deadbe02-deploy", planId: "p2", action: "deploy", title: "deploy", state: "failed", code: "SSH_UNREACHABLE",
+      startedAt: new Date(now.getTime() - 60_000).toISOString(),
+      steps: [{ target: { id: "node-1", name: "Primary fixture" }, state: "failed", code: "SSH_UNREACHABLE" }] },
+  ];
+  await page.route("**/wails/runtime", async (route) => {
+    if (route.request().postDataJSON()?.args?.methodName === "main.DeskService.OperationList") await route.fulfill({ json: jobs });
+    else await route.continue();
+  });
+  await page.setViewportSize({ width: 960, height: 720 });
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "Activity", exact: true }).click();
+  const create = page.getByRole("row").filter({ hasText: "c0ffee01" });
+  const deploy = page.getByRole("row").filter({ hasText: "deadbe02" });
+  // Core 1.19.1: a create that failed with APPLY_UNVERIFIED created nobody and is made again, not resumed.
+  await expect(create.getByText("No user was created. Create it again: this operation cannot be continued.")).toBeVisible();
+  await expect(create.getByRole("button", { name: "Continue after checking state" })).toHaveCount(0);
+  await expect(deploy.getByRole("button", { name: "Continue after checking state" })).toBeVisible();
+  // Every action stays inside the window at a narrow width.
+  for (const button of await page.locator(".desk-row-actions .text-button").all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(960);
+  }
+
+  const filters = page.getByRole("group", { name: "Show operations" });
+  await expect(filters.getByRole("button", { name: /^Needs attention/ })).toContainText("2");
+  await create.getByRole("button", { name: /^Dismiss: / }).click();
+  await expect(create).toHaveCount(0);
+  await expect(filters.getByRole("button", { name: /^Needs attention/ })).toContainText("1");
+  // Dismissing is kept on this computer.
+  await page.reload();
+  await page.getByRole("navigation").getByRole("button", { name: "Activity", exact: true }).click();
+  await expect(deploy).toBeVisible();
+  await expect(create).toHaveCount(0);
+  await filters.getByRole("button", { name: /^Dismissed/ }).click();
+  await expect(create).toBeVisible();
+  await expect(deploy).toHaveCount(0);
+  await expect(create.getByRole("button", { name: "Create again" })).toHaveCount(0);
+  await create.getByRole("button", { name: /^Restore: / }).click();
+  await filters.getByRole("button", { name: /^All/ }).click();
+  await create.getByRole("button", { name: "Create again", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "User", exact: true })).toBeVisible();
+});
