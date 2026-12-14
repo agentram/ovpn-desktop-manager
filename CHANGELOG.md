@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.8
+
+- Embed Core 1.19.1 (`OVPN_CORE_COMMIT` e19b027). User create fails on 1.18.5 (agentram/ovpn#105).
+
 ## 0.10.7
 
 - Embed Core 1.18.5 (`OVPN_CORE_COMMIT` 1bfbc89). Core 1.18.4 asks to upgrade Desk together with Core: Desk now records which HA backends each entry routes to when it deploys.
