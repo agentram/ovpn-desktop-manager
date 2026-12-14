@@ -992,6 +992,8 @@ test("the overview answers whether access works and maps the setup", async ({ pa
   const verdict = page.getByRole("heading", { level: 1 });
   await expect(verdict).toHaveText("Access is not being checked");
   await expect(page.getByText(/^Turn on automatic checks to see whether access works\./)).toBeVisible();
+  const usage = page.getByRole("region", { name: "Usage by connection method" });
+  await expect(usage).toContainText("Turn on automatic checks to see today's usage by connection method.");
   const map = page.getByRole("group", { name: "Setup" });
   const primary = map.getByRole("button", { name: /^Primary fixture:/ });
   await expect(primary).toBeVisible();
@@ -1004,6 +1006,8 @@ test("the overview answers whether access works and maps the setup", async ({ pa
   await page.getByRole("button", { name: "Enable automatic checks", exact: true }).click();
   await expect(verdict).not.toHaveText("Access is not being checked");
   await expect(page.getByText("Automatic checks are running", { exact: true })).toBeVisible();
+  await expect(usage).toContainText(/No report from Primary fixture, Backup fixture\b/);
+  await expect(usage.getByRole("table")).toHaveCount(0);
 
   // The fixture servers have no agent. Diagnose starts the check for that server at once.
   await page.getByRole("button", { name: "Diagnose: Primary fixture", exact: true }).click({ timeout: 45_000 });
@@ -1120,6 +1124,29 @@ test("users are filtered and a new user's access opens right after it is created
     await dialog.locator("button[type=submit]").click();
   }
   await expect(shared).toHaveValue("vless://example.invalid/share-fixture");
+});
+
+test("the overview shows today's usage by connection method from each server's agent", async ({ page }) => {
+  // This workspace's servers are fake nodes whose agents report usage per profile.
+  const nodes = process.env.OVPN_E2E_NODES_URL;
+  expect(nodes, "TestDeskBrowserJourneys serves the fake-node workspace").toBeTruthy();
+  await page.goto(nodes!);
+  const usage = page.getByRole("region", { name: "Usage by connection method" });
+  await expect(usage).toContainText("Turn on automatic checks to see today's usage by connection method.");
+  await page.getByRole("button", { name: "Enable automatic checks", exact: true }).click();
+  const rows = usage.getByRole("table").getByRole("row");
+  await expect(rows).toHaveCount(3, { timeout: 45_000 });
+  await expect(rows.nth(0)).toHaveText(/Server\s*Connection method\s*Today\s*Total\s*Connections\s*Blocked\s*Active users/);
+  await expect(rows.nth(1)).toHaveText(/Primary fixture\s*TLS\s*3\.0 GiB\s*150\.0 GiB\s*412\s*3\s*2/);
+  // Connection diagnostics are off on the second server: bytes only.
+  await expect(rows.nth(2)).toHaveText(/Backup fixture\s*REALITY\s*1\.0 GiB\s*64\.0 GiB\s*—\s*—\s*—/);
+  const today = new Date().toISOString().slice(0, 10);
+  await expect(usage.getByText(`today, ${today} UTC`, { exact: true })).toBeVisible();
+  await expect(usage).toContainText(
+    "Connection diagnostics are off on Backup fixture, so connections and active users are not counted there.",
+  );
+  await page.getByRole("button", { name: "Pause automatic checks", exact: true }).click();
+  await expect(page.getByText("Automatic checks are paused", { exact: true }).first()).toBeVisible();
 });
 
 test("Create and share creates a user on every server and shares its access through the worker", async ({ page }) => {

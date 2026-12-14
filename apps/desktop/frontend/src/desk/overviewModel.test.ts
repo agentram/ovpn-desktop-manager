@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attention, facts, topology, verdict } from "./overviewModel.ts";
-import type { ServerLive, Snapshot, UserLive } from "./api";
+import { attention, facts, profileUsage, topology, verdict } from "./overviewModel.ts";
+import type { ProfileUsage, ServerLive, Snapshot, UserLive } from "./api";
 import type { Server, User } from "../api";
 
 const now = Date.parse("2030-01-10T12:00:00Z");
@@ -178,4 +178,82 @@ test("users missing on assigned servers are an issue of their own, also while ch
   assert.equal(verdict(servers, users, paused).missing, 1);
   const running = verdict(servers, users, snapshot([live("1", "online", [row("1", "bob")])]));
   assert.deepEqual([running.key, running.users, running.missing], ["verdictIssues", 0, 1]);
+});
+
+function usage(profile: string, today: number, extra: Partial<ProfileUsage> = {}): ProfileUsage {
+  return {
+    profile,
+    inboundTag: `${profile}-in`,
+    uplinkBytes: today / 4,
+    downlinkBytes: (today * 3) / 4,
+    totalUplinkBytes: today,
+    totalDownlinkBytes: today * 9,
+    acceptedConnections: 7,
+    blockedConnections: 1,
+    activeUsers: 3,
+    ...extra,
+  };
+}
+
+test("usage by connection method waits for running checks", () => {
+  const servers = [server("1")];
+  const reported = live("1", "online", [], {
+    profileUsage: { date: "2030-01-10", connectionsAvailable: true, profiles: [usage("vless-reality-tcp-vision", 400)] },
+  });
+  assert.equal(profileUsage(servers, snapshot([reported], { enabled: false })), null);
+  assert.equal(profileUsage(servers, snapshot([reported], { running: false })), null);
+});
+
+test("usage lists each server's methods, busiest first, with today's and total bytes", () => {
+  const servers = [server("1"), server("2"), server("3", { enabled: false })];
+  const result = profileUsage(
+    servers,
+    snapshot([
+      live("1", "online", [], {
+        profileUsage: {
+          date: "2030-01-10",
+          connectionsAvailable: true,
+          profiles: [usage("vless-xhttp-plain", 100), usage("vless-reality-tcp-vision", 400)],
+        },
+      }),
+      live("2", "online", [], {
+        profileUsage: {
+          date: "2030-01-10",
+          connectionsAvailable: false,
+          profiles: [usage("", 80, { inboundTag: "custom-in", acceptedConnections: null, blockedConnections: null, activeUsers: null })],
+        },
+      }),
+      live("3", "online", [], {
+        profileUsage: { date: "2030-01-10", connectionsAvailable: true, profiles: [usage("vless-reality-tcp-vision", 1)] },
+      }),
+    ]),
+  )!;
+  assert.equal(result.date, "2030-01-10");
+  assert.deepEqual(
+    result.rows.map((row) => [row.server.id, row.profile, row.today, row.total, row.accepted, row.blocked, row.activeUsers]),
+    [
+      ["1", "vless-reality-tcp-vision", 400, 4000, 7, 1, 3],
+      ["1", "vless-xhttp-plain", 100, 1000, 7, 1, 3],
+      // An unknown profile is shown by its inbound tag; no connection diagnostics, no counts.
+      ["2", "custom-in", 80, 800, null, null, null],
+    ],
+  );
+  assert.deepEqual(result.connectionsOff.map((row) => row.id), ["2"]);
+  assert.deepEqual([result.updateRequired, result.unanswered], [[], []]);
+});
+
+test("usage names servers whose agent is too old or did not answer", () => {
+  const servers = [server("1"), server("2"), server("3")];
+  const result = profileUsage(
+    servers,
+    snapshot([
+      live("1", "online", [], { profileUsage: { connectionsAvailable: false, code: "AGENT_UPDATE_REQUIRED", profiles: [] } }),
+      live("2", "unreachable"),
+      live("3", "online", [], { profileUsage: { connectionsAvailable: false, code: "AGENT_UNAVAILABLE", profiles: [] } }),
+    ]),
+  )!;
+  assert.equal(result.date, null);
+  assert.deepEqual(result.rows, []);
+  assert.deepEqual(result.updateRequired.map((row) => row.id), ["1"]);
+  assert.deepEqual(result.unanswered.map((row) => row.id), ["2", "3"]);
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+
+- The Overview shows **Usage by connection method**: today's traffic (UTC day) and the total per server and connection method, with accepted and blocked connections and active users, from the per-profile report of Core 1.19.0. Servers whose agent does not report it yet, servers that did not answer, and servers with connection diagnostics off are named.
+- The fake nodes of the tests report usage per profile, and the operator journeys check the panel with the worker.
+
 ## 0.10.9
 
 - Add a regression check for Create and share. The **Desk worker operations** job creates a user with a one-time code and one with a link through the pinned worker, against fake nodes and a local HTTPS delivery origin; Desk 0.10.7 failed both with `APPLY_UNVERIFIED`. The operator journeys create a user from the panel through the worker and share its access.

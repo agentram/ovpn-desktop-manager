@@ -55,6 +55,9 @@ type node struct {
 	Quotas   []model.QuotaUserPolicy `json:"quotas"`
 	// Runtime holds the emails Xray has an identity for.
 	Runtime map[string]bool `json:"runtime"`
+	// Usage is today's report per transport profile; without connections when diagnostics are off.
+	Usage       []model.ProfileUsage `json:"usage"`
+	Connections bool                 `json:"connections"`
 }
 
 // Run answers as a fake ssh or scp when this process was started as one. TestMain calls it
@@ -112,7 +115,8 @@ func (n *Nodes) Workspace(t testing.TB, ctx context.Context, fixture string) str
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Documentation addresses (RFC 5737): nothing here is ever contacted.
+		// Documentation addresses (RFC 5737): SSH goes to the fake node, and nothing
+		// else answers there.
 		server.Host = fmt.Sprintf("198.51.100.%d", 10+i)
 		server.SSHUser = User
 		if err := store.UpdateServer(ctx, server); err != nil {
@@ -128,7 +132,7 @@ func (n *Nodes) Workspace(t testing.TB, ctx context.Context, fixture string) str
 		if err != nil {
 			t.Fatal(err)
 		}
-		agent := node{Runtime: map[string]bool{}}
+		agent := node{Runtime: map[string]bool{}, Usage: []model.ProfileUsage{fixtureUsage(*server, i)}, Connections: i == 0}
 		now := time.Now()
 		for _, user := range users {
 			const tag = "vless-reality"
@@ -145,6 +149,22 @@ func (n *Nodes) Workspace(t testing.TB, ctx context.Context, fixture string) str
 		}
 	}
 	return dir
+}
+
+// fixtureUsage is a day of traffic on the server's primary profile: 3 GiB today and 150 GiB in
+// total on the first server, with connection counts; 1 GiB and 64 GiB on the second, without.
+func fixtureUsage(server model.Server, index int) model.ProfileUsage {
+	const mib = int64(1) << 20
+	profile, _ := model.LookupTransportProfile(server.PrimaryProfile)
+	usage := model.ProfileUsage{Profile: profile.Name, InboundTag: profile.InboundTag,
+		UplinkBytes: 256 * mib, DownlinkBytes: 2816 * mib, TotalUplinkBytes: 10 << 30, TotalDownlinkBytes: 140 << 30}
+	if index > 0 {
+		return model.ProfileUsage{Profile: profile.Name, InboundTag: profile.InboundTag,
+			UplinkBytes: 128 * mib, DownlinkBytes: 896 * mib, TotalUplinkBytes: 4 << 30, TotalDownlinkBytes: 60 << 30}
+	}
+	accepted, blocked, active := int64(412), int64(3), int64(2)
+	usage.AcceptedConnections, usage.BlockedConnections, usage.ActiveUsers = &accepted, &blocked, &active
+	return usage
 }
 
 // Delivery serves the subscriptions of a workspace over HTTPS, as `ovpn subscription serve`
@@ -370,6 +390,8 @@ func (n *node) answer(method string, target *url.URL, payload []byte) (string, i
 		return reply(map[string]any{"users": []any{}})
 	case "GET /users/status":
 		return reply(n.status(now))
+	case "GET /stats/profiles":
+		return reply(model.ProfileUsageReport{Date: now.Format("2006-01-02"), ConnectionsAvailable: n.Connections, Profiles: n.Usage})
 	case "POST /users/sync":
 		var body struct {
 			Users []model.UserPolicy `json:"users"`

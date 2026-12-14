@@ -84,6 +84,27 @@ export interface HAStatus {
   checkedAt: string;
   backends: { serverId: string; available: boolean | null }[];
 }
+/** Today's usage of one transport profile on one server; aggregates only. */
+export interface ProfileUsage {
+  /** Empty when the inbound tag is not a known profile. */
+  profile?: string;
+  inboundTag: string;
+  uplinkBytes: number;
+  downlinkBytes: number;
+  totalUplinkBytes: number;
+  totalDownlinkBytes: number;
+  /** Null when connection diagnostics are off on the server. */
+  acceptedConnections: number | null;
+  blockedConnections: number | null;
+  activeUsers: number | null;
+}
+/** A server's usage per profile for one UTC day; code is set when it has no report. */
+export interface ProfileUsageLive {
+  date?: string;
+  connectionsAvailable: boolean;
+  code?: string;
+  profiles: ProfileUsage[];
+}
 export interface ServerLive {
   ha?: HAStatus;
   serverId: string;
@@ -92,6 +113,8 @@ export interface ServerLive {
   checkedAt?: string;
   agentVersion?: string;
   users: UserLive[];
+  /** Absent when the agent did not answer or the worker predates Core 1.19.0. */
+  profileUsage?: ProfileUsageLive;
 }
 export interface Route {
   target: ObservationTarget;
@@ -109,15 +132,21 @@ export interface Snapshot {
   active: number;
 }
 type WireSnapshot = Omit<Snapshot, "servers"> & {
-  servers: (Omit<ServerLive, "users"> & { users: UserLive[] | null })[];
+  servers: (Omit<ServerLive, "users" | "profileUsage"> & {
+    users: UserLive[] | null;
+    profileUsage?: Omit<ProfileUsageLive, "profiles"> & { profiles: ProfileUsage[] | null };
+  })[];
 };
 
 function normalizeSnapshot(snapshot: WireSnapshot): Snapshot {
   return {
     ...snapshot,
-    servers: snapshot.servers.map((server) => ({
+    servers: snapshot.servers.map(({ profileUsage, ...server }) => ({
       ...server,
       users: server.users ?? [],
+      ...(profileUsage && {
+        profileUsage: { ...profileUsage, profiles: profileUsage.profiles ?? [] },
+      }),
     })),
   };
 }

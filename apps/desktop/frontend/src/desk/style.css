@@ -1548,7 +1548,7 @@ progress[data-level="warn"] {
   align-items: start;
 }
 .desk-overview-grid .panel-title,
-.desk-overview-grid + .panel .panel-title {
+.desk-overview-panel .panel-title {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -1682,8 +1682,25 @@ progress[data-level="warn"] {
 .desk-attention-list .button {
   white-space: nowrap;
 }
-.desk-overview-grid + .panel {
+.desk-overview-panel {
   margin-bottom: 18px;
+}
+.desk-usage .panel-title small {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.desk-usage td:nth-child(n + 3),
+.desk-usage th:nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.desk-usage-notes {
+  margin: 0;
+  padding: 12px 20px 16px;
+  list-style: none;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.5;
 }
 @media (max-width: 1100px) {
   .desk-verdict {

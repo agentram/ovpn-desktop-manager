@@ -13,8 +13,8 @@ import {
 } from "./strings";
 import { bytes, timestamp } from "./model";
 import type { Tone } from "./model";
-import { attention, facts, topology, verdict } from "./overviewModel";
-import type { AttentionItem, TopologyNode } from "./overviewModel";
+import { attention, facts, profileUsage, topology, verdict } from "./overviewModel";
+import type { AttentionItem, ProfileUsageSummary, TopologyNode } from "./overviewModel";
 
 type Copy = ReturnType<typeof overviewCopy>;
 
@@ -52,6 +52,7 @@ export function Overview({
   const fact = facts(users, snapshot);
   const items = attention(servers, users, snapshot);
   const map = topology(servers, snapshot);
+  const usage = profileUsage(servers, snapshot);
   const issue = result.key === "verdictProblem" || result.key === "verdictIssues";
   const detail = [
     issue ? "" : o[`${result.key}Detail` as keyof Copy],
@@ -144,7 +145,8 @@ export function Overview({
           )}
         </section>
       </div>
-      <section className="panel" aria-labelledby="desk-events-title">
+      {servers.length > 0 && <ProfileUsagePanel copy={o} usage={usage} />}
+      <section className="panel desk-overview-panel" aria-labelledby="desk-events-title">
         <div className="panel-title">
           <h2 id="desk-events-title">{t.events}</h2>
           <button className="text-button" onClick={() => onView("activity")}>
@@ -171,6 +173,69 @@ export function Overview({
       </section>
       {quickActions}
     </>
+  );
+}
+
+function ProfileUsagePanel({ copy, usage }: { copy: Copy; usage: ProfileUsageSummary | null }) {
+  const names = (servers: Server[]) => servers.map((server) => server.name).join(", ");
+  const notes = usage
+    ? [
+        usage.updateRequired.length ? fill(copy.usageUpdate, { names: names(usage.updateRequired) }) : "",
+        usage.unanswered.length ? fill(copy.usageUnanswered, { names: names(usage.unanswered) }) : "",
+        usage.connectionsOff.length
+          ? fill(copy.usageNoConnections, { names: names(usage.connectionsOff) })
+          : "",
+      ].filter(Boolean)
+    : [];
+  const count = (value: number | null) => (value === null ? "—" : String(value));
+  return (
+    <section className="panel desk-overview-panel desk-usage" aria-labelledby="desk-usage-title">
+      <div className="panel-title">
+        <h2 id="desk-usage-title">{copy.usage}</h2>
+        {usage?.date && <small>{fill(copy.usageDay, { date: usage.date })}</small>}
+      </div>
+      {!usage ? (
+        <p className="desk-panel-empty">{copy.usageOff}</p>
+      ) : usage.rows.length ? (
+        <div className="table-scroll">
+          <table className="desk-table" aria-labelledby="desk-usage-title">
+            <thead>
+              <tr>
+                <th>{copy.usageServer}</th>
+                <th>{copy.usageMethod}</th>
+                <th>{copy.usageToday}</th>
+                <th>{copy.usageTotal}</th>
+                <th>{copy.usageConnections}</th>
+                <th>{copy.usageBlocked}</th>
+                <th>{copy.usageActive}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {usage.rows.map((row) => (
+                <tr key={`${row.server.id}:${row.profile}`}>
+                  <td>{row.server.name}</td>
+                  <td>{profileName(row.profile)}</td>
+                  <td>{bytes(row.today)}</td>
+                  <td>{bytes(row.total)}</td>
+                  <td>{count(row.accepted)}</td>
+                  <td>{count(row.blocked)}</td>
+                  <td>{count(row.activeUsers)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        !notes.length && <p className="desk-panel-empty">{copy.usageNone}</p>
+      )}
+      {notes.length > 0 && (
+        <ul className="desk-usage-notes">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

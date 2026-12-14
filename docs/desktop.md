@@ -52,6 +52,11 @@ Development artifacts are available for 30 days.
 ## Everyday actions
 
 - **Overview:** add a user or server, run server diagnostics, or check a user’s VPN profile. Open a server or user for its details.
+  With automatic checks on, **Usage by connection method** lists today’s
+  traffic (UTC day) and the total per server and connection method, with
+  connections, blocked connections and active users where connection
+  diagnostics are on. Servers report it after a deploy with Core 1.19.0 or
+  later; the panel names servers that do not report it yet or did not answer.
 - **Users:** select **Add user**, enter a name and optional quota/end date,
   review every enabled server, then apply. Open a user to change access or
   explicitly reveal a connection link and QR. Search covers the whole loaded

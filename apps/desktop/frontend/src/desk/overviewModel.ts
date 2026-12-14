@@ -235,3 +235,60 @@ export function facts(users: User[], snapshot: Snapshot) {
     withAccess: users.filter((user) => user.eligibleNodes > 0).length,
   };
 }
+
+export interface ProfileUsageRow {
+  server: Server;
+  /** Profile ID, or the inbound tag when the profile is unknown. */
+  profile: string;
+  today: number;
+  total: number;
+  accepted: number | null;
+  blocked: number | null;
+  activeUsers: number | null;
+}
+
+export interface ProfileUsageSummary {
+  /** UTC day of the reports; null when no server reported one. */
+  date: string | null;
+  rows: ProfileUsageRow[];
+  /** Servers whose agent does not report usage per profile until the next deploy. */
+  updateRequired: Server[];
+  /** Servers that gave no report. */
+  unanswered: Server[];
+  /** Reporting servers that do not count connections and active users. */
+  connectionsOff: Server[];
+}
+
+/** Today's usage per transport profile on each enabled server; null while checks are off. */
+export function profileUsage(servers: Server[], snapshot: Snapshot): ProfileUsageSummary | null {
+  if (!snapshot.enabled || !snapshot.running) return null;
+  const summary: ProfileUsageSummary = {
+    date: null,
+    rows: [],
+    updateRequired: [],
+    unanswered: [],
+    connectionsOff: [],
+  };
+  for (const server of servers.filter((row) => row.enabled)) {
+    const report = snapshot.servers.find((row) => row.serverId === server.id)?.profileUsage;
+    if (!report || report.code) {
+      (report?.code === "AGENT_UPDATE_REQUIRED" ? summary.updateRequired : summary.unanswered).push(server);
+      continue;
+    }
+    if (report.date && (!summary.date || report.date > summary.date)) summary.date = report.date;
+    if (!report.connectionsAvailable) summary.connectionsOff.push(server);
+    const rows = report.profiles
+      .map((usage) => ({
+        server,
+        profile: usage.profile || usage.inboundTag,
+        today: usage.uplinkBytes + usage.downlinkBytes,
+        total: usage.totalUplinkBytes + usage.totalDownlinkBytes,
+        accepted: report.connectionsAvailable ? usage.acceptedConnections : null,
+        blocked: report.connectionsAvailable ? usage.blockedConnections : null,
+        activeUsers: report.connectionsAvailable ? usage.activeUsers : null,
+      }))
+      .sort((a, b) => b.today - a.today || b.total - a.total || a.profile.localeCompare(b.profile));
+    summary.rows.push(...rows);
+  }
+  return summary;
+}
