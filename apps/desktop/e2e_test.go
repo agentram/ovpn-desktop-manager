@@ -25,9 +25,18 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"ovpn/internal/desktop"
+	"ovpn/internal/desktop/fakenode"
 	operations "ovpn/internal/operations/api"
 	"ovpn/internal/store/local"
 )
+
+func TestMain(m *testing.M) {
+	// The fake nodes of the journeys run this binary as ssh and scp.
+	if code, ok := fakenode.Run(); ok {
+		os.Exit(code)
+	}
+	os.Exit(m.Run())
+}
 
 func TestDeskBrowserJourneys(t *testing.T) {
 	worker := os.Getenv("OVPN_E2E_WORKER")
@@ -45,6 +54,8 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
+	// Workers inherit PATH when they start, so the fake nodes come first.
+	nodes := fakenode.Install(t)
 	dir := t.TempDir()
 	if err := exec.CommandContext(ctx, fixture, "workspace", dir).Run(); err != nil {
 		t.Fatal(err)
@@ -68,7 +79,50 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	mux.HandleFunc("GET /fixture/ssh", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(credentials)
 	})
-	mux.HandleFunc("POST /wails/runtime", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /wails/runtime", deskRuntime(service))
+	mux.HandleFunc("POST /fixture/add-ha", func(w http.ResponseWriter, r *http.Request) {
+		if err := exec.CommandContext(r.Context(), fixture, "ha-workspace", dir).Run(); err != nil {
+			http.Error(w, "fixture update failed", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /fixture/disable-alice", func(w http.ResponseWriter, r *http.Request) {
+		if err := exec.CommandContext(r.Context(), fixture, "disable-alice", dir).Run(); err != nil {
+			http.Error(w, "fixture update failed", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	// A second workspace whose servers are fake nodes: operations that change servers
+	// run to the end there.
+	nodeService := &DeskService{cfg: service.cfg}
+	nodeService.cfg.DataDir = nodes.Workspace(t, ctx, fixture)
+	if err := nodeService.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	defer nodeService.ServiceShutdown()
+	nodeMux := http.NewServeMux()
+	nodeMux.Handle("/", http.FileServer(http.FS(web)))
+	nodeMux.Handle("POST /wails/runtime", deskRuntime(nodeService))
+	nodeServer := httptest.NewServer(nodeMux)
+	defer nodeServer.Close()
+
+	cmd := exec.CommandContext(ctx, "npm", "run", "e2e")
+	cmd.Dir = "frontend"
+	cmd.Env = append(os.Environ(), "OVPN_E2E_DESK_URL="+server.URL, "OVPN_E2E_NODES_URL="+nodeServer.URL)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("%v\n%s", err, nodes.Log())
+	}
+}
+
+// deskRuntime serves the Wails runtime calls of the page from service.
+func deskRuntime(service *DeskService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		var envelope struct {
 			Args struct {
 				Name string            `json:"methodName"`
@@ -87,29 +141,6 @@ func TestDeskBrowserJourneys(t *testing.T) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(value)
-	})
-	mux.HandleFunc("POST /fixture/add-ha", func(w http.ResponseWriter, r *http.Request) {
-		if err := exec.CommandContext(r.Context(), fixture, "ha-workspace", dir).Run(); err != nil {
-			http.Error(w, "fixture update failed", http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("POST /fixture/disable-alice", func(w http.ResponseWriter, r *http.Request) {
-		if err := exec.CommandContext(r.Context(), fixture, "disable-alice", dir).Run(); err != nil {
-			http.Error(w, "fixture update failed", http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
-	server := httptest.NewServer(mux)
-	defer server.Close()
-	cmd := exec.CommandContext(ctx, "npm", "run", "e2e")
-	cmd.Dir = "frontend"
-	cmd.Env = append(os.Environ(), "OVPN_E2E_DESK_URL="+server.URL)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatal(err)
 	}
 }
 

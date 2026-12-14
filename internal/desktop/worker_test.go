@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"ovpn/internal/app/dto"
+	"ovpn/internal/desktop/fakenode"
 	"ovpn/internal/machine"
 )
 
@@ -31,6 +32,10 @@ func (helperBackend) Check(ctx context.Context, _ dto.CheckRequest) (dto.Check, 
 }
 
 func TestMain(m *testing.M) {
+	// Fake nodes run this binary as ssh and scp.
+	if code, ok := fakenode.Run(); ok {
+		os.Exit(code)
+	}
 	if helper := os.Getenv("OVPN_DESKTOP_WORKER_TEST"); helper != "" {
 		if helper == "child" {
 			listener, err := net.Listen("tcp", "127.0.0.1:0")

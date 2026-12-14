@@ -65,7 +65,11 @@ and operator journey jobs for the host architecture and ends with
 
 Run the local checks before pushing. Scan the staged changes with
 `gitleaks git --staged --redact=100 --no-banner` before committing.
-**Repository Quality** runs on ready PRs into `main`. **Desk packages** runs
+**Repository Quality** and **Desk worker operations** run on ready PRs into
+`main`. The worker job creates users with a one-time code and with a link
+through the pinned worker, against fake nodes and a local HTTPS delivery
+origin. It runs on Linux because the worker trusts that origin's test
+certificate through `SSL_CERT_FILE`, which Go ignores on macOS. **Desk packages** runs
 on demand. Add the `ci:full` label to a ready PR to build and verify the
 Linux and Windows packages. Run the workflow manually with `linux`,
 `windows`, `macos-arm64`, `macos-amd64`, `operator` or `all` for other

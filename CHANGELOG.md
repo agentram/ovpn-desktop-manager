@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.9
+
+- Add a regression check for Create and share. The **Desk worker operations** job creates a user with a one-time code and one with a link through the pinned worker, against fake nodes and a local HTTPS delivery origin; Desk 0.10.7 failed both with `APPLY_UNVERIFIED`. The operator journeys create a user from the panel through the worker and share its access.
+
 ## 0.10.8
 
 - Embed Core 1.19.1 (`OVPN_CORE_COMMIT` e19b027). User create fails on 1.18.5 (agentram/ovpn#105).

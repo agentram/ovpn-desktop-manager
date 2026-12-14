@@ -49,3 +49,32 @@ jobs:
         run: |
           go install github.com/zricethezav/gitleaks/v8@v8.30.1
           "$(go env GOPATH)/bin/gitleaks" dir . --redact=100 --no-banner
+
+  worker:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: Desk worker operations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: .go-version
+          cache-dependency-path: |
+            .go-version
+            OVPN_CORE_COMMIT
+            apps/desktop/go.sum
+      - name: Prepare the pinned OVPN source
+        run: python3 scripts/prepare_core.py
+      # The worker trusts the fake delivery origin through SSL_CERT_FILE, which Go
+      # reads on Linux only, so the create-and-share check runs here and not on macOS.
+      - name: Create users through the worker on fake nodes
+        run: |
+          go -C .build/core build -o "$RUNNER_TEMP/ovpn-worker" ./cmd/ovpn
+          go -C .build/core build -o "$RUNNER_TEMP/ovpn-fixture" ./tests/e2e/fixture
+          OVPN_E2E_WORKER="$RUNNER_TEMP/ovpn-worker" OVPN_E2E_FIXTURE="$RUNNER_TEMP/ovpn-fixture" \
+            go -C .build/core test -count=1 -v -run '^TestCreateAndShareThroughWorker$' ./internal/desktop | tee "$RUNNER_TEMP/create.log"
+          grep -q -- '--- PASS: TestCreateAndShareThroughWorker' "$RUNNER_TEMP/create.log"
+          go -C .build/core test -count=1 ./internal/desktop/...

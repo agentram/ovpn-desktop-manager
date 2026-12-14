@@ -1122,6 +1122,34 @@ test("users are filtered and a new user's access opens right after it is created
   await expect(shared).toHaveValue("vless://example.invalid/share-fixture");
 });
 
+test("Create and share creates a user on every server and shares its access through the worker", async ({ page }) => {
+  // This workspace's servers are fake nodes: the worker runs the whole create there.
+  const nodes = process.env.OVPN_E2E_NODES_URL;
+  expect(nodes, "TestDeskBrowserJourneys serves the fake-node workspace").toBeTruthy();
+  await page.goto(nodes!);
+  await page.getByRole("navigation").getByRole("button", { name: "Users", exact: true }).click();
+  await page.getByRole("button", { name: "Create and share" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "User", exact: true }).fill("pilot-direct");
+  await dialog.getByRole("group", { name: "Traffic limit presets" }).getByRole("button", { name: "100 GB" }).click();
+  await dialog.getByRole("group", { name: "Access end presets" }).getByRole("button", { name: "1 month" }).click();
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await expect(dialog.getByText("Primary fixture", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Backup fixture", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Apply changes" }).click();
+  // The share step opens with the new user once the create succeeded on both servers.
+  const serverChoice = dialog.getByRole("combobox", { name: "Server", exact: true });
+  await expect(serverChoice).toBeVisible({ timeout: 45_000 });
+  await expect(dialog.getByRole("combobox", { name: "User", exact: true })).toHaveValue("pilot-direct");
+  await serverChoice.selectOption({ label: "Primary fixture" });
+  await dialog.locator("button[type=submit]").click();
+  await expect(dialog.getByRole("textbox", { name: "Share access" })).toHaveValue(/^vless:\/\//, { timeout: 30_000 });
+  await expect(dialog.getByRole("img", { name: "Scan to connect" })).toBeVisible();
+  await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("searchbox").fill("pilot-direct");
+  await expect(page.getByRole("button", { name: "pilot-direct", exact: true })).toBeVisible();
+});
+
 test("servers group an HA pool with its entry and offer a two-step setup that can join it", async ({ page, request }) => {
   // The HA journey may have added the pool already; the fixture refuses a second copy.
   expect([204, 500]).toContain((await request.post("/fixture/add-ha")).status());
