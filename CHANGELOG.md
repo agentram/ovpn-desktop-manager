@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+
+- The setup map draws every line in the colour of its legend entry: a working direct server is green, not blue, like a working HA backend. The legend also names **partly working**, and a server with no result yet is drawn as idle. The operator journeys compare the colour of every drawn line with its legend sample.
+
 ## 0.11.0
 
 - The Overview shows **Usage by connection method**: today's traffic (UTC day) and the total per server and connection method, with accepted and blocked connections and active users, from the per-profile report of Core 1.19.0. Servers whose agent does not report it yet, servers that did not answer, and servers with connection diagnostics off are named.

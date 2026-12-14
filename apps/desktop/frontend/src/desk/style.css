@@ -1633,9 +1633,6 @@ progress[data-level="warn"] {
   opacity: 0.9;
   animation: desk-flow 1.6s linear infinite;
 }
-.desk-map-line.direct.ok {
-  stroke: var(--accent);
-}
 .desk-map-line.warn {
   stroke: var(--warn);
   opacity: 0.9;

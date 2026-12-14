@@ -12,6 +12,34 @@ async function openServerWizard(page: Page) {
   return page.getByRole("dialog");
 }
 
+/** Every line on the setup map has the colour of the legend entry for its state. */
+async function expectMapLinesFollowLegend(page: Page) {
+  const map = page.getByRole("group", { name: "Setup" });
+  const { legend, lines } = await map.evaluate((svg) => {
+    const stroke = (element: Element) => getComputedStyle(element).stroke;
+    const legend: Record<string, string> = {};
+    for (const sample of svg.querySelectorAll(".desk-map-legend [data-tone]")) {
+      legend[sample.getAttribute("data-tone")!] = stroke(sample.querySelector(".desk-map-line")!);
+    }
+    const lines = [...svg.querySelectorAll(".desk-map-line")]
+      .filter((line) => !line.closest(".desk-map-legend"))
+      .map((line) => ({
+        tone: [...line.classList].find((name) => name in legend) ?? line.getAttribute("class")!,
+        direct: line.classList.contains("direct"),
+        stroke: stroke(line),
+      }));
+    return { legend, lines };
+  });
+  expect(Object.keys(legend).sort()).toEqual(["danger", "off", "ok", "warn"]);
+  expect(new Set(Object.values(legend)).size, "legend colours are distinct").toBe(4);
+  expect(lines.length).toBeGreaterThan(0);
+  for (const line of lines) {
+    expect(Object.keys(legend), `line state ${line.tone} is in the legend`).toContain(line.tone);
+    expect(line.stroke, `${line.direct ? "direct" : "HA"} ${line.tone} line uses the legend colour`).toBe(legend[line.tone]);
+  }
+  return lines;
+}
+
 test("users can be found across inventory pages and access is disclosed only on request", async ({
   page,
 }) => {
@@ -1008,6 +1036,7 @@ test("the overview answers whether access works and maps the setup", async ({ pa
   await expect(page.getByText("Automatic checks are running", { exact: true })).toBeVisible();
   await expect(usage).toContainText(/No report from Primary fixture, Backup fixture\b/);
   await expect(usage.getByRole("table")).toHaveCount(0);
+  await expectMapLinesFollowLegend(page);
 
   // The fixture servers have no agent. Diagnose starts the check for that server at once.
   await page.getByRole("button", { name: "Diagnose: Primary fixture", exact: true }).click({ timeout: 45_000 });
@@ -1140,6 +1169,9 @@ test("the overview shows today's usage by connection method from each server's a
   await expect(rows.nth(1)).toHaveText(/Primary fixture\s*TLS\s*3\.0 GiB\s*150\.0 GiB\s*412\s*3\s*2/);
   // Connection diagnostics are off on the second server: bytes only.
   await expect(rows.nth(2)).toHaveText(/Backup fixture\s*REALITY\s*1\.0 GiB\s*64\.0 GiB\s*—\s*—\s*—/);
+  // Both fake nodes answer: their direct lines are drawn in the legend's "working" colour.
+  await expect(page.getByRole("group", { name: "Setup" }).locator(".desk-map-line.direct.ok")).toHaveCount(2);
+  await expectMapLinesFollowLegend(page);
   const today = new Date().toISOString().slice(0, 10);
   await expect(usage.getByText(`today, ${today} UTC`, { exact: true })).toBeVisible();
   await expect(usage).toContainText(

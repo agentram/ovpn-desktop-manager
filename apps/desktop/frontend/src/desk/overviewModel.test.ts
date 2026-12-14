@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attention, facts, profileUsage, topology, verdict } from "./overviewModel.ts";
+import { attention, facts, MAP_LEGEND, mapLineTone, profileUsage, topology, verdict } from "./overviewModel.ts";
 import type { ProfileUsage, ServerLive, Snapshot, UserLive } from "./api";
 import type { Server, User } from "../api";
 
@@ -256,4 +256,17 @@ test("usage names servers whose agent is too old or did not answer", () => {
   assert.deepEqual(result.rows, []);
   assert.deepEqual(result.updateRequired.map((row) => row.id), ["1"]);
   assert.deepEqual(result.unanswered.map((row) => row.id), ["2", "3"]);
+});
+
+test("every map line state has a legend entry and a neutral or unlinked server is drawn as idle", () => {
+  const tones = ["ok", "warn", "danger", "neutral"] as const;
+  for (const tone of tones) {
+    for (const linked of [undefined, true, false]) {
+      const line = mapLineTone({ tone, linked });
+      assert.ok(MAP_LEGEND.includes(line), `${tone}/${linked} draws ${line}`);
+      if (linked === false || tone === "neutral") assert.equal(line, "off");
+      else assert.equal(line, tone);
+    }
+  }
+  assert.deepEqual([...MAP_LEGEND].sort(), ["danger", "off", "ok", "warn"]);
 });

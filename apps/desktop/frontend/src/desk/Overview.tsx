@@ -12,8 +12,7 @@ import {
   uiCopy,
 } from "./strings";
 import { bytes, timestamp } from "./model";
-import type { Tone } from "./model";
-import { attention, facts, profileUsage, topology, verdict } from "./overviewModel";
+import { attention, facts, MAP_LEGEND, mapLineTone, profileUsage, topology, verdict } from "./overviewModel";
 import type { AttentionItem, ProfileUsageSummary, TopologyNode } from "./overviewModel";
 
 type Copy = ReturnType<typeof overviewCopy>;
@@ -308,11 +307,6 @@ const USERS_X = 64;
 const ENTRY = { x: 168, w: 210 };
 const NODE = { x: 470, w: 286 };
 
-function lineTone(node: TopologyNode): Tone | "off" {
-  if (node.linked === false) return "off";
-  return node.tone;
-}
-
 function SetupMap({
   copy,
   status,
@@ -386,6 +380,14 @@ function SetupMap({
       : node.tone === "ok"
         ? node.server.profiles.map(profileName).join(" · ")
         : (status[node.status] ?? "");
+  const legendLabel = { ok: copy.legendOk, warn: copy.legendWarn, danger: copy.legendDown, off: copy.legendIdle };
+  let legendX = 0;
+  const legend = MAP_LEGEND.map((tone) => {
+    const label = legendLabel[tone];
+    const x = legendX;
+    legendX += 30 + textWidth(label) + 24;
+    return { tone, label, x };
+  });
   return (
     <svg
       className="desk-map"
@@ -395,11 +397,11 @@ function SetupMap({
     >
       {pools.map((pool) => (
         <g key={`lines-${pool.entry.server.id}`}>
-          <path className={`desk-map-line ${pool.entry.tone}`} d={curve(USERS_X + 34, usersY, ENTRY.x, pool.y)} />
+          <path className={`desk-map-line ${mapLineTone(pool.entry)}`} d={curve(USERS_X + 34, usersY, ENTRY.x, pool.y)} />
           {pool.backends.map(({ node, y }) => (
             <path
               key={node.server.id}
-              className={`desk-map-line ${lineTone(node)}`}
+              className={`desk-map-line ${mapLineTone(node)}`}
               d={curve(ENTRY.x + ENTRY.w, pool.y, NODE.x, y)}
             />
           ))}
@@ -408,7 +410,7 @@ function SetupMap({
       {direct.map(({ node, y }) => (
         <path
           key={`line-${node.server.id}`}
-          className={`desk-map-line direct ${lineTone(node)}`}
+          className={`desk-map-line direct ${mapLineTone(node)}`}
           d={curve(USERS_X + 34, usersY, NODE.x, y)}
         />
       ))}
@@ -436,15 +438,20 @@ function SetupMap({
       )}
       {direct.map(({ node, y }) => box(node, NODE.x, NODE.w, y, serverLine(node)))}
       <g className="desk-map-legend" transform={`translate(0,${height - 8})`}>
-        <path className="desk-map-line ok" d="M0,-4 H22" />
-        <text x={30} y={0}>{copy.legendOk}</text>
-        <path className="desk-map-line danger" d="M160,-4 H182" />
-        <text x={190} y={0}>{copy.legendDown}</text>
-        <path className="desk-map-line off" d="M340,-4 H362" />
-        <text x={370} y={0}>{copy.legendIdle}</text>
+        {legend.map(({ tone, label, x }) => (
+          <g key={tone} data-tone={tone}>
+            <path className={`desk-map-line ${tone}`} d={`M${x},-4 H${x + 22}`} />
+            <text x={x + 30} y={0}>{label}</text>
+          </g>
+        ))}
       </g>
     </svg>
   );
+}
+
+/** Rough width of 12px legend text: wide for CJK, narrow for Latin and Cyrillic. */
+function textWidth(text: string) {
+  return [...text].reduce((width, char) => width + (/[\u3000-\u9fff\uff00-\uffef]/.test(char) ? 12 : 7), 0);
 }
 
 function clip(text: string, length: number) {

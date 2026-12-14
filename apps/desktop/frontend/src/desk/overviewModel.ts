@@ -41,6 +41,16 @@ export interface AttentionItem {
   detail?: string | number;
 }
 
+/** Line states on the setup map; the legend shows each of them once. */
+export type MapLineTone = "ok" | "warn" | "danger" | "off";
+export const MAP_LEGEND: readonly MapLineTone[] = ["ok", "warn", "danger", "off"];
+
+/** The line a node draws: its state, or "off" with no result yet or outside its pool. */
+export function mapLineTone(node: Pick<TopologyNode, "tone" | "linked">): MapLineTone {
+  if (node.linked === false || node.tone === "neutral") return "off";
+  return node.tone;
+}
+
 export interface TopologyNode {
   server: Server;
   tone: Tone;
