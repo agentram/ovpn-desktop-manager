@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+
+- Embed Core 1.20.1 (`OVPN_CORE_COMMIT` 888c9ce). Use one SSH connection per server and report step progress; keep the data directory unchanged under --dry-run.
+- The local journeys' fake servers accept Core 1.20's config install, which sends the config on the SSH session's input and checks and renames it in one command, and its `-O exit` for shared connections. Creating a user failed on them before.
+
 ## 0.12.0
 
 - A running operation no longer looks frozen. Its panel names the server and step it is on, shows **Step n of m**, the time it has been running and a slim bar that fills by step and phase, so a single-server change moves too. **Progress** logs each step change Desk sees, timed from the start. Core does not report progress inside a step yet (agentram/ovpn#108).

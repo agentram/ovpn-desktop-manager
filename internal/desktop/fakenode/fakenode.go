@@ -274,6 +274,13 @@ func run(tool string, args []string) int {
 		// The worker uploads a rendered config; the fake node only accepts it.
 		return 0
 	}
+	for _, arg := range args {
+		if arg == "-O" {
+			// A control command for a shared connection (Core 1.20 ends its masters with
+			// `-O exit`); the fake node keeps no connection to end.
+			return 0
+		}
+	}
 	command := strings.Join(rest, " ")
 	switch {
 	case strings.Contains(command, "flock -n /var/lock/ovpn-control.lock"):
@@ -281,6 +288,12 @@ func run(tool string, args []string) int {
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		return 0
 	case strings.Contains(command, "mv /tmp/ovpn-config.json"):
+		pause(state)
+		return 0
+	case strings.Contains(command, "/.config.json.XXXXXX") && strings.Contains(command, "sha256sum -c"):
+		// Core 1.20 sends the config on the session's input and installs it in the same
+		// command (checksum, then rename), instead of an scp and a move.
+		_, _ = io.Copy(io.Discard, os.Stdin)
 		pause(state)
 		return 0
 	case strings.Contains(command, "\nsnapshot /opt/ovpn-backups/"):
@@ -307,7 +320,7 @@ func run(tool string, args []string) int {
 
 // splitArgs returns the destination and the arguments after it.
 func splitArgs(tool string, args []string) (string, []string) {
-	withValue := map[string]bool{"-p": true, "-P": true, "-o": true, "-i": true, "-F": true, "-l": true}
+	withValue := map[string]bool{"-p": true, "-P": true, "-o": true, "-i": true, "-F": true, "-l": true, "-O": true, "-S": true}
 	for i := 0; i < len(args); i++ {
 		switch {
 		case withValue[args[i]]:
