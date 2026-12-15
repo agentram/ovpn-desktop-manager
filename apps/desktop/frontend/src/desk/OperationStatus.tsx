@@ -8,6 +8,7 @@ import type { Language } from "./strings";
 import { activeOperation, checkLabels, diagnosticChecks, operationProgress, profileRows } from "./operator";
 import { elapsed, jobDuration, jobFraction } from "./operationLog";
 import type { LogEntry } from "./operationLog";
+import { phaseLine } from "./phase";
 
 export function progressStepLabel(job: Job, step: Job["steps"][number], language: Language) {
   if (!activeOperation(job) && step.state === "queued") return operatorCopy(language).notStarted;
@@ -22,7 +23,7 @@ export function JobProgress({
   job,
   language,
   showState = true,
-  now = Date.now(),
+  now: given,
 }: {
   job: Job;
   language: Language;
@@ -32,6 +33,10 @@ export function JobProgress({
   const t = operatorCopy(language);
   const { finished, total, current } = operationProgress(job);
   const active = activeOperation(job);
+  // Its own clock where the caller has none (Activity, the server wizard), so times tick.
+  const ticking = useNow(active && given === undefined);
+  const now = given ?? ticking;
+  const phase = phaseLine(job, language, now);
   return (
     <div className="desk-job-progress">
       <div>
@@ -42,8 +47,10 @@ export function JobProgress({
         </span>
       </div>
       <progress aria-label={t.progress} max={1} value={jobFraction(job)} data-state={job.state} />
-      {current && (
-        <small>{current.target.name} · {progressStepLabel(job, current, language)}</small>
+      {phase ? (
+        <small className="desk-phase">{phase}</small>
+      ) : (
+        current && <small>{current.target.name} · {progressStepLabel(job, current, language)}</small>
       )}
     </div>
   );
@@ -71,7 +78,9 @@ export function OperationProgress({
   const now = useNow(active);
   const started = Date.parse(job.startedAt);
   // The panel's heading already gives the job's state; this line names the step.
-  const headline = current ? `${current.target.name}: ${progressStepLabel(job, current, language)}` : "";
+  // Core's in-step events say what happens inside the step; without them, the step's state.
+  const headline =
+    phaseLine(job, language, now) || (current ? `${current.target.name}: ${progressStepLabel(job, current, language)}` : "");
   return (
     <div className="desk-operation-progress">
       <p className="desk-progress-summary">

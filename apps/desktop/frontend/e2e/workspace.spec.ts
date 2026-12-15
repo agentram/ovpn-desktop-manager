@@ -1489,12 +1489,19 @@ test("a slow operation shows its step, elapsed time and log, continues in the ba
     await dialog.getByRole("textbox", { name: /Type the name to confirm/ }).fill("slow-remove");
     await dialog.getByRole("button", { name: "Apply changes" }).click();
 
-    // While it runs, the panel says which server and step it is on, how far and how long.
+    // While it runs, the panel says what happens right now inside the step (Core's in-step
+    // events), on which server and for how long, next to how far and how long in all.
+    const phase =
+      "(Waiting for the server lock|Backing up the server|Removing the user|Saving the configuration|Updating access rules|Updating traffic limits|Checking the result|Sending a notification)";
+    // Subscriptions are refreshed once for all servers, at the end.
+    const anyPhase = `(${phase} on (Primary|Backup) fixture|Updating subscriptions)`;
     const summary = dialog.locator(".desk-progress-summary");
     await expect(summary).toHaveText(
-      /(Primary|Backup) fixture: (Saving a backup|Running command).*Step [12] of 2 · running for \d+:\d\d/,
+      new RegExp(`${phase} on (Primary|Backup) fixture · \\d+:\\d\\d.*Step [12] of 2 · running for \\d+:\\d\\d`),
       { timeout: 20_000 },
     );
+    // Core's step names never reach the operator.
+    await expect(summary).not.toContainText(/backup\.remote|config\.persist|runtime\.user/);
     const bar = dialog.locator(".desk-operation-progress progress");
     await expect(bar).toHaveAttribute("max", "1");
     await expect(bar).toHaveAttribute("value", /^0\.\d+$/);
@@ -1518,6 +1525,10 @@ test("a slow operation shows its step, elapsed time and log, continues in the ba
     await expect(chip).toContainText(/\d+:\d\d/);
     await chip.click();
     await expect(page.getByRole("region", { name: "Operations in progress" })).toContainText(/Steps: \d \/ 2 · running for \d+:\d\d/);
+    await expect(page.getByRole("region", { name: "Operations in progress" }).locator(".desk-phase")).toHaveText(
+      new RegExp(`${anyPhase} · \\d+:\\d\\d`),
+      { timeout: 10_000 },
+    );
     // It closes like a menu: Escape, or a click elsewhere.
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Operations in progress" })).toHaveCount(0);

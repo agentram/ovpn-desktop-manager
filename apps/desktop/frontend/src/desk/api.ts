@@ -50,6 +50,17 @@ export interface Job {
     state: string;
     code?: string;
   }[];
+  /** What Core is doing inside its steps (Core 1.20, capability `operations.progress`). */
+  progress?: ProgressEvent[];
+}
+export interface ProgressEvent {
+  server?: string;
+  step: string;
+  state: "started" | "retrying" | "succeeded" | "failed" | string;
+  attempt?: number;
+  at: string;
+  durationMs?: number;
+  message?: string;
 }
 export interface Result {
   data?: unknown;

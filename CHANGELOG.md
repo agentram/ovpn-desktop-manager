@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0
+
+- An operation's panel names what happens right now inside its step, on which server and for how long, next to **Step n of m**: "Backing up the server on germany-1 · 0:06". It reads Core's in-step events (Core 1.20, `operations.progress`) and names each kind in English, Russian and Chinese: the server lock, both backups, adding or removing the user, saving the configuration, access rules, traffic limits, traffic reset, subscriptions, notifications and the final check. A retry names its attempt. The top-bar list of running operations shows the same line.
+- With a worker that sends no in-step events, the panel names the step as before.
+
 ## 0.12.1
 
 - Embed Core 1.20.1 (`OVPN_CORE_COMMIT` 888c9ce). Use one SSH connection per server and report step progress; keep the data directory unchanged under --dry-run.
