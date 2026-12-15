@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { actionLabels, errorMessage, fill, messages, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy } from "./index.ts";
+import { actionLabels, errorMessage, fill, messages, serverCount, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy } from "./index.ts";
 import type { Language } from "./index.ts";
 
 const languages: Language[] = ["en", "ru", "zh"];
@@ -46,4 +46,12 @@ test("placeholders are filled and unknown ones stay visible", () => {
     for (const [key, value] of Object.entries(overviewCopy(language)))
       assert.deepEqual(placeholders(value), placeholders(en[key]), `${language}.${key}`);
   }
+});
+
+test("server counts use the plural form of each language", () => {
+  assert.deepEqual([1, 2, 5].map((n) => serverCount(n, "en")), ["1 server", "2 servers", "5 servers"]);
+  assert.deepEqual([1, 3, 5, 11, 21, 22].map((n) => serverCount(n, "ru")), [
+    "1 сервер", "3 сервера", "5 серверов", "11 серверов", "21 сервер", "22 сервера",
+  ]);
+  assert.equal(serverCount(2, "zh"), "2 台服务器");
 });

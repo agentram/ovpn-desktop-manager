@@ -9,6 +9,7 @@ const en = {
   noEndDate: "No end date",
   endsToday: "Ends today",
   endsIn: "In {n} days",
+  endsInOne: "In 1 day",
   ended: "Ended",
   noMatches: "No users match this filter.",
   createAndShare: "Create and share",
@@ -31,6 +32,7 @@ const ru: typeof en = {
   noEndDate: "Без срока",
   endsToday: "Заканчивается сегодня",
   endsIn: "Через {n} дн.",
+  endsInOne: "Через 1 дн.",
   ended: "Закончился",
   noMatches: "Нет пользователей под этот фильтр.",
   createAndShare: "Создать и поделиться",
@@ -53,6 +55,7 @@ const zh: typeof en = {
   noEndDate: "无截止日期",
   endsToday: "今天结束",
   endsIn: "{n} 天后",
+  endsInOne: "1 天后",
   ended: "已结束",
   noMatches: "没有符合此筛选的用户。",
   createAndShare: "创建并分享",
@@ -68,4 +71,15 @@ const zh: typeof en = {
 const copy = { en, ru, zh };
 export function usersCopy(language: Language) {
   return copy[language] ?? en;
+}
+
+/** "1 server", "2 servers": the number of servers with the right plural form. */
+export function serverCount(n: number, language: Language): string {
+  if (language === "zh") return `${n} 台服务器`;
+  if (language === "ru") {
+    const one = n % 10 === 1 && n % 100 !== 11;
+    const few = [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100);
+    return `${n} ${one ? "сервер" : few ? "сервера" : "серверов"}`;
+  }
+  return `${n} ${n === 1 ? "server" : "servers"}`;
 }

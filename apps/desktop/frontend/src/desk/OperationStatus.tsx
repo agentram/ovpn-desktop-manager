@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useNow } from "./useOperationLog";
 import type { ObservationJob } from "../api";
 import type { Job, Result } from "./api";
 import { toolJobLabel, toolJobState } from "./toolModel";
-import { actionName, messages, operationLabel, profileName, operatorCopy } from "./strings";
+import { actionName, fill, messages, operationLabel, profileName, operatorCopy } from "./strings";
 import type { Language } from "./strings";
 import { activeOperation, checkLabels, diagnosticChecks, operationProgress, profileRows } from "./operator";
+import { elapsed, jobDuration, jobFraction } from "./operationLog";
+import type { LogEntry } from "./operationLog";
 
 export function progressStepLabel(job: Job, step: Job["steps"][number], language: Language) {
   if (!activeOperation(job) && step.state === "queued") return operatorCopy(language).notStarted;
@@ -19,31 +22,26 @@ export function JobProgress({
   job,
   language,
   showState = true,
+  now = Date.now(),
 }: {
   job: Job;
   language: Language;
   showState?: boolean;
+  now?: number;
 }) {
   const t = operatorCopy(language);
   const { finished, total, current } = operationProgress(job);
-  const observedSteps = total > 0;
-  const measured = observedSteps && (total > 1 || !activeOperation(job));
+  const active = activeOperation(job);
   return (
     <div className="desk-job-progress">
-      {(showState || observedSteps) && (
-        <div>
-          {showState && <strong>{operationLabel(job.state, language, job.code)}</strong>}
-          {observedSteps && <span>{finished} / {total} {t.steps.toLocaleLowerCase(language)}</span>}
-        </div>
-      )}
-      {(measured || activeOperation(job)) && (
-        <progress
-          aria-label={measured ? t.progress : t.processing}
-          max={measured ? total : undefined}
-          value={measured ? finished : undefined}
-          data-state={job.state}
-        />
-      )}
+      <div>
+        {showState && <strong>{operationLabel(job.state, language, job.code)}</strong>}
+        <span>
+          {total > 0 && `${t.steps}: ${finished} / ${total} · `}
+          {fill(job.state === "queued" ? t.waitingFor : active ? t.runningFor : t.took, { time: elapsed(jobDuration(job, now)) })}
+        </span>
+      </div>
+      <progress aria-label={t.progress} max={1} value={jobFraction(job)} data-state={job.state} />
       {current && (
         <small>{current.target.name} · {progressStepLabel(job, current, language)}</small>
       )}
@@ -51,7 +49,72 @@ export function JobProgress({
   );
 }
 
-export function OperationsRail({
+/** The step the job is on, counted from one, for "Step n of m". */
+function stepNumber(job: Job) {
+  const { finished, total, current } = operationProgress(job);
+  return Math.min(total, finished + (current ? 1 : 0)) || (total ? 1 : 0);
+}
+
+/** The progress of an operation in its panel: where it is, how long it runs and what Desk saw. */
+export function OperationProgress({
+  job,
+  entries,
+  language,
+}: {
+  job: Job;
+  entries: LogEntry[] | undefined;
+  language: Language;
+}) {
+  const t = operatorCopy(language);
+  const { total, current } = operationProgress(job);
+  const active = activeOperation(job);
+  const now = useNow(active);
+  const started = Date.parse(job.startedAt);
+  // The panel's heading already gives the job's state; this line names the step.
+  const headline = current ? `${current.target.name}: ${progressStepLabel(job, current, language)}` : "";
+  return (
+    <div className="desk-operation-progress">
+      <p className="desk-progress-summary">
+        {headline && <strong>{headline}</strong>}
+        <span>
+          {total > 0 && `${fill(t.stepOf, { n: stepNumber(job), total })} · `}
+          <span className="desk-elapsed">{fill(job.state === "queued" ? t.waitingFor : active ? t.runningFor : t.took, { time: elapsed(jobDuration(job, now)) })}</span>
+        </span>
+      </p>
+      <progress aria-label={t.progress} max={1} value={jobFraction(job)} data-state={job.state} />
+      {entries && entries.length > 0 && (
+        <details className="desk-progress-log" open>
+          <summary>{t.progressLog}</summary>
+          <ol aria-label={t.progressLog}>
+            {entries.map((entry, index) => (
+              <li key={index}>
+                <time>{elapsed(entry.at - (Number.isNaN(started) ? entries[0].at : started))}</time>
+                <span>
+                  {entry.target ? `${entry.target}: ` : ""}
+                  {entry.target
+                    ? entry.state === "applying" ? t.processing : operationLabel(entry.state, language, entry.code)
+                    : entry.state === "running" ? t.started : operationLabel(entry.state, language, entry.code)}
+                  {entry.target && entry.code && <code>{entry.code}</code>}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {active && <p className="desk-progress-hint">{t.progressHint}</p>}
+        </details>
+      )}
+    </div>
+  );
+}
+
+type Activity =
+  | { kind: "operation"; job: Job }
+  | { kind: "tool"; job: ObservationJob };
+
+/**
+ * A small indicator in the top bar while operations run. It expands to each
+ * operation's progress; finished operations move to Activity and a notification.
+ */
+export function OperationsChip({
   jobs,
   tools,
   language,
@@ -62,52 +125,139 @@ export function OperationsRail({
   language: Language;
   onActivity: () => void;
 }) {
-  if (!jobs.length && !tools.length) return null;
+  const [open, setOpen] = useState(false);
+  const chip = useRef<HTMLDivElement>(null);
+  // The popover closes like a menu: a click elsewhere or Escape.
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: MouseEvent) {
+      if (!chip.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
   const t = operatorCopy(language);
-  const activities = [
-    ...jobs.map((job) => ({ kind: "operation", job } as const)),
-    ...tools.map((job) => ({ kind: "tool", job } as const)),
+  const running: Activity[] = [
+    ...jobs.filter(activeOperation).map((job) => ({ kind: "operation", job }) as const),
+    ...tools.filter((job) => job.state === "queued" || job.state === "running").map((job) => ({ kind: "tool", job }) as const),
   ];
-  const running = activities.filter(({ job }) => job.state === "queued" || job.state === "running");
-  const newest = activities.reduce((a, b) => Date.parse(a.job.startedAt) >= Date.parse(b.job.startedAt) ? a : b);
-  const visible = running.length ? running : [newest];
+  const now = useNow(running.length > 0);
+  if (!running.length) return null;
+  const first = running[0];
+  const label =
+    running.length > 1
+      ? fill(t.operationsRunning, { n: running.length })
+      : first.kind === "operation"
+        ? actionName(first.job.action, first.job.title, language)
+        : toolJobLabel(first.job, language);
+  const fraction =
+    first.kind === "operation" ? jobFraction(first.job) : first.job.total > 0 ? first.job.completed / first.job.total : 0;
   return (
-    <section className="desk-operations-rail" aria-label={t.latestOperation}>
-      <div>
-        <strong>{running.length ? `${t.activeOperations} (${running.length})` : t.latestOperation}</strong>
-        <button className="text-button" onClick={onActivity}>{t.activity} →</button>
-      </div>
-      <div className="desk-operations-list" aria-live="polite">
-        {visible.map(({ kind, job }) => (
-          <div key={`${kind}-${job.id}`}>
-            {kind === "operation" ? (
-              <>
-                <strong>{actionName(job.action, job.title, language)}</strong>
-                <JobProgress job={job} language={language} />
-              </>
-            ) : (
-              <>
-                <strong>{toolJobLabel(job, language)}</strong>
-                <div className="desk-job-progress">
-                  <div>
-                    <strong>{toolJobState(job.state, language)}</strong>
-                    {job.total > 0 && <span>{job.completed} / {job.total}</span>}
-                  </div>
-                  {(job.total > 0 || job.state === "running" || job.state === "queued") && (
+    <div className="desk-ops-chip" ref={chip}>
+      <button
+        className="desk-ops-chip-button"
+        aria-expanded={open}
+        aria-label={`${t.activeOperations}: ${label}`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="status-dot warn desk-pulse" aria-hidden="true" />
+        <span className="desk-ops-chip-label">{label}</span>
+        {first.kind === "operation" && running.length === 1 && (
+          <span className="desk-ops-chip-time">{elapsed(jobDuration(first.job, now))}</span>
+        )}
+        <progress aria-hidden="true" max={1} value={fraction} />
+      </button>
+      {open && (
+        <section className="desk-ops-popover" aria-label={t.activeOperations} aria-live="polite">
+          {running.map((item) => (
+            <div key={`${item.kind}-${item.job.id}`}>
+              {item.kind === "operation" ? (
+                <>
+                  <strong>{actionName(item.job.action, item.job.title, language)}</strong>
+                  <JobProgress job={item.job} language={language} showState={false} now={now} />
+                </>
+              ) : (
+                <>
+                  <strong>{toolJobLabel(item.job, language)}</strong>
+                  <div className="desk-job-progress">
+                    <div>
+                      <strong>{toolJobState(item.job.state, language)}</strong>
+                      {item.job.total > 0 && <span>{item.job.completed} / {item.job.total}</span>}
+                    </div>
                     <progress
                       aria-label={t.progress}
-                      value={job.total > 0 ? job.completed : undefined}
-                      max={job.total > 0 ? job.total : undefined}
-                      data-state={job.state}
+                      max={item.job.total > 0 ? item.job.total : 1}
+                      value={item.job.total > 0 ? item.job.completed : 0}
+                      data-state={item.job.state}
                     />
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        ))}
-      </div>
-    </section>
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+          <button
+            className="text-button"
+            onClick={() => {
+              setOpen(false);
+              onActivity();
+            }}
+          >
+            {t.activity} →
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Notifications for operations that finished while their panel was closed. */
+export function OperationToasts({
+  jobs,
+  language,
+  onDismiss,
+  onActivity,
+}: {
+  jobs: Job[];
+  language: Language;
+  onDismiss: (id: string) => void;
+  onActivity: () => void;
+}) {
+  const t = operatorCopy(language);
+  const close = messages(language).close;
+  if (!jobs.length) return null;
+  return (
+    <div className="desk-toasts" role="status" aria-live="polite">
+      {jobs.map((job) => (
+        <div key={job.id} className={`desk-toast ${job.state === "succeeded" ? "ok" : "danger"}`}>
+          <span className={`status-dot ${job.state === "succeeded" ? "ok" : "danger"}`} aria-hidden="true" />
+          <p>
+            <strong>{actionName(job.action, job.title, language)}</strong>
+            <span>
+              {operationLabel(job.state, language, job.code)} · {fill(t.took, { time: elapsed(jobDuration(job, Date.now())) })}
+            </span>
+          </p>
+          <button
+            className="text-button"
+            onClick={() => {
+              onDismiss(job.id);
+              onActivity();
+            }}
+          >
+            {t.activity}
+          </button>
+          <button className="icon-button" aria-label={`${close}: ${actionName(job.action, job.title, language)}`} onClick={() => onDismiss(job.id)}>
+            ×
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }
 

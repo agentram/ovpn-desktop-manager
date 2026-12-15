@@ -238,6 +238,24 @@ func (n *Nodes) certificate(t testing.TB) (string, string) {
 	return certificate, keyFile
 }
 
+// SetDelay makes every fake node take d for its backup, for applying a config and for each
+// change sent to its agent, so a journey can watch a slow operation. Zero makes them answer
+// at once again.
+func (n *Nodes) SetDelay(d time.Duration) error {
+	return os.WriteFile(filepath.Join(n.state, "delay"), []byte(d.String()), 0o600)
+}
+
+// pause waits for the delay SetDelay chose.
+func pause(state string) {
+	raw, err := os.ReadFile(filepath.Join(state, "delay"))
+	if err != nil {
+		return
+	}
+	if d, err := time.ParseDuration(strings.TrimSpace(string(raw))); err == nil && d > 0 {
+		time.Sleep(d)
+	}
+}
+
 // Log returns the commands fake nodes did not understand, for a failure message.
 func (n *Nodes) Log() string {
 	raw, _ := os.ReadFile(filepath.Join(n.state, "unknown.log"))
@@ -263,9 +281,11 @@ func run(tool string, args []string) int {
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		return 0
 	case strings.Contains(command, "mv /tmp/ovpn-config.json"):
+		pause(state)
 		return 0
 	case strings.Contains(command, "\nsnapshot /opt/ovpn-backups/"):
 		// The backup taken before a change.
+		pause(state)
 		return 0
 	case strings.Contains(command, "/notify\""):
 		// Telegram notifications are best effort.
@@ -339,6 +359,10 @@ func agent(dir, command string) (string, error) {
 	method := "GET"
 	if m := curlMethod.FindStringSubmatch(line); m != nil {
 		method = m[1]
+	}
+	if method != "GET" {
+		// A change takes a while on a slow node; reads stay quick.
+		pause(filepath.Dir(dir))
 	}
 	var payload []byte
 	if _, body, ok := strings.Cut(command, "<<'JSON'"); ok {

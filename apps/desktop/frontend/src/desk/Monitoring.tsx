@@ -10,7 +10,7 @@ import type { MonitorReading } from "./monitorModel";
 import { isPoolBackend } from "./profileModel";
 
 /** Reads `server monitor status` (SSH, read-only) and returns its output. */
-async function readStatus(server: string, onStarted: (job: Job) => void): Promise<string> {
+async function readStatus(server: string, onStarted: (job: Job) => void, onEnded: (id: string) => void): Promise<string> {
   const plan = await desk.plan({ action: "server.monitor.status", values: {}, arguments: [server] });
   const started = await desk.start(plan, requestKey());
   onStarted(started);
@@ -18,8 +18,13 @@ async function readStatus(server: string, onStarted: (job: Job) => void): Promis
   while (Date.now() < deadline) {
     const job = (await desk.jobs()).find((row) => row.id === started.id);
     if (job && !["queued", "running"].includes(job.state)) {
-      if (job.state !== "succeeded") throw new Error(job.code || "APPLY_UNVERIFIED");
+      if (job.state !== "succeeded") {
+        onEnded(job.id);
+        throw new Error(job.code || "APPLY_UNVERIFIED");
+      }
       const result = await desk.result(job.id);
+      // Shown once read: a panel closed meanwhile leaves the end to the notification.
+      onEnded(job.id);
       return result.text ?? result.content ?? "";
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -34,6 +39,7 @@ export function Monitoring({
   canChoose,
   onChoose,
   onStarted,
+  onEnded,
 }: {
   server: Server;
   servers: Server[];
@@ -41,6 +47,8 @@ export function Monitoring({
   canChoose: (id: string) => boolean;
   onChoose: (id: string) => void;
   onStarted: (job: Job) => void;
+  /** The check's result is shown here: called when its operation ends. */
+  onEnded?: (id: string) => void;
 }) {
   const c = monitoringCopy(language);
   const [reading, setReading] = useState<MonitorReading | null>(() => savedReading(server.id));
@@ -58,7 +66,7 @@ export function Monitoring({
     setBusy(true);
     setFailed(false);
     try {
-      const next = parseMonitorStatus(await readStatus(server.name, onStarted), new Date().toISOString());
+      const next = parseMonitorStatus(await readStatus(server.name, onStarted, (id) => onEnded?.(id)), new Date().toISOString());
       saveReading(server.id, next);
       if (alive.current) setReading(next);
     } catch {

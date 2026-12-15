@@ -107,6 +107,18 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	defer nodeService.ServiceShutdown()
 	nodeMux := http.NewServeMux()
 	nodeMux.Handle("/", http.FileServer(http.FS(web)))
+	// Slow fake nodes, for a journey that watches an operation's progress.
+	nodeMux.HandleFunc("POST /fixture/delay", func(w http.ResponseWriter, r *http.Request) {
+		delay, err := time.ParseDuration(r.URL.Query().Get("d"))
+		if err == nil {
+			err = nodes.SetDelay(delay)
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	nodeMux.Handle("POST /wails/runtime", deskRuntime(nodeService))
 	nodeServer := httptest.NewServer(nodeMux)
 	defer nodeServer.Close()

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.12.0
+
+- A running operation no longer looks frozen. Its panel names the server and step it is on, shows **Step n of m**, the time it has been running and a slim bar that fills by step and phase, so a single-server change moves too. **Progress** logs each step change Desk sees, timed from the start. Core does not report progress inside a step yet (agentram/ovpn#108).
+- **Continue in background** closes the panel while the operation goes on. The full-width **Latest operation** banner is gone: a small indicator in the top bar follows running operations and expands to their progress, and a notification reports the end of an operation whose panel is closed.
+- An operation's end is reported once: in its panel while the panel is open, otherwise as a notification. A server check started from a server's panel, a server setup that ended in its wizard, and an operation whose panel was replaced by another (from the command palette) were reported twice or not at all. When there are too many notifications, successes leave before failures.
+- The top-bar indicator's list closes like a menu (Escape or a click elsewhere) and counts steps as **Steps: 1 / 2** in every language.
+- A queued operation reads **waiting** until it starts, and its log shows the wait and then the start, before the steps seen with it. Steps seen by a late poll are not timed after the operation's end. Desk keeps the logs of the last 100 operations.
+- A review of every main screen of the native app in English and Russian, at the default and the smallest window size, fixed:
+  - The **Users** table no longer pushes **Access ends** and **Details** past the window edge; its cells wrap, and access states wrap between words in Russian too.
+  - The Overview had a large empty area under **Setup**: **Recent activity** now sits under it, and **Needs attention** shows four items with a link to the rest.
+  - Server counts use the plural form of each language ("1 server", "1 сервер"); "In 1 day" and "Not set up on 1 assigned server" too.
+  - The server panel called its connection check results **Connection methods**, like the section above them; they are **Connection checks** now. The next check time sits under the last one, so the table fits the panel, and states such as **Connection failed** no longer break mid-word.
+  - The sidebar no longer shows a "Current status" line that stood for nothing.
+  - In a change's review, **Servers affected** lists each server on the left with its dot, not pushed to the right edge.
+  - A running operation's panel no longer repeats its state under the heading, and its log says **Started** once.
+  - The confirmation field of a destructive change takes the focus, so it is not left under the panel's buttons.
+  - The panel opened by **Create and share** is named **Create and share**, not **Add user**, and in Russian and Chinese it no longer shows Core's English description under the title (that stays in the CLI help).
+  - Activity keeps its row actions, such as **View result**, on one line in every language.
+- The fake nodes of the tests can be made slow, and a journey deletes a user on two slow servers: it checks the step, elapsed time and log in the panel, continues in the background, and waits for the indicator and the notification.
+
 ## 0.11.3
 
 - The Overview replaces the **Recent changes** list with **Recent activity**: the three newest operations, one line each with their state and start time, and a link to all activity. Setup, attention and usage keep most of the screen.

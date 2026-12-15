@@ -94,30 +94,54 @@ export function Overview({
         <div className="desk-verdict-monitor">{monitor}</div>
       </section>
       <div className="desk-overview-grid">
-        <section className="panel desk-setup" aria-labelledby="desk-setup-title">
-          <div className="panel-title">
-            <h2 id="desk-setup-title">{o.setup}</h2>
-            <small>
-              {fill(o.setupSummary, {
-                users: users.length,
-                pools: map.pools.length,
-                servers: servers.length,
-              })}
-            </small>
-          </div>
-          {servers.length ? (
-            <SetupMap
-              copy={o}
-              status={status}
-              users={users.length}
-              online={fact.online}
-              map={map}
-              onServer={onServer}
-            />
-          ) : (
-            <p className="desk-panel-empty">{o.verdictSetupDetail}</p>
-          )}
-        </section>
+        <div className="desk-overview-stack">
+          <section className="panel desk-setup" aria-labelledby="desk-setup-title">
+            <div className="panel-title">
+              <h2 id="desk-setup-title">{o.setup}</h2>
+              <small>
+                {fill(o.setupSummary, {
+                  users: users.length,
+                  pools: map.pools.length,
+                  servers: servers.length,
+                })}
+              </small>
+            </div>
+            {servers.length ? (
+              <SetupMap
+                copy={o}
+                status={status}
+                users={users.length}
+                online={fact.online}
+                map={map}
+                onServer={onServer}
+              />
+            ) : (
+              <p className="desk-panel-empty">{o.verdictSetupDetail}</p>
+            )}
+          </section>
+          <section className="panel desk-recent" aria-labelledby="desk-recent-title">
+            <div className="panel-title">
+              <h2 id="desk-recent-title">{o.recent}</h2>
+              <button className="text-button" onClick={() => onView("activity")}>
+                {o.allActivity}
+              </button>
+            </div>
+            {jobs.length ? (
+              <ol className="desk-recent-list">
+                {recentJobs(jobs).map((job) => (
+                  <li key={job.id}>
+                    <span className={`status-dot ${jobTone(job)}`} aria-hidden="true" />
+                    <strong>{actionName(job.action, job.title, language)}</strong>
+                    <span>{operationLabel(job.state, language, job.code)}</span>
+                    <time dateTime={job.startedAt}>{timestamp(job.startedAt)}</time>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="desk-panel-empty">{t.noActivity}</p>
+            )}
+          </section>
+        </div>
         <section className="panel desk-attention" aria-labelledby="desk-attention-title">
           <div className="panel-title">
             <h2 id="desk-attention-title">{o.attention}</h2>
@@ -127,7 +151,7 @@ export function Overview({
           </div>
           {items.length ? (
             <ul className="desk-attention-list">
-              {items.slice(0, 6).map((item) => (
+              {items.slice(0, ATTENTION_SHOWN).map((item) => (
                 <AttentionRow
                   key={item.id}
                   item={item}
@@ -143,31 +167,14 @@ export function Overview({
           ) : (
             <p className="desk-panel-empty">{o.nothingNeeded}</p>
           )}
+          {items.length > ATTENTION_SHOWN && (
+            <button className="text-button desk-attention-more" onClick={() => onView("users")}>
+              {fill(o.moreAttention, { n: items.length - ATTENTION_SHOWN })}
+            </button>
+          )}
         </section>
       </div>
       {servers.length > 0 && <ProfileUsagePanel copy={o} usage={usage} />}
-      <section className="panel desk-overview-panel desk-recent" aria-labelledby="desk-recent-title">
-        <div className="panel-title">
-          <h2 id="desk-recent-title">{o.recent}</h2>
-          <button className="text-button" onClick={() => onView("activity")}>
-            {o.allActivity}
-          </button>
-        </div>
-        {jobs.length ? (
-          <ol className="desk-recent-list">
-            {recentJobs(jobs).map((job) => (
-              <li key={job.id}>
-                <span className={`status-dot ${jobTone(job)}`} aria-hidden="true" />
-                <strong>{actionName(job.action, job.title, language)}</strong>
-                <span>{operationLabel(job.state, language, job.code)}</span>
-                <time dateTime={job.startedAt}>{timestamp(job.startedAt)}</time>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="desk-panel-empty">{t.noActivity}</p>
-        )}
-      </section>
       {quickActions}
     </>
   );
@@ -273,7 +280,7 @@ function AttentionRow({
       text = copy.userFailed;
       break;
     case "userMissing":
-      text = fill(copy.userMissing, { n: Number(item.detail) });
+      text = Number(item.detail) === 1 ? copy.userMissingOne : fill(copy.userMissing, { n: Number(item.detail) });
       break;
     case "userQuota":
       text = fill(copy.quotaLeft, { bytes: bytes(Number(item.detail)) });
@@ -300,6 +307,9 @@ function AttentionRow({
 
 const ROW = 60;
 const GAP = 14;
+/** Attention items on the Overview; the rest are a click away. */
+const ATTENTION_SHOWN = 4;
+
 const WIDTH = 760;
 const USERS_X = 64;
 const ENTRY = { x: 168, w: 210 };

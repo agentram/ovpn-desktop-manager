@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { observerBackend } from "../api";
 import type { Server, User } from "../api";
 import { desk } from "./api";
+import type { Job } from "./api";
 import { ServerWizard } from "./ServerWizard";
 import { activityCopy, uiCopy, operatorCopy, actionName, errorMessage, messages, subscriptionsCopy, usersCopy } from "./strings";
 import { Subscriptions } from "./Subscriptions";
 import { shareMode } from "./subscriptionModel";
 import { actionValues, diagnosticCode } from "./operator";
 import { QuickActions } from "./QuickActions";
-import { OperationsRail } from "./OperationStatus";
+import { OperationsChip, OperationToasts } from "./OperationStatus";
+import { useOperationLog } from "./useOperationLog";
+import { PanelJobs, trimToasts } from "./panelJobs";
+import type { PanelHost } from "./panelJobs";
 import { toolName } from "./toolModel";
 import { ActionDialog } from "./ActionDialog";
 import type { Selection } from "./ActionDialog";
@@ -57,6 +61,22 @@ export function App() {
     refresh, refreshJobs, refreshSnapshot, refreshHistory, refreshAll,
     retry, onJobChange,
   } = useWorkspace();
+  // Operations an open panel shows: their end is reported there, not as a notification.
+  const panelJobs = useRef(new PanelJobs());
+  const panelHost = useMemo<PanelHost>(() => ({
+    started: (id) => panelJobs.current.started(id),
+    ended: (id) => panelJobs.current.ended(id),
+    closed: (ids) => panelJobs.current.closed(ids),
+  }), []);
+  const [toasts, setToasts] = useState<Job[]>([]);
+  const operationLog = useOperationLog(jobs, (finished) => {
+    const ended = panelJobs.current.unseen(finished);
+    if (!ended.length) return;
+    setToasts((current) => trimToasts([...ended, ...current.filter((item) => !ended.some((job) => job.id === item.id))]));
+    for (const job of ended)
+      if (job.state === "succeeded")
+        setTimeout(() => setToasts((current) => current.filter((item) => item.id !== job.id)), 10_000);
+  });
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const t = messages(language);
   const operator = operatorCopy(language);
@@ -184,8 +204,6 @@ export function App() {
           )}
         </nav>
         <div className="desk-sidebar-bottom">
-          <span className="desk-local-dot" />
-          {t.current}
           <button onClick={() => setSettings(true)}>
             <Icon name="settings" />
             {t.settings}
@@ -199,6 +217,7 @@ export function App() {
             OVPN Desk <span>/</span> {t[view]}
           </span>
           <div className="desk-topbar-actions">
+          <OperationsChip jobs={jobs} tools={observation.jobs} language={language} onActivity={() => setView("activity")} />
           <button
             className="button desk-palette-button"
             onClick={() => setPalette(true)}
@@ -217,7 +236,6 @@ export function App() {
           </button>
           </div>
         </header>
-        <OperationsRail jobs={jobs} tools={observation.jobs} language={language} onActivity={() => setView("activity")} />
         <main className="desk-main">
           {view !== "overview" && <div className="desk-heading">
             <div>
@@ -362,6 +380,7 @@ export function App() {
             void refreshJobs();
           }}
           onStarted={onJobChange}
+          panel={panelHost}
           onChanged={() => {
             void refresh();
             void refreshJobs();
@@ -385,6 +404,8 @@ export function App() {
           }}
           onShare={(username) => choose("user.link", shareDefaults(username, servers))}
           onStarted={onJobChange}
+          panel={panelHost}
+          log={operationLog}
           onViewActivity={() => {
             setSelection(null);
             setView("activity");
@@ -419,8 +440,18 @@ export function App() {
           onRefresh={() => void refreshSnapshot()}
           onClose={() => setDetail(null)}
           onStarted={onJobChange}
+          panel={panelHost}
         />
       )}
+      <OperationToasts
+        jobs={toasts}
+        language={language}
+        onDismiss={(id) => setToasts((current) => current.filter((job) => job.id !== id))}
+        onActivity={() => {
+          setSelection(null);
+          setView("activity");
+        }}
+      />
       <dialog
         ref={settingsDialog}
         className="desk-dialog"

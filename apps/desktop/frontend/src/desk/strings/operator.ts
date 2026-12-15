@@ -48,6 +48,15 @@ const en = {
   xrayReady: "Agent can reach the Xray API",
   healthNext: "Check SSH access and services to find the cause.",
   activeOperations: "Operations in progress",
+  stepOf: "Step {n} of {total}",
+  runningFor: "running for {time}",
+  waitingFor: "waiting {time}",
+  took: "took {time}",
+  started: "Started",
+  progressLog: "Progress",
+  progressHint: "Desk shows each server's step as it changes. The command output appears when the operation finishes.",
+  background: "Continue in background",
+  operationsRunning: "{n} operations running",
   latestOperation: "Latest operation",
   steps: "Steps",
   progress: "Completed steps",
@@ -111,6 +120,15 @@ const ru: typeof en = {
   xrayReady: "API Xray доступен агенту",
   healthNext: "Проверьте доступ по SSH и состояние служб.",
   activeOperations: "Операции в работе",
+  stepOf: "Шаг {n} из {total}",
+  runningFor: "идёт {time}",
+  waitingFor: "ждёт {time}",
+  took: "заняло {time}",
+  started: "Запущено",
+  progressLog: "Ход операции",
+  progressHint: "Desk показывает смену шага на каждом сервере. Вывод команды появится, когда операция завершится.",
+  background: "Продолжить в фоне",
+  operationsRunning: "Операций в работе: {n}",
   latestOperation: "Последняя операция",
   steps: "Шаги",
   progress: "Завершённые шаги",
@@ -174,6 +192,15 @@ const zh: typeof en = {
   xrayReady: "代理程序可以访问 Xray API",
   healthNext: "检查 SSH 访问和服务状态以查找原因。",
   activeOperations: "正在运行的操作",
+  stepOf: "第 {n} 步，共 {total} 步",
+  runningFor: "已运行 {time}",
+  waitingFor: "已等待 {time}",
+  took: "用时 {time}",
+  started: "已开始",
+  progressLog: "进度",
+  progressHint: "Desk 会显示每台服务器步骤的变化。命令输出将在操作结束后显示。",
+  background: "在后台继续",
+  operationsRunning: "{n} 个操作正在运行",
   latestOperation: "最近的操作",
   steps: "步骤",
   progress: "已完成的步骤",
@@ -195,6 +222,11 @@ export function operatorCopy(language: Language) {
 }
 
 const operatorDescriptions: Record<string, [string, string, string]> = {
+  "user.add": [
+    "Creates the user on the chosen servers, then shows the access to share.",
+    "Создаёт пользователя на выбранных серверах и показывает доступ, которым можно поделиться.",
+    "在所选服务器上创建用户，然后显示可分享的访问方式。",
+  ],
   deploy: [
     "Deploys the OVPN runtime and saved configuration over SSH. Existing services can restart.",
     "Развёртывает компоненты OVPN и сохранённую конфигурацию по SSH. Работающие службы могут перезапуститься.",
@@ -249,5 +281,6 @@ export function languageIndex(language: Language) {
 }
 
 export function actionDescription(action: Action, language: Language) {
-  return operatorDescriptions[action.id]?.[languageIndex(language)] ?? action.description;
+  // Core's own description is English: other languages show it only in the CLI help.
+  return operatorDescriptions[action.id]?.[languageIndex(language)] ?? (language === "en" ? action.description : "");
 }

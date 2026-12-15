@@ -14,6 +14,8 @@ import { serverSignal } from "./haModel";
 import type { Selection } from "./ActionDialog";
 import { commandHelp } from "./operator";
 import { Signal } from "./primitives";
+import { usePanelJobs } from "./usePanelJobs";
+import type { PanelHost } from "./panelJobs";
 
 export function Detail({
   language,
@@ -26,6 +28,7 @@ export function Detail({
   onRefresh,
   onClose,
   onStarted,
+  panel,
 }: {
   language: Language;
   user?: User;
@@ -37,7 +40,9 @@ export function Detail({
   onRefresh: () => void;
   onClose: () => void;
   onStarted?: (job: Job) => void;
+  panel?: PanelHost;
 }) {
+  const shown = usePanelJobs(panel);
   const t = messages(language);
   const operator = operatorCopy(language);
   const lastReading = snapshot.servers.find((row) => row.serverId === server?.id);
@@ -206,7 +211,11 @@ export function Detail({
             language={language}
             canChoose={(id) => catalog.some((action) => action.id === id)}
             onChoose={(id) => choose(id)}
-            onStarted={(job) => onStarted?.(job)}
+            onStarted={(job) => {
+              shown.started(job);
+              onStarted?.(job);
+            }}
+            onEnded={(id) => shown.ended(id)}
           />
         )}
         {server?.role === "proxy" && (
@@ -298,7 +307,7 @@ export function Detail({
           </section>
         )}
         <section>
-          <h3>{t.methods}</h3>
+          <h3>{t.checks}</h3>
           <p>{t.checkInfo}</p>
           {routes.length ? (
             <div className="table-scroll">
@@ -310,7 +319,6 @@ export function Detail({
                     <th>{t.access}</th>
                     <th>{t.duration}</th>
                     <th>{t.lastCheck}</th>
-                    <th>{t.nextCheck}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -359,8 +367,12 @@ export function Detail({
                             ? `${route.sample.ttfbMs} ms`
                             : "—"}
                         </td>
-                        <td>{timestamp(route.sample?.measuredAt)}</td>
-                        <td>{timestamp(route.nextAt)}</td>
+                        <td>
+                          {timestamp(route.sample?.measuredAt)}
+                          <small className="desk-next-check">
+                            {t.nextCheck}: {timestamp(route.nextAt)}
+                          </small>
+                        </td>
                       </tr>
                     );
                   })}

@@ -204,6 +204,11 @@ h4 {
   flex-direction: column;
 }
 .desk-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg);
+  gap: 16px;
   height: 70px;
   border-bottom: 1px solid var(--line);
   padding: 0 30px;
@@ -1118,37 +1123,11 @@ progress[data-level="warn"] {
   margin-top: 4px;
   line-height: 1.4;
 }
-.desk-operations-rail {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding: 12px 30px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-}
-.desk-operations-rail > div:first-child,
 .desk-job-progress > div {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-}
-.desk-operations-rail > div:first-child {
-  margin-bottom: 6px;
-  color: var(--secondary);
-  font-size: 12px;
-}
-.desk-operations-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 8px 20px;
-  max-height: 33vh;
-  overflow: auto;
-}
-.desk-operations-list > div {
-  min-width: 0;
-  font-size: 13px;
-  overflow-wrap: anywhere;
 }
 .desk-job-progress {
   display: grid;
@@ -1160,11 +1139,20 @@ progress[data-level="warn"] {
 .desk-job-progress > div > span {
   color: var(--secondary);
 }
+/* One slim, determinate bar for every operation: it fills by step and phase. */
 .desk-job-progress progress,
+.desk-operation-progress progress,
+.desk-slim-progress,
 .desk-form > progress {
   width: 100%;
-  height: 8px;
+  height: 4px;
   accent-color: var(--accent);
+}
+.desk-operation-progress progress[data-state="failed"] {
+  accent-color: var(--danger);
+}
+.desk-operation-progress progress[data-state="succeeded"] {
+  accent-color: var(--green);
 }
 .desk-job-progress progress[data-state="partial"],
 .desk-job-progress progress[data-state="blocked"],
@@ -1265,9 +1253,6 @@ progress[data-level="warn"] {
 @media (max-width: 620px) {
   .desk-quick-actions > div {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .desk-operations-rail {
-    padding-inline: 20px;
   }
 }
 
@@ -1681,6 +1666,15 @@ progress[data-level="warn"] {
 }
 .desk-overview-panel {
   margin-bottom: 18px;
+}
+.desk-overview-stack {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  min-width: 0;
+}
+.desk-attention-more {
+  margin: 0 20px 16px;
 }
 .desk-recent-list {
   margin: 0;
@@ -2171,6 +2165,49 @@ progress[data-level="warn"] {
   font-size: 12px;
 }
 
+/* Users: the table wraps inside the window instead of pushing columns out of it. */
+.desk-users-table {
+  white-space: normal;
+}
+.desk-users-table td,
+.desk-users-table th {
+  padding: 12px 10px;
+}
+.desk-users-table td:first-child {
+  min-width: 130px;
+}
+/* Headers wrap too: "Осталось трафика" takes two short lines, not one wide column. */
+.desk-users-table th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+/* Access states wrap between words, not inside them ("Часть подключений"). */
+.desk-users-table td:nth-child(2) {
+  min-width: 150px;
+}
+.desk-users-table .desk-signal,
+.desk-users-table .desk-signal * {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.desk-users-table strong,
+.desk-users-table .desk-person,
+.desk-users-table .text-button {
+  white-space: nowrap;
+}
+/* Tables in panels wrap long cells too. */
+.desk-dialog .desk-table {
+  white-space: normal;
+}
+.desk-dialog .desk-table .desk-signal {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.desk-next-check {
+  display: block;
+  color: var(--secondary);
+}
+
 /* Activity: one compact row per operation, actions kept inside the window.
    Tables keep their cells on one line by default; these rows wrap instead. */
 .desk-activity {
@@ -2209,14 +2246,15 @@ progress[data-level="warn"] {
 }
 .desk-row-actions {
   width: 1%;
+  min-width: 96px;
   text-align: right;
 }
 .desk-row-actions .text-button {
   display: block;
   margin-left: auto;
-  max-width: 13em;
   padding: 2px 0;
   text-align: right;
+  white-space: nowrap;
 }
 
 /* Activity: day groups */
@@ -2231,4 +2269,172 @@ progress[data-level="warn"] {
 .desk-empty-filter {
   color: var(--secondary);
   font-size: 13px;
+}
+
+/* Operations in progress: a chip in the top bar instead of a banner. */
+.desk-ops-chip {
+  position: relative;
+  min-width: 0;
+}
+.desk-ops-chip-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 300px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  overflow: hidden;
+}
+.desk-ops-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-ops-chip-time {
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.desk-ops-chip-button progress {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 4px;
+  width: calc(100% - 24px);
+  height: 2px;
+  accent-color: var(--accent);
+}
+.desk-pulse {
+  animation: desk-pulse 1.4s ease-in-out infinite;
+}
+@keyframes desk-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-pulse {
+    animation: none;
+  }
+}
+.desk-ops-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 4;
+  display: grid;
+  gap: 12px;
+  width: min(360px, calc(100vw - 40px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised, var(--surface));
+  box-shadow: 0 12px 32px #0004;
+  color: var(--text);
+  font-size: 13px;
+}
+.desk-ops-popover > .text-button {
+  justify-self: start;
+}
+
+/* The progress of an operation in its panel. */
+.desk-operation-progress {
+  display: grid;
+  gap: 8px;
+}
+.desk-progress-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.desk-progress-summary > span {
+  margin-left: auto;
+}
+.desk-progress-summary > span,
+.desk-elapsed {
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.desk-progress-log summary {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.desk-progress-log ol {
+  max-height: 180px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-raised, var(--surface));
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.desk-progress-log li {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: 8px;
+}
+.desk-progress-log time {
+  color: var(--secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.desk-progress-log code {
+  margin-left: 6px;
+  font-size: 11px;
+}
+.desk-progress-hint {
+  margin: 6px 0 0;
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+/* Notifications for operations that finished in the background. */
+.desk-toasts {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  width: min(460px, calc(100vw - 32px));
+  transform: translateX(-50%);
+}
+.desk-toast {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px #0005;
+  font-size: 13px;
+}
+.desk-toast.danger {
+  border-left-color: var(--danger);
+}
+.desk-toast p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+}
+.desk-toast p span {
+  color: var(--secondary);
+  font-size: 12px;
 }

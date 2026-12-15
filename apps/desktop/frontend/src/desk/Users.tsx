@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Server, User } from "../api";
 import type { Snapshot } from "./api";
 import type { Language } from "./strings";
-import { fill, messages, usersCopy } from "./strings";
+import { fill, messages, serverCount, usersCopy } from "./strings";
 import { accessState, bytes, closestQuota, connectedState, timestamp } from "./model";
 import { daysLeft, filterUsers, userFilters } from "./usersModel";
 import type { UserFilter } from "./usersModel";
@@ -48,7 +48,7 @@ export function Users({
     if (days === null) return { text: u.noEndDate, tone: "" };
     if (days < 0) return { text: u.ended, tone: "neutral" };
     if (days === 0) return { text: u.endsToday, tone: "warn" };
-    return { text: fill(u.endsIn, { n: days }), tone: days <= 7 ? "warn" : "" };
+    return { text: days === 1 ? u.endsInOne : fill(u.endsIn, { n: days }), tone: days <= 7 ? "warn" : "" };
   };
   return (
     <section className="panel">
@@ -78,7 +78,7 @@ export function Users({
         </span>
       </div>
       <div className="table-scroll">
-        <table className="desk-table">
+        <table className="desk-table desk-users-table">
           <thead>
             <tr>
               <th>{t.user}</th>
@@ -113,9 +113,7 @@ export function Users({
                       <span aria-hidden>{user.username[0].toUpperCase()}</span>
                       <strong>{user.username}</strong>
                     </button>
-                    <small>
-                      {user.configuredNodes} {t.servers.toLowerCase()}
-                    </small>
+                    <small>{serverCount(user.configuredNodes, language)}</small>
                   </td>
                   <td>
                     <Signal text={t[state.key]} tone={state.tone} />

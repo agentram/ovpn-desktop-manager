@@ -69,6 +69,13 @@ Development artifacts are available for 30 days.
   account needs passwordless sudo. Use a supported Linux host with a domain
   pointing to it. Server details expose update, restart, logs and backups;
   less common actions are under **More actions**. Action dialogs show CLI help and a review of the target before changes are applied. Settings offers the complete searchable command catalog.
+- **Operations in progress:** the panel of a running operation names the
+  server and step it is on (saving a backup, running the command), counts the
+  steps, shows how long it has been running and logs each step change Desk sees.
+  **Continue in background** closes the panel; the operation goes on, a small
+  indicator in the top bar follows it and expands to its progress, and a
+  notification reports its end. Core does not report progress inside a step
+  yet (agentram/ovpn#108); the command output appears when the operation ends.
 - **Activity:** inspect per-server steps, open available operation output, and see check history. A failed operation can be dismissed; dismissed operations are kept on this computer under **Dismissed** and can be restored. A user create that failed with `APPLY_UNVERIFIED` (Core before 1.19.1) created no user: Activity offers **Create again** instead of continuing it.
   The status bar follows operations as you move between pages.
 

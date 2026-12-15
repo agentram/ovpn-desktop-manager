@@ -776,15 +776,17 @@ test("opening Activity preserves in-flight progress and shows a failed diagnosti
   await dialog.getByRole("combobox", { name: "Server", exact: true }).selectOption({ label: target.name });
   await expect(dialog.getByText("ovpn doctor 'Primary fixture' --json=true", { exact: true })).toBeVisible();
   await dialog.locator("button[type=submit]").click();
-  await expect(dialog.getByRole("progressbar")).not.toHaveAttribute("value");
-  await expect(dialog.getByText(/Primary fixture · Running command/)).toBeVisible();
+  // A single-step operation still shows where it is: the bar is half full while its command runs.
+  await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "0.5");
+  await expect(dialog.locator(".desk-progress-summary strong")).toHaveText("Primary fixture: Running command");
   await dialog.getByRole("button", { name: "View activity", exact: true }).click();
-  const rail = page.getByRole("region", { name: "Latest operation" });
-  await expect(rail).toContainText("Operations in progress");
+  const chip = page.getByRole("button", { name: /^Operations in progress: / });
+  await expect(chip).toBeVisible();
   if (!job) throw new Error("No operation started");
   job = { ...job, state: "failed", code: "APPLY_UNVERIFIED", finishedAt: "2026-01-01T00:00:01Z", steps: [{ target, state: "recovery_required" }] };
-  await expect(rail.getByRole("progressbar")).toHaveAttribute("value", "1");
-  await expect(rail.getByText("Failed", { exact: true })).toBeVisible();
+  // Its panel is closed, so its end is reported as a notification.
+  await expect(page.locator(".desk-toast")).toContainText("Failed");
+  await expect(chip).toHaveCount(0);
   await page.getByRole("button", { name: "View result", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("row", { name: "Agent health Failed API unreachable" })).toBeVisible();
 });
@@ -1026,7 +1028,11 @@ test("the overview answers whether access works and maps the setup", async ({ pa
   const primary = map.getByRole("button", { name: /^Primary fixture:/ });
   await expect(primary).toBeVisible();
   await expect(map.getByRole("button", { name: /^Backup fixture:/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Needs attention" })).toBeVisible();
+  const attention = page.getByRole("region", { name: "Needs attention" });
+  await expect(attention).toBeVisible();
+  // The fixture has many users to look at: the Overview shows four and links to the rest.
+  await expect(attention.getByRole("listitem")).toHaveCount(4);
+  await expect(attention.getByRole("button", { name: /^And \d+ more →$/ })).toBeVisible();
   await primary.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Primary fixture" })).toBeVisible();
@@ -1276,7 +1282,7 @@ test("subscription mode shows where subscriptions come from and offers the next 
   await expect(panel.getByText(/For HA, offer the entry server/)).toBeVisible();
   // Without delivery, Create and share still gives direct access.
   await page.getByRole("button", { name: /Create and share/ }).first().click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Add user" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Create and share" })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
   const offered = panel.getByRole("list", { name: "Servers offered" });
   await offered.getByRole("button", { name: "Offer: Entry fixture" }).click();
@@ -1309,13 +1315,17 @@ test("monitoring is checked on request and keeps Telegram setup out of an HA poo
       await route.fulfill({ json: plan });
     } else if (call?.methodName === "main.DeskService.OperationStart" && plans[request.planId]) {
       const plan = plans[request.planId];
+      // Like a real check over SSH, the job runs a few seconds: Desk's poll sees it running.
       const job: Job = {
-        id: "job-monitor", planId: plan.id, action: plan.action, title: plan.title, state: "succeeded",
-        startedAt: plan.createdAt, finishedAt: plan.createdAt, steps: [{ target: targets[0], state: "succeeded" }],
+        id: "job-monitor", planId: plan.id, action: plan.action, title: plan.title, state: "running",
+        startedAt: new Date().toISOString(), steps: [{ target: targets[0], state: "running" }],
       };
       jobs.unshift(job);
       await route.fulfill({ json: job });
     } else if (call?.methodName === "main.DeskService.OperationList" && jobs.length) {
+      for (const job of jobs)
+        if (job.state === "running" && Date.now() - Date.parse(job.startedAt) > 2_500)
+          Object.assign(job, { state: "succeeded", finishedAt: new Date().toISOString(), steps: [{ target: targets[0], state: "succeeded" }] });
       await route.fulfill({ json: jobs });
     } else if (call?.methodName === "main.DeskService.OperationResult" && request === "job-monitor") {
       await route.fulfill({ json: { text: status } });
@@ -1331,11 +1341,17 @@ test("monitoring is checked on request and keeps Telegram setup out of an HA poo
   await expect(monitoring.getByText("Not checked yet.")).toBeVisible();
   await expect(monitoring.getByRole("button", { name: "Set up Telegram alerts" })).toHaveCount(0);
   await monitoring.getByRole("button", { name: "Check", exact: true }).click();
-  await expect(monitoring.getByText("Monitoring runs. Telegram alerts are not set up.")).toBeVisible();
+  await expect(monitoring.getByText("Monitoring runs. Telegram alerts are not set up.")).toBeVisible({ timeout: 15_000 });
   await expect(monitoring.getByText(/^Checked /)).toBeVisible();
   await expect(monitoring.getByRole("button", { name: "Turn on monitoring" })).toHaveCount(0);
   await expect(monitoring.getByRole("button", { name: "Set up Telegram alerts" })).toHaveCount(0);
   await expect(monitoring.getByText(/in an HA pool. Telegram setup redeploys it/)).toBeVisible();
+  // The check's result is in the open panel. Once the workspace's poll sees the end
+  // (the top-bar indicator goes), no notification repeats it. Counted once: a success
+  // notification leaves on its own, so a retrying assertion would wait it out.
+  await expect(page.getByRole("button", { name: /^Operations in progress: / })).toHaveCount(0, { timeout: 10_000 });
+  await page.waitForTimeout(500);
+  expect(await page.locator(".desk-toast").count()).toBe(0);
 });
 
 test("activity groups operations by day and filters what needs attention", async ({ page }) => {
@@ -1390,10 +1406,11 @@ test("a failed user create is created again, failed operations can be dismissed,
   await expect(create.getByText("No user was created. Create it again: this operation cannot be continued.")).toBeVisible();
   await expect(create.getByRole("button", { name: "Continue after checking state" })).toHaveCount(0);
   await expect(deploy.getByRole("button", { name: "Continue after checking state" })).toBeVisible();
-  // Every action stays inside the window at a narrow width.
+  // Every action stays inside the window at a narrow width, on one line.
   for (const button of await page.locator(".desk-row-actions .text-button").all()) {
     const box = (await button.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(960);
+    expect(box.height, `${await button.textContent()} stays on one line`).toBeLessThan(30);
   }
 
   const filters = page.getByRole("group", { name: "Show operations" });
@@ -1436,4 +1453,129 @@ test("the overview summarizes the three newest operations on one line each and l
   await expect(page.getByRole("heading", { name: "Recent changes" })).toHaveCount(0);
   await recent.getByRole("button", { name: "All activity", exact: true }).click();
   await expect(page.getByRole("navigation").getByRole("button", { name: "Activity", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+test("a slow operation shows its step, elapsed time and log, continues in the background and reports its end", async ({ page, request }) => {
+  // This workspace's servers are fake nodes; each of their writes takes a while here.
+  test.setTimeout(120_000);
+  const nodes = process.env.OVPN_E2E_NODES_URL;
+  expect(nodes, "TestDeskBrowserJourneys serves the fake-node workspace").toBeTruthy();
+  try {
+    // A user on both servers to delete; it is created before the nodes slow down.
+    expect((await request.post(`${nodes}/fixture/delay?d=0s`)).status()).toBe(204);
+    await page.goto(nodes!);
+    await page.getByRole("navigation").getByRole("button", { name: "Users", exact: true }).click();
+    await page.getByRole("button", { name: "Create and share" }).click();
+    let dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "User", exact: true }).fill("slow-remove");
+    await dialog.getByRole("button", { name: "Review changes" }).click();
+    await dialog.getByRole("button", { name: "Apply changes" }).click();
+    await expect(dialog.getByRole("combobox", { name: "Server", exact: true })).toBeVisible({ timeout: 45_000 });
+    await dialog.locator("header").getByRole("button", { name: "Close", exact: true }).click();
+    // The creation ended in its open panel: no notification repeats it, even after the
+    // next poll (counted once; a success notification would leave on its own).
+    await page.waitForTimeout(2_500);
+    expect(await page.locator(".desk-toast").count()).toBe(0);
+    expect((await request.post(`${nodes}/fixture/delay?d=1500ms`)).status()).toBe(204);
+
+    await page.getByRole("searchbox").fill("slow-remove");
+    await page.getByRole("button", { name: "slow-remove", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+    await dialog.getByRole("searchbox", { name: "Find an action" }).fill("user.rm");
+    await dialog.getByRole("button", { name: "Delete user", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Review changes" }).click();
+    await dialog.getByRole("textbox", { name: /Type the name to confirm/ }).fill("slow-remove");
+    await dialog.getByRole("button", { name: "Apply changes" }).click();
+
+    // While it runs, the panel says which server and step it is on, how far and how long.
+    const summary = dialog.locator(".desk-progress-summary");
+    await expect(summary).toHaveText(
+      /(Primary|Backup) fixture: (Saving a backup|Running command).*Step [12] of 2 · running for \d+:\d\d/,
+      { timeout: 20_000 },
+    );
+    const bar = dialog.locator(".desk-operation-progress progress");
+    await expect(bar).toHaveAttribute("max", "1");
+    await expect(bar).toHaveAttribute("value", /^0\.\d+$/);
+    // The log lists what Desk saw, timed from the start.
+    const log = dialog.getByRole("list", { name: "Progress" });
+    // A queued start logs its wait first; the start itself is logged once.
+    await expect(log.getByRole("listitem").first()).toHaveText(/^0:00\s*(Started|Waiting to start)$/);
+    await expect(log.getByRole("listitem").filter({ hasText: /^\d+:\d\d\s*Started$/ })).toHaveCount(1);
+    await expect(log).toContainText(/\d:\d\d\s*(Primary|Backup) fixture: (Saving a backup|Running command)/);
+    await expect(dialog.getByText("Desk shows each server's step as it changes.", { exact: false })).toBeVisible();
+    // The clock keeps running between polls.
+    const clock = summary.locator(".desk-elapsed");
+    const before = await clock.textContent();
+    await expect.poll(() => clock.textContent(), { timeout: 5_000 }).not.toBe(before);
+
+    // The panel can be closed while the operation continues.
+    await dialog.getByRole("button", { name: "Continue in background", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const chip = page.getByRole("button", { name: /^Operations in progress: Delete user/ });
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText(/\d+:\d\d/);
+    await chip.click();
+    await expect(page.getByRole("region", { name: "Operations in progress" })).toContainText(/Steps: \d \/ 2 · running for \d+:\d\d/);
+    // It closes like a menu: Escape, or a click elsewhere.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("region", { name: "Operations in progress" })).toHaveCount(0);
+    await chip.click();
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(page.getByRole("region", { name: "Operations in progress" })).toHaveCount(0);
+
+    // Its end is reported as a notification, and the indicator goes away.
+    const toast = page.locator(".desk-toast").filter({ hasText: "Delete user" });
+    await expect(toast).toContainText(/Completed · took \d+:\d\d/, { timeout: 60_000 });
+    await expect(chip).toHaveCount(0);
+    await toast.getByRole("button", { name: "View activity", exact: true }).click();
+    await expect(page.getByRole("row").filter({ hasText: "Delete user" }).first()).toContainText("Completed");
+  } finally {
+    await request.post(`${nodes}/fixture/delay?d=0s`);
+  }
+});
+
+test("the users table fits the window at the default and the smallest width", async ({ page }) => {
+  // Russian labels are the longest: both languages must fit.
+  const copy = {
+    en: { users: "Users", details: /^Open user /, servers: /^\d+ servers?$/ },
+    ru: { users: "Пользователи", details: /^Открыть пользователя /, servers: /^\d+ сервер(а|ов)?$/ },
+  };
+  for (const language of ["en", "ru"] as const) {
+    for (const width of [1280, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      await page.evaluate((value) => localStorage.setItem("ovpn-desk.language", value), language);
+      await page.reload();
+      await page.getByRole("navigation").getByRole("button", { name: copy[language].users, exact: true }).click();
+      const table = page.locator(".desk-users-table");
+      await expect(table.getByRole("row").nth(1)).toBeVisible();
+      const fits = await table.evaluate((element) => {
+        const scroll = element.parentElement!;
+        return scroll.scrollWidth <= scroll.clientWidth + 1;
+      });
+      expect(fits, `users table fits at ${width}px in ${language}`).toBe(true);
+      const details = table.getByRole("button", { name: copy[language].details }).first();
+      const box = (await details.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      await expect(table.getByText(copy[language].servers).first()).toBeVisible();
+    }
+  }
+  await page.evaluate(() => localStorage.removeItem("ovpn-desk.language"));
+});
+
+test("the tables of a server panel fit the panel at the smallest window width", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+  await page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Primary fixture", exact: true }) }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Connection checks" })).toBeVisible();
+  const tables = dialog.locator(".table-scroll");
+  await expect(tables.first()).toBeVisible();
+  for (const table of await tables.all()) {
+    const overflow = await table.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow, "a server panel table scrolls sideways").toBeLessThanOrEqual(1);
+  }
 });

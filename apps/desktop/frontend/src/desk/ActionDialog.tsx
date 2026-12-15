@@ -1,3 +1,5 @@
+import { usePanelJobs } from "./usePanelJobs";
+import type { PanelHost } from "./panelJobs";
 import { useEffect, useRef, useState } from "react";
 import { uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
@@ -8,7 +10,9 @@ import type { Action, Job, Plan, Result, Field } from "./api";
 import type { Language } from "./strings";
 import { requestKey } from "./model";
 import { activeOperation, commandHelp, commandPreview, deployCommand, diagnosticCode, maintenanceStages, requiresSeparateDeploy } from "./operator";
-import { JobProgress, OperationOutput, progressStepLabel } from "./OperationStatus";
+import { OperationOutput, OperationProgress, progressStepLabel } from "./OperationStatus";
+import { elapsed, stepActiveStates, stepSince } from "./operationLog";
+import type { LogEntry } from "./operationLog";
 
 export interface Selection {
   action: Action;
@@ -28,6 +32,8 @@ export function ActionDialog({
   updatesUnavailable,
   workerVersion,
   onReviewDeploy,
+  log,
+  panel,
 }: {
   selection: Selection;
   language: Language;
@@ -36,11 +42,15 @@ export function ActionDialog({
   jobs: Job[];
   onClose: () => void;
   onStarted: (job?: Job) => void;
+  /** Where the panel registers the operations it shows. */
+  panel?: PanelHost;
   onViewActivity: () => void;
   onShare?: (username: string) => void;
   updatesUnavailable: boolean;
   workerVersion: string;
   onReviewDeploy: (server: string) => void;
+  /** The progress Desk observed for a job, by job id. */
+  log?: (id: string) => LogEntry[] | undefined;
 }) {
   const { action } = selection;
   const t = messages(language);
@@ -52,6 +62,8 @@ export function ActionDialog({
   const [args, setArgs] = useState<string[]>(selection.arguments ?? []);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [jobId, setJobId] = useState("");
+  // This panel shows the end of what it starts (it reads the same job list as the workspace).
+  const shown = usePanelJobs(panel);
   const [result, setResult] = useState<Result | null>(null);
   const [resultFailed, setResultFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -93,7 +105,8 @@ export function ActionDialog({
       alive = false;
     };
   }, [trafficAction, selectedServer?.id]);
-  const title = actionName(action.id, action.title, language);
+  // The panel creates the user and then shows the access to share: it is named like the button that opens it.
+  const title = action.id === "user.add" ? usersCopy(language).createAndShare : actionName(action.id, action.title, language);
   const description = actionDescription(action, language);
   const previewValues = action.id === "server.cleanup" ? { ...values, confirm: "CLEANUP" } : values;
   const preview = commandPreview(action, previewValues, args);
@@ -155,7 +168,8 @@ export function ActionDialog({
         setPlan(value);
         const started = await desk.start(value, key.current);
         setJobId(started.id);
-        onStarted(started);
+        shown.started(started);
+      onStarted(started);
       })
       .catch((failure) => {
         autoStarted.current = false;
@@ -196,7 +210,8 @@ export function ActionDialog({
       if (!created.mutation) {
         const started = await desk.start(created, key.current);
         setJobId(started.id);
-        onStarted(started);
+        shown.started(started);
+      onStarted(started);
       }
     } catch (error) {
       setError(error);
@@ -211,6 +226,7 @@ export function ActionDialog({
     try {
       const started = await desk.start(plan, key.current);
       setJobId(started.id);
+      shown.started(started);
       onStarted(started);
     } catch (error) {
       setError(error);
@@ -235,6 +251,7 @@ export function ActionDialog({
       const started = await desk.resume(jobId);
       setResult(null);
       setResultFailed(false);
+      shown.started(started);
       onStarted(started);
     } catch (error) {
       setError(error);
@@ -638,7 +655,7 @@ export function ActionDialog({
               {plan.targets.map((target) => (
                 <li key={target.id}>
                   <span className="status-dot neutral" />
-                  {target.name}
+                  <strong>{target.name}</strong>
                 </li>
               ))}
             </ul>
@@ -651,6 +668,7 @@ export function ActionDialog({
                     value={confirmation}
                     onChange={(event) => setConfirmation(event.target.value)}
                     autoComplete="off"
+                    autoFocus
                   />
                 </label>
               </div>
@@ -689,7 +707,11 @@ export function ActionDialog({
           <div className="desk-form" aria-live="polite">
             <h3>{job ? operationLabel(job.state, language, job.code) : t.queued}</h3>
             {updatesUnavailable && !terminal && <p>{operator.jobs}</p>}
-            {job ? <JobProgress job={job} language={language} showState={false} /> : <progress aria-label={t.queued} />}
+            {job ? (
+              <OperationProgress job={job} entries={log?.(job.id)} language={language} />
+            ) : (
+              <progress className="desk-slim-progress" aria-label={t.queued} max={1} value={0} />
+            )}
             {terminal && !succeeded && failureCode && (
               <div className="desk-alert danger">
                 <p>{errorMessage(new Error(failureCode), language)}</p>
@@ -708,7 +730,13 @@ export function ActionDialog({
                     className={`status-dot ${step.state === "succeeded" ? "ok" : step.state === "blocked" ? "neutral" : step.code ? "danger" : "warn"}`}
                   />
                   <strong>{step.target.name}</strong>
-                  <span>{progressStepLabel(job, step, language)}</span>
+                  <span>
+                    {progressStepLabel(job, step, language)}
+                    {!terminal && stepActiveStates.has(step.state) && (() => {
+                      const since = stepSince(log?.(job.id), step.target.name, step.state);
+                      return since === undefined ? null : <small className="desk-elapsed"> · {elapsed(Date.now() - since)}</small>;
+                    })()}
+                  </span>
                   {step.code && (
                     <details>
                       <summary>{t.details}</summary>
@@ -781,7 +809,7 @@ export function ActionDialog({
             )}
             <button className="button" onClick={onViewActivity}>{operator.activity}</button>
             <button className="button primary" onClick={onClose}>
-              {t.close}
+              {job && !terminal ? operator.background : t.close}
             </button>
           </footer>
         </>

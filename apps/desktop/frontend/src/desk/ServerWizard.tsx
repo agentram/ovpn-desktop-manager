@@ -7,6 +7,8 @@ import type { ActionRequest, Job, Result } from "./api";
 import type { Language } from "./strings";
 import { requestKey } from "./model";
 import { JobProgress } from "./OperationStatus";
+import { usePanelJobs } from "./usePanelJobs";
+import type { PanelHost } from "./panelJobs";
 
 // The wizard sends the same structured plans used by individual management actions.
 export function ServerWizard({
@@ -16,6 +18,7 @@ export function ServerWizard({
   onViewActivity,
   onChanged,
   onStarted,
+  panel,
 }: {
   language: Language;
   servers: Server[];
@@ -23,6 +26,7 @@ export function ServerWizard({
   onViewActivity: () => void;
   onChanged: () => void;
   onStarted: (job: Job) => void;
+  panel?: PanelHost;
 }) {
   const t = messages(language);
   const ui = uiCopy(language);
@@ -64,10 +68,12 @@ export function ServerWizard({
       ref.current?.close();
     };
   }, []);
+  const shown = usePanelJobs(panel);
   async function run(input: ActionRequest): Promise<Result> {
     const plan = await desk.plan(input);
     const started = await desk.start(plan, requestKey());
     if (alive.current) setJob(started);
+    shown.started(started);
     onStarted(started);
     const deadline = Date.now() + 20 * 60 * 1000;
     while (Date.now() < deadline) {
@@ -75,6 +81,8 @@ export function ServerWizard({
       const current = rows.find((row) => row.id === started.id);
       if (current && alive.current) setJob(current);
       if (current && !["queued", "running"].includes(current.state)) {
+        // The wizard polls faster than the workspace: its end is shown here first.
+        shown.ended(current.id);
         onChanged();
         if (current.state !== "succeeded")
           throw new Error(
