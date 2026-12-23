@@ -3,6 +3,7 @@ import type { Job, Snapshot } from "./api";
 import { serverSignal } from "./haModel.ts";
 import { accessState, closestQuota, connectedState, isRecent } from "./model.ts";
 import type { Tone } from "./model.ts";
+import { daysLeft } from "./usersModel.ts";
 
 export type VerdictKey =
   | "verdictSetup"
@@ -187,13 +188,14 @@ export function attention(
       continue;
     }
     const expiry = user.earliestExpiry ? Date.parse(user.earliestExpiry) : NaN;
-    if (Number.isFinite(expiry) && expiry >= now && expiry - now <= EXPIRY_DAYS * DAY)
+    if (Number.isFinite(expiry) && expiry > now && expiry - now <= EXPIRY_DAYS * DAY)
       items.push({
         id: `user:${user.username}:expiry`,
         tone: "warn",
         reason: "userExpiry",
         user,
-        detail: Math.max(0, Math.ceil((expiry - now) / DAY)),
+        // Counted as on the Users screen.
+        detail: daysLeft(user, now)!,
       });
   }
   return items.sort((a, b) => order[a.tone] - order[b.tone]);

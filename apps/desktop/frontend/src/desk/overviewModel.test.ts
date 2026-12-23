@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { attention, facts, jobTone, MAP_LEGEND, mapLineTone, profileUsage, recentJobs, topology, verdict } from "./overviewModel.ts";
 import type { ProfileUsage, ServerLive, Snapshot, UserLive } from "./api";
 import type { Server, User } from "../api";
+import { daysLeft } from "./usersModel.ts";
 
 const now = Date.parse("2030-01-10T12:00:00Z");
 const fresh = new Date(Date.now() - 5_000).toISOString();
@@ -122,9 +123,22 @@ test("attention lists failing servers, then users near their limit or end date",
     [
       ["server:2", "serverDown", "xrayUnavailable"],
       ["user:alice:quota", "userQuota", 5],
-      ["user:carol:expiry", "userExpiry", 2],
+      ["user:carol:expiry", "userExpiry", 1],
     ],
   );
+});
+
+test("attention counts the days left as the Users screen does", () => {
+  for (const [earliestExpiry, days] of [
+    ["2030-01-15T06:00:00Z", 4],
+    ["2030-01-11T18:00:00Z", 1],
+    ["2030-01-10T18:00:00Z", 0],
+  ] as const) {
+    const person = user("carol", { earliestExpiry });
+    const [item] = attention([], [person], snapshot([]), Date.parse("2030-01-10T12:00:00Z"));
+    assert.equal(item.detail, days);
+    assert.equal(item.detail, daysLeft(person, Date.parse("2030-01-10T12:00:00Z")));
+  }
 });
 
 test("attention stays quiet about servers while checks are off", () => {

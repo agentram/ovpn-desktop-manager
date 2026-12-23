@@ -289,7 +289,12 @@ function AttentionRow({
       action("user.quota-set", { username: name }, copy.changeLimit);
       break;
     case "userExpiry":
-      text = fill(copy.expiresIn, { n: Number(item.detail) });
+      text =
+        item.detail === 0
+          ? copy.expiresToday
+          : item.detail === 1
+            ? copy.expiresInOne
+            : fill(copy.expiresIn, { n: Number(item.detail) });
       action("user.expiry-set", { username: name }, copy.extend);
       break;
   }

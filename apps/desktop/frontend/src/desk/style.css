@@ -463,7 +463,7 @@ h4 {
   margin: 7px 0;
   width: 110px;
   height: 4px;
-  accent-color: var(--accent);
+  color: var(--accent);
 }
 .desk-person {
   border: 0;
@@ -765,7 +765,7 @@ h4 {
 }
 .desk-assignment progress {
   width: 100%;
-  accent-color: var(--accent);
+  color: var(--accent);
   height: 5px;
 }
 @media (max-width: 1100px) {
@@ -841,11 +841,29 @@ h4 {
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* Drawn here, not by the web view: Chromium paints thin native bars gray. */
+progress:not(:indeterminate) {
+  appearance: none;
+  border: 0;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+progress:not(:indeterminate)::-webkit-progress-bar {
+  background: var(--line);
+}
+progress:not(:indeterminate)::-webkit-progress-value {
+  border-radius: 99px;
+  background: currentColor;
+}
+progress:indeterminate {
+  accent-color: currentColor;
+}
 progress[data-level="danger"] {
-  accent-color: var(--danger);
+  color: var(--danger);
 }
 progress[data-level="warn"] {
-  accent-color: var(--warn);
+  color: var(--warn);
 }
 .desk-server-users {
   max-height: 260px;
@@ -1146,21 +1164,21 @@ progress[data-level="warn"] {
 .desk-form > progress {
   width: 100%;
   height: 4px;
-  accent-color: var(--accent);
+  color: var(--accent);
 }
 .desk-operation-progress progress[data-state="failed"] {
-  accent-color: var(--danger);
+  color: var(--danger);
 }
 .desk-operation-progress progress[data-state="succeeded"] {
-  accent-color: var(--green);
+  color: var(--green);
 }
 .desk-job-progress progress[data-state="partial"],
 .desk-job-progress progress[data-state="blocked"],
 .desk-job-progress progress[data-state="recovery_required"] {
-  accent-color: var(--warn);
+  color: var(--warn);
 }
 .desk-job-progress progress[data-state="failed"] {
-  accent-color: var(--danger);
+  color: var(--danger);
 }
 .desk-read-notice,
 .desk-server-health {
@@ -2319,7 +2337,7 @@ progress[data-level="warn"] {
   bottom: 4px;
   width: calc(100% - 24px);
   height: 2px;
-  accent-color: var(--accent);
+  color: var(--accent);
 }
 .desk-pulse {
   animation: desk-pulse 1.4s ease-in-out infinite;

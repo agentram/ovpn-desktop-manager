@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1
+
+- Overview counts the days left until access ends as the Users screen does, and says "today" and "1 day".
+- Progress bars keep their color on every platform. Thin bars could be gray in Chromium-based web views.
+
 ## 0.14.0
 
 - Servers show the flag of their country in the server list, the overview, the server panel, high availability and subscriptions. Windows has no flag emoji, so it shows the country code. Core 1.21.0 detects the country on the first deploy; **Set server country** corrects it.
