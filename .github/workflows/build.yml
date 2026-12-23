@@ -3,7 +3,7 @@ name: Desk packages
 # Packages run on demand. On a ready PR, the `ci:full` label runs the Linux and
 # Windows packages; macOS packages and operator journeys run locally with
 # scripts/check_local.sh or through workflow_dispatch.
-# Pushes that change a cache key input, and a weekly run, build the Linux and
+# Pushes that change a cache key input, and a monthly run, build the Linux and
 # Windows packages on main without uploading them: PRs can only restore caches
 # saved on main.
 on:
@@ -16,7 +16,7 @@ on:
       - apps/desktop/frontend/package-lock.json
       - .github/workflows/build.yml
   schedule:
-    - cron: '37 3 * * 1'
+    - cron: '37 3 2 * *'
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review, labeled]
@@ -110,6 +110,8 @@ jobs:
       - name: Upload application archive
         id: upload
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        # The checks count even when the account's artifact storage is used up.
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.package.outputs.name }}

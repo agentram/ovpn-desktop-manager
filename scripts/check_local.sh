@@ -81,6 +81,13 @@ go -C "$core" test ./internal/desktop/...
 go -C "$core" test -run '^(TestWorkspacePathRoundTrip|TestObservationPathRoundTrip|TestVersionDoesNotOpenWorkspace)$' \
   ./internal/store/local ./internal/observation ./internal/cli
 
+step "Vet the Windows code"
+(
+  export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
+  go -C "$core/apps/desktop" vet ./...
+  go -C "$core" vet ./internal/store/local ./internal/observation ./internal/cli
+)
+
 step "Scan desktop dependencies"
 (cd "$core/apps/desktop" && GOTOOLCHAIN=local go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...)
 

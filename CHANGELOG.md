@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.2
+
+- Use fewer GitHub Actions minutes: the scheduled package build runs monthly instead of weekly, and `scripts/check_local.sh` vets the Windows code, including the tests of the pinned Core that the Windows package job runs. A failed artifact upload no longer fails a package run. The application does not change.
+
 ## 0.13.1
 
 - Embed Core 1.20.2 (`OVPN_CORE_COMMIT` aef0e8d). Build the Windows package again: the Core 1.20.1 tests did not compile on Windows.
