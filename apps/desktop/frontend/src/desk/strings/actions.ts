@@ -33,6 +33,7 @@ export const actionLabels: Record<string, [string, string]> = {
   "server.profile.enable": ["Включить способ подключения", "启用连接方式"],
   "server.profile.list": ["Способы подключения", "连接方式"],
   "server.profile.switch": ["Выбрать основное подключение", "选择默认连接方式"],
+  "server.set-country": ["Изменить страну сервера", "更改服务器国家"],
   "server.set-reality-min-client-version": [
     "Настроить совместимость клиентов",
     "设置客户端兼容性",

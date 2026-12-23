@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+
+- Servers show the flag of their country in the server list, the overview, the server panel, high availability and subscriptions. Windows has no flag emoji, so it shows the country code. Core 1.21.0 detects the country on the first deploy; **Set server country** corrects it.
+- Embed Core 1.21.0.
+- Add the Trivy scan that Core runs: monthly and by hand while the repository is private, for every change once it is public.
+
 ## 0.13.2
 
 - Use fewer GitHub Actions minutes: the scheduled package build runs monthly instead of weekly, and `scripts/check_local.sh` vets the Windows code, including the tests of the pinned Core that the Windows package job runs. A failed artifact upload no longer fails a package run. The application does not change.

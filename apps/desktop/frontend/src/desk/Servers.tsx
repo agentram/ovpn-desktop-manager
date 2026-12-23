@@ -5,7 +5,7 @@ import { fill, messages, operatorCopy, profileName, serversCopy, uiCopy } from "
 import { bytes } from "./model";
 import { cardAction, groupServers } from "./serversModel";
 import type { ServerCard } from "./serversModel";
-import { Signal, Empty } from "./primitives";
+import { Signal, Empty, Flag } from "./primitives";
 
 type Copy = ReturnType<typeof serversCopy>;
 
@@ -62,7 +62,7 @@ export function Servers({
         >
           <header>
             <span className={`status-dot ${pool.entry.tone}`} aria-hidden="true" />
-            <h2>{fill(s.poolVia, { name: pool.entry.server.name })}</h2>
+            <h2><Flag country={pool.entry.server.country} />{fill(s.poolVia, { name: pool.entry.server.name })}</h2>
             <span>{fill(s.poolAccepting, { up: pool.up, total: pool.total })}</span>
             <small>{s.poolOrder}</small>
           </header>
@@ -120,7 +120,7 @@ function Card({
     >
       <button className="desk-server-open" onClick={() => onOpen(server)}>
         <span className="desk-server-head">
-          <h2>{server.name}</h2>
+          <h2><Flag country={server.country} />{server.name}</h2>
           {badge && <span className="desk-server-badge">{badge}</span>}
         </span>
         <Signal text={status[item.status] ?? ""} tone={item.tone} />

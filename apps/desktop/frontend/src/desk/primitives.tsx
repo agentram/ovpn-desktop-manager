@@ -1,4 +1,5 @@
 import { desk } from "./api";
+import { countryMark, countryName } from "./flag";
 
 export function Signal({
   text,
@@ -12,6 +13,19 @@ export function Signal({
       <span className={`status-dot ${tone}`} />
       <span className="desk-signal-label">{text}</span>
     </span>
+  );
+}
+/** The country flag before a server name; nothing while the country is unknown. */
+export function Flag({ country }: { country?: string }) {
+  const mark = countryMark(country);
+  if (!country || !mark) return null;
+  const name = countryName(country, document.documentElement.lang || "en");
+  return (
+    <>
+      <span className={`desk-flag ${mark === country ? "code" : ""}`} role="img" aria-label={name} title={name}>
+        {mark}
+      </span>{" "}
+    </>
   );
 }
 export function Empty({

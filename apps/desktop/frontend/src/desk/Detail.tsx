@@ -13,7 +13,7 @@ import { Monitoring } from "./Monitoring";
 import { serverSignal } from "./haModel";
 import type { Selection } from "./ActionDialog";
 import { commandHelp } from "./operator";
-import { Signal } from "./primitives";
+import { Flag, Signal } from "./primitives";
 import { usePanelJobs } from "./usePanelJobs";
 import type { PanelHost } from "./panelJobs";
 
@@ -146,7 +146,7 @@ export function Detail({
       <header>
         <div>
           <small>{user ? t.user : t.server}</small>
-          <h2>{user?.username ?? server?.name}</h2>
+          <h2>{!user && <Flag country={server?.country} />}{user?.username ?? server?.name}</h2>
         </div>
         <button className="icon-button" aria-label={t.close} onClick={onClose}>
           ×

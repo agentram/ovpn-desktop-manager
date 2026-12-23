@@ -12,8 +12,10 @@ import {
   profileName,
   uiCopy,
 } from "./strings";
+import { countryMark } from "./flag";
 import { bytes, timestamp } from "./model";
 import { attention, facts, jobTone, MAP_LEGEND, mapLineTone, profileUsage, recentJobs, topology, verdict } from "./overviewModel";
+import { Flag } from "./primitives";
 import type { AttentionItem, ProfileUsageSummary, TopologyNode } from "./overviewModel";
 
 type Copy = ReturnType<typeof overviewCopy>;
@@ -217,7 +219,7 @@ function ProfileUsagePanel({ copy, usage }: { copy: Copy; usage: ProfileUsageSum
             <tbody>
               {usage.rows.map((row) => (
                 <tr key={`${row.server.id}:${row.profile}`}>
-                  <td>{row.server.name}</td>
+                  <td><Flag country={row.server.country} />{row.server.name}</td>
                   <td>{profileName(row.profile)}</td>
                   <td>{bytes(row.today)}</td>
                   <td>{bytes(row.total)}</td>
@@ -374,7 +376,7 @@ function SetupMap({
         <rect width={w} height={ROW} rx={12} />
         <circle cx={18} cy={22} r={4.5} className="desk-map-dot" />
         <text x={32} y={27} className="desk-map-name">
-          {clip(node.server.name, w > 240 ? 28 : 20)}
+          {[countryMark(node.server.country), clip(node.server.name, w > 240 ? 28 : 20)].filter(Boolean).join(" ")}
         </text>
         <text x={18} y={46} className="desk-map-sub">
           {clip(subtitle, w > 240 ? 40 : 28)}

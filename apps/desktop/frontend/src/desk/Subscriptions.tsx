@@ -1,6 +1,7 @@
 import type { Server } from "../api";
 import type { Language } from "./strings";
 import { fill, serversCopy, subscriptionsCopy } from "./strings";
+import { Flag } from "./primitives";
 import { applyFor, deliveryCandidates, publishToggle, subscriptionSetup } from "./subscriptionModel";
 
 /**
@@ -58,7 +59,7 @@ export function Subscriptions({
             <ul aria-label={c.chooseDelivery}>
               {candidates.map(({ server, blocked }) => (
                 <li key={server.id} className={blocked.length ? "blocked" : ""}>
-                  <strong>{server.name}</strong>
+                  <strong><Flag country={server.country} />{server.name}</strong>
                   {blocked.length ? (
                     <small>{blocked.map((reason) => c[reason]).join(" · ")}</small>
                   ) : (
@@ -86,7 +87,7 @@ export function Subscriptions({
               const pendingApply = server.subscription === "pending" ? applyFor(server, servers) : null;
               return (
                 <li key={server.id}>
-                  <strong>{server.name}</strong>
+                  <strong><Flag country={server.country} />{server.name}</strong>
                   <small>
                     {server.subscription === "published"
                       ? c.published

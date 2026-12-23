@@ -4,6 +4,7 @@ import type { Language } from "./strings";
 import { messages, uiCopy } from "./strings";
 import { poolSignal } from "./haModel";
 import { isRecent, timestamp } from "./model";
+import { Flag } from "./primitives";
 
 export function HighAvailability({
   server,
@@ -35,6 +36,7 @@ export function HighAvailability({
         <span>{t.client}</span>
         <span aria-hidden>→</span>
         <strong>
+          <Flag country={server.country} />
           {server.name}
           <small>{t.entry}</small>
         </strong>

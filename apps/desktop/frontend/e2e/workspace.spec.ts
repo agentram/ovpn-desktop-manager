@@ -1590,3 +1590,16 @@ test("the tables of a server panel fit the panel at the smallest window width", 
     expect(overflow, "a server panel table scrolls sideways").toBeLessThanOrEqual(1);
   }
 });
+
+test("a server shows the flag of its country", async ({ page }, info) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
+  await expect(page.getByRole("group", { name: "Setup" })).toContainText("🇩🇪 Backup fixture");
+  await page.screenshot({ path: info.outputPath("overview.png") });
+  await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+  const heading = page.getByRole("heading", { name: "Germany Backup fixture", exact: true });
+  await expect(heading).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Primary fixture", exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Germany" })).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("servers.png") });
+});

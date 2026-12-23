@@ -1924,6 +1924,17 @@ progress[data-level="warn"] {
   margin: 0;
   font-size: 17px;
 }
+.desk-flag {
+  line-height: 1;
+  margin-right: 0.15em;
+}
+.desk-flag.code {
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.7em;
+  vertical-align: 0.12em;
+}
 .desk-server-badge {
   color: var(--secondary);
   font-size: 12px;

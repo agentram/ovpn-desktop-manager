@@ -174,6 +174,11 @@ func seedAppliedSubscriptionProfiles(t *testing.T, ctx context.Context, dir stri
 		if err := store.SaveAppliedSubscriptionNode(ctx, *server); err != nil {
 			t.Fatal(err)
 		}
+		if name == "Backup fixture" {
+			if err := store.SetServerCountry(ctx, server.ID, "DE", true); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }
 
