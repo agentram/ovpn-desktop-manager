@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.8
+
+- For maintainers: a Release workflow builds the packages for macOS (Apple silicon and Intel), Windows and Linux and leaves them in a draft release with checksums. The application does not change.
+
 ## 0.14.7
 
 - Embed Core 1.22.0 (`OVPN_CORE_COMMIT` f27e9ce). Desk and the command line share the same workspace, and an older Desk can save the previous Xray format. Core 1.22.0 also brings Xray 26.12.22.

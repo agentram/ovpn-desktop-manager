@@ -90,7 +90,7 @@ def package(root, target, arch, commit, epoch, output):
         if info.get("CFBundleShortVersionString") != version or info.get("CFBundleVersion") != version:
             raise ValueError("Bundle version does not match VERSION")
     metadata = {'version': version, 'workerVersion': worker_version, 'sourceCommit': commit, 'os': target, 'arch': arch,
-                'developmentBuild': True, 'workerVersionVerified': False, 'workerHandshakeVerified': False,
+                'workerVersionVerified': False, 'workerHandshakeVerified': False,
                 'files': {path.as_posix(): sha256(source_paths[path]) for path in binaries}}
     provenance = root / '.git/ovpn-build.json'
     if provenance.is_file():
@@ -127,11 +127,11 @@ def package(root, target, arch, commit, epoch, output):
             shutil.copyfile(source / 'notices' / notice, staging / 'third-party' / notice)
         (staging / 'BUILD.json').write_text(json.dumps(metadata, indent=2) + '\n')
         instructions = {
-            'darwin': 'Extract the archive and open OVPN Desk.app. This development bundle is ad-hoc signed and not notarized.',
-            'windows': 'Extract all files and open ovpn-desk/ovpn-desk.exe. Keep ovpn-worker.exe beside it. Microsoft WebView2 Runtime is required.',
-            'linux': 'Extract all files and run ./ovpn-desk/ovpn-desk. GTK4 and WebKitGTK 6 are required (Ubuntu 24.04: libgtk-4-1 and libwebkitgtk-6.0-4).',
+            'darwin': 'Extract the archive and open OVPN Desk.app. The app is not notarized by Apple, so macOS blocks it. If you trust it, open System Settings > Privacy & Security and select Open Anyway.',
+            'windows': 'Extract all files and open ovpn-desk/ovpn-desk.exe. Keep ovpn-worker.exe beside it. The files are not signed with a publisher certificate. Microsoft WebView2 Runtime is required.',
+            'linux': 'Extract all files and run ./ovpn-desk/ovpn-desk. Keep ovpn-worker beside it. GTK4 and WebKitGTK 6 are required (Ubuntu 24.04: libgtk-4-1 and libwebkitgtk-6.0-4).',
         }
-        (staging / 'README.txt').write_text(f'OVPN Desk {version}\n\n{instructions[target]}\n\nThe matching worker and server-side runtime binaries are bundled.\nProduct and worker versions, source and binary hashes are in BUILD.json.\nLicenses of the software compiled into Desk, its worker and the server runtime are in third-party.\nhttps://github.com/agentram/ovpn-desktop-manager/blob/main/docs/desktop.md\n')
+        (staging / 'README.txt').write_text(f'OVPN Desk {version}\n\n{instructions[target]}\n\nThe matching worker and server-side runtime binaries are bundled.\nProduct and worker versions, source and binary hashes are in BUILD.json.\nLicenses of the software compiled into Desk, its worker and the server runtime are in third-party.\nhttps://github.com/agentram/ovpn-desktop-manager/blob/main/docs/install.md\n')
         if target == 'darwin' and sys.platform == 'darwin':
             subprocess.run(['codesign', '--verify', '--deep', '--strict', str(staging / bundle)], check=True)
         entries = sorted(staging.rglob('*'))
