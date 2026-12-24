@@ -181,7 +181,7 @@ export function App() {
           onClick={() => setView("overview")}
           aria-label="OVPN Desk"
         >
-          <img src="/brand/ovpn.svg" alt="OVPN" />
+          <img src={`${import.meta.env.BASE_URL}brand/ovpn.svg`} alt="OVPN" />
           <span>
             OVPN<small>DESK</small>
           </span>

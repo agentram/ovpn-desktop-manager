@@ -102,7 +102,7 @@ jobs:
         env:
           CGO_ENABLED: ${{ runner.os == 'Windows' && '0' || '1' }}
           GOTOOLCHAIN: local
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Package and verify distribution
         id: package
         run: python3 .build/core/scripts/package_desktop.py --target "$OVPN_TARGET" --arch "$OVPN_ARCH" --github-output "$GITHUB_OUTPUT"

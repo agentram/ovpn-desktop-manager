@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.14.6
+
+- Update the build tools and libraries: TypeScript 7.1.2, Vite 8.4.5, Playwright 1.66.1, `golang.org/x/crypto` 0.62.0 and the vulnerability scanners. The application behaves as before and embeds the same Core.
+
+## 0.14.5
+
+- When access is ready, the QR code and the link come first and are on screen. The progress log is folded and stands with the list of servers below them.
+- In the browser demo a new server has a flag and starts with REALITY only, as the wizard says.
+
+## 0.14.4
+
+- The browser demo carries the license notices of the libraries in it (`licenses.md`). The application does not change.
+
+## 0.14.3
+
+- The browser demo offers `root` as the SSH user, not the account of the computer that recorded its list of actions. A test keeps such values out. The application does not change.
+
+## 0.14.2
+
+- Rewrite the README and the documentation for new users: installation for each system, first steps, a user guide with current screenshots, and troubleshooting. Add a documentation index and an architecture page with the decisions behind the code. Remove the old design plans and the prototype. The application does not change.
+- Release the source code under the Apache License 2.0, the same as OVPN Core, in place of the non-commercial license. Third-party components keep their own licenses.
+- Packages carry the license notices of the software compiled into Desk, its worker and the server runtime in `third-party/`.
+- Add a browser demo: the same interface with made-up servers and users, as static files for the project site (`npm run build:demo`). The page sends nothing.
+
 ## 0.14.1
 
 - Overview counts the days left until access ends as the Users screen does, and says "today" and "1 day".
@@ -21,7 +45,7 @@
 
 ## 0.13.0
 
-- An operation's panel names what happens right now inside its step, on which server and for how long, next to **Step n of m**: "Backing up the server on germany-1 · 0:06". It reads Core's in-step events (Core 1.20, `operations.progress`) and names each kind in English, Russian and Chinese: the server lock, both backups, adding or removing the user, saving the configuration, access rules, traffic limits, traffic reset, subscriptions, notifications and the final check. A retry names its attempt. The top-bar list of running operations shows the same line.
+- An operation's panel names what happens right now inside its step, on which server and for how long, next to **Step n of m**: "Backing up the server on helsinki · 0:06". It reads Core's in-step events (Core 1.20, `operations.progress`) and names each kind in English, Russian and Chinese: the server lock, both backups, adding or removing the user, saving the configuration, access rules, traffic limits, traffic reset, subscriptions, notifications and the final check. A retry names its attempt. The top-bar list of running operations shows the same line.
 - With a worker that sends no in-step events, the panel names the step as before.
 
 ## 0.12.1

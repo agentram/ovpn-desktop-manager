@@ -42,7 +42,7 @@ export function currentPhase(job: Job): Phase | undefined {
 
 /**
  * What the operation is doing right now and for how long, from Core's in-step events:
- * "Backing up the server on germany-1 · 0:06". Empty when the worker sends none.
+ * "Backing up the server on helsinki · 0:06". Empty when the worker sends none.
  */
 export function phaseLine(job: Job, language: Language, now: number) {
   const phase = currentPhase(job);

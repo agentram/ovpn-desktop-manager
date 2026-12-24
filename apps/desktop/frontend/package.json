@@ -5,8 +5,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 8940 --strictPort",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit -p demo && vite build --config demo/vite.config.ts",
     "test": "node --test src/desk/*.test.ts src/desk/strings/*.test.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:demo": "playwright test --config demo/playwright.config.ts"
   },
   "dependencies": {
     "@wailsio/runtime": "3.1.0",
@@ -14,10 +16,10 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
-    "@types/react": "19.3.3",
+    "@playwright/test": "1.66.1",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "typescript": "7.0.2",
-    "vite": "8.4.1"
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
   }
 }

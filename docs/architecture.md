@@ -1,10 +1,60 @@
 # Architecture
 
-The React frontend calls the Wails Go host. The host verifies the bundled
-worker and uses its versioned machine protocol. The worker owns SSH, the
-operator workspace, and server mutations. A development build uses the same
-pin for the worker and bundled server runtime. [Design and command coverage](design/desktop/README.md).
+Desk is a user interface for OVPN Core. It does not have its own copy of the server logic.
 
-The application source and the pinned core are combined only in the ignored
-build directory. The public OVPN repository publishes the CLI and server
-components. The application jobs run in this repository.
+```mermaid
+flowchart LR
+  subgraph app["OVPN Desk"]
+    ui["React interface<br/>apps/desktop/frontend"]
+    host["Go host, Wails 3<br/>apps/desktop, internal/desktop"]
+    worker["ovpn-worker<br/>pinned OVPN Core"]
+  end
+  state[("~/.ovpn<br/>state, plans, journal")]
+  server["Servers"]
+  cli["ovpn command"]
+  ui -->|typed bridge| host
+  host -->|"JSON lines over stdio"| worker
+  worker --- state
+  cli --- state
+  worker -->|SSH| server
+```
+
+| Part | Responsibility |
+| --- | --- |
+| React interface | Screens and state of the view. It never opens the database, runs a shell or sees private keys. |
+| Go host | Starts the bundled worker by its full path, checks its hash and version, and passes a small set of typed calls. |
+| Worker | Owns the state, SSH and every change. It is the same program as the `ovpn` command, started with `ovpn machine --stdio --protocol 1`. |
+
+## One source for Core
+
+`OVPN_CORE_COMMIT` pins a commit of the public [Core repository](https://github.com/agentram/ovpn). `scripts/prepare_core.py` checks it out into the ignored `.build/core` folder and adds the application source from this repository. The worker and the server files inside one build therefore always come from the same Core version.
+
+## How a change is made
+
+```mermaid
+sequenceDiagram
+  participant U as Interface
+  participant W as Worker
+  participant S as Server
+  U->>W: plan
+  W-->>U: affected servers and settings
+  U->>W: start the reviewed plan
+  W->>W: write the journal, take locks
+  W->>S: apply and verify over SSH
+  W-->>U: steps and result for each server
+```
+
+- The interface can start only a plan that the worker has stored. It cannot change the parameters after the review.
+- If the state changes after the review, the plan is refused and must be made again.
+- Desk and the command line use the same locks, so they cannot change the same data at once.
+- After a lost connection the result is **uncertain**. The worker compares the server with the plan before it continues. It does not assume success.
+
+## Decisions that the code follows
+
+- **Wails 3 instead of Electron or Tauri.** Core is written in Go. A Go host and the system's web view fit it without a second runtime or language.
+- **A separate worker process instead of a linked library.** The interface and the command line run exactly the same handlers, and a crash of one does not damage the other. Desk never reads the text output of commands.
+- **The catalog of actions comes from the worker.** A new Core command appears in **Settings → Advanced settings** without new code in Desk. Frequent actions have their own controls.
+- **A running service is not proof of access.** Service state, a real connection check and a person's presence are shown separately. No result means "unknown", and an old result means "out of date", never "healthy".
+- **Check tools stay outside the app.** Desk downloads Xray Checker and Xray Knife in fixed versions, verifies checksums and gives them only temporary client profiles.
+- **Secrets are shown only on request.** Links and codes are not written to the journal or to logs.
+- **No telemetry.** Desk sends nothing to the project.

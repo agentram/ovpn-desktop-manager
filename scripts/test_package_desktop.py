@@ -23,7 +23,8 @@ class PackageTests(unittest.TestCase):
         root = Path(temporary.name)
         (root / 'APP_VERSION').write_text('7.8.9\n')
         (root / 'VERSION').write_text('1.13.0\n')
-        (root / 'LICENSE').write_text('Fixture license\n')
+        for name in ['LICENSE', 'NOTICE']:
+            (root / name).write_text('Fixture license\n')
         reader = patch('package_desktop.build_settings', return_value={'vcs.revision': COMMIT, 'vcs.modified': 'false'})
         reader.start()
         self.addCleanup(reader.stop)
@@ -57,6 +58,9 @@ class PackageTests(unittest.TestCase):
                   'appSHA256': hashlib.sha256((executable / ('ovpn-desk' + suffix)).read_bytes()).hexdigest(),
                   'workerSHA256': hashlib.sha256((executable / ('ovpn-worker' + suffix)).read_bytes()).hexdigest()}
         (source / 'build-desktop.json').write_text(json.dumps(record))
+        (source / 'notices').mkdir()
+        for notice in ['desk.txt', 'server.txt', 'worker.txt']:
+            (source / 'notices' / notice).write_text('Fixture notice\n')
         (executable / 'private-state.json').write_text('fixture-private-marker')
         return root, executable
 
@@ -67,6 +71,9 @@ class PackageTests(unittest.TestCase):
         with tarfile.open(archive) as tar:
             names = tar.getnames()
             self.assertNotIn('ovpn-desk/private-state.json', names)
+            self.assertTrue({'LICENSE', 'NOTICE'} <= set(names))
+            for notice in ['desk.txt', 'server.txt', 'worker.txt']:
+                self.assertIn('third-party/' + notice, names)
             for member in tar.getmembers():
                 self.assertEqual((member.uid, member.gid, member.uname, member.gname), (0, 0, '', ''))
             for binary in ['ovpn-desk/ovpn-desk', 'ovpn-desk/ovpn-worker']:

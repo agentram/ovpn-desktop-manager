@@ -78,6 +78,13 @@ if args.target == 'darwin':
 else:
     print('Development binaries: bin/desktop/'+args.target+' (native runtime and packaging still require validation)')
 
+notices = out/'notices'
+run([sys.executable,'scripts/third_party_notices.py','--out',str(notices/'server.txt'),'./cmd/ovpn-agent','./cmd/ovpn-telegram-bot'],
+    env=dict(os.environ,GOOS='linux',CGO_ENABLED='0'))
+run([sys.executable,'scripts/third_party_notices.py','--tags','runtimeassets','--out',str(notices/'worker.txt'),'./cmd/ovpn'],env=env)
+run([sys.executable,str(root/'scripts/third_party_notices.py'),'--tags','production','--npm','frontend','--out',str(notices/'desk.txt'),'.'],
+    cwd=root/'apps/desktop',env=env)
+
 # The record binds the product version to the final binary pair.
 record = {
     'version': version,

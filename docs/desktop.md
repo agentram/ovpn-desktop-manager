@@ -1,166 +1,187 @@
-# OVPN Desk
+# User guide
 
-Desk manages the same local workspace as the CLI. It uses Wails, React and a
-version-verified Go worker. English is the default; Settings offers Russian,
-Simplified Chinese and dark/light themes.
+This guide follows the screens of the app. For the first start, see [installation](install.md) and the [first steps](../README.md#first-steps).
 
-## Start
+- [How a change works](#how-a-change-works)
+- [Overview](#overview)
+- [Servers](#servers)
+- [Users and access](#users-and-access)
+- [Subscriptions](#subscriptions)
+- [Automatic checks](#automatic-checks)
+- [Backup and recovery](#backup-and-recovery)
+- [High availability](#high-availability)
+- [Server monitoring](#server-monitoring)
+- [Activity](#activity)
+- [Settings and search](#settings-and-search)
+- [Use Desk together with the command line](#use-desk-together-with-the-command-line)
 
-Build with the repository's Go toolchain, Node.js 26/npm and Python 3.12+.
-Native prerequisites follow [Wails installation](https://v3.wails.io/quick-start/installation/).
-On macOS, install Xcode Command Line Tools.
+## How a change works
 
-```bash
-python3 scripts/prepare_core.py
-cd .build/core
-python3 scripts/build_desktop.py
-open "bin/desktop/darwin/OVPN Desk.app"
-```
+1. Fill in the form and select **Review changes**.
+2. Desk shows the settings and the **Servers affected**. Select **Apply changes**. If the change can destroy data, you must first type a name to confirm.
+3. The panel shows the current step for each server. **Continue in background** closes the panel, and the operation goes on. A small indicator in the top bar follows it.
 
-The `OVPN_DESK_DATA_DIR` environment variable also selects the startup workspace;
-`--data-dir` takes precedence. To use an isolated workspace:
+"Completed" means that the operation finished. To see whether people can connect, look at the connection checks.
 
-```bash
-"bin/desktop/darwin/OVPN Desk.app/Contents/MacOS/ovpn-desk" \
-  --data-dir /path/to/workspace
-```
+## Overview
 
-The development macOS bundle targets macOS 13+, is ad-hoc signed, and is not
-notarized. Windows builds use `--target windows --arch amd64`; Linux builds
-require a native Linux host. Keep the matching worker beside the executable.
-Native acceptance on all three operating systems remains a release gate.
+![Overview](screenshots/overview.png)
 
-## Download CI builds
+- The headline says whether access works, based on the latest checks.
+- **Setup** is a map of your servers. The color of a line shows whether that path works.
+- **Needs attention** lists people whose access ends soon or whose traffic is almost used, with a button that fixes it.
+- **Usage by connection method** shows today's traffic (UTC day) and the total. Servers report it after a deploy with Core 1.19.0 or later.
 
-Open the relevant **Desk packages** run in GitHub Actions and download an `ovpn-desk-...`
-artifact. It contains an archive, `BUILD.json` and `SHA256SUMS.txt`. Extract the
-application archive too; keep its matching worker beside the application.
-Packages cover macOS arm64/Intel, Windows x64 and Linux x64. These are development
-builds, not signed public installers.
+## Servers
 
-Packaging runs on PRs and `main` when Desk sources, its application services,
-worker contracts, dependency files or packaging workflow/scripts change.
-A change to Desk’s `VERSION` or core pin also creates archives.
-Documentation-only changes run the repository quality check. Use **Desk
-packages → Run workflow** to rebuild a chosen ref manually.
+![Servers](screenshots/servers.png)
 
-Desk uses this repository’s `VERSION`. The worker and server runtime use the
-version of the OVPN core pin. Archive names include the Desk version and source
-revision. `BUILD.json` records both versions and the client and core revisions.
-Development artifacts are available for 30 days.
+### Add a server
 
-## Everyday actions
+1. Select **Add server** and keep **Direct connection**.
+2. Enter the name, the server address and the connection domain. The SSH user is `root` unless you change it. Leave the key file empty to use your SSH agent. A different SSH port is under **Advanced settings**.
+3. Select **Continue** and compare the **SSH host fingerprint** with the one in your provider's console. If they differ, stop.
+4. Select **Trust this key and install**.
 
-- **Overview:** add a user or server, run server diagnostics, or check a user’s VPN profile. Open a server or user for its details.
-  With automatic checks on, **Usage by connection method** lists today’s
-  traffic (UTC day) and the total per server and connection method, with
-  connections, blocked connections and active users where connection
-  diagnostics are on. Servers report it after a deploy with Core 1.19.0 or
-  later; the panel names servers that do not report it yet or did not answer.
-  **Recent activity** shows the three newest operations on one line each;
-  **All activity** opens Activity.
-- **Users:** select **Add user**, enter a name and optional quota/end date,
-  review every enabled server, then apply. Open a user to change access or
-  explicitly reveal a connection link and QR. Search covers the whole loaded
-  inventory, including all pages for the supported 100-user workspace.
-- **Servers:** select **Add server**, enter its address/domain and SSH key,
-  compare the displayed SSH fingerprint with the server console, then confirm
-  registration and installation. Existing SSH-agent keys are supported. The
-  account needs passwordless sudo. Use a supported Linux host with a domain
-  pointing to it. Server details expose update, restart, logs and backups;
-  less common actions are under **More actions**. Action dialogs show CLI help and a review of the target before changes are applied. Settings offers the complete searchable command catalog.
-- **Operations in progress:** the panel of a running operation names the
-  server and step it is on (saving a backup, running the command), counts the
-  steps, shows how long it has been running and logs each step change Desk sees.
-  **Continue in background** closes the panel; the operation goes on, a small
-  indicator in the top bar follows it and expands to its progress, and a
-  notification reports its end. Core does not report progress inside a step
-  yet (agentram/ovpn#108); the command output appears when the operation ends.
-- **Activity:** inspect per-server steps, open available operation output, and see check history. A failed operation can be dismissed; dismissed operations are kept on this computer under **Dismissed** and can be restored. A user create that failed with `APPLY_UNVERIFIED` (Core before 1.19.1) created no user: Activity offers **Create again** instead of continuing it.
-  The status bar follows operations as you move between pages.
+A new server uses the REALITY connection method on port 443. Its firewall must allow this port.
 
-On a configured server, **Change desired Xray version** saves a local image
-tag. **Deploy OVPN release and configuration** applies the saved configuration
-and matching worker runtime assets over SSH. Review each operation separately.
-The deployment review shows the worker version, the Xray image from the deployment plan, backup,
-validation, and service checks. **Connection methods** lists configured
-profiles. Connection checks provide separate evidence of access. A partial change retains completed steps. Resume
-  reconciles interrupted user changes; other interrupted writes require a new
-  reviewed plan. A changed workspace also requires a fresh review.
+### Connection methods
 
-Use the matching 1.13 CLI when writing to this workspace; older CLIs do not
-participate in the operation journal and writer locks.
+Open a server to see its **Connection methods**. A second method helps when a network blocks the first one.
 
-User mutations continue to apply to **all enabled servers**. Limits are
-per-server rolling 30-day allowances. Changing policy does not reset collected
-traffic. Deletion, restore and cleanup require a second confirmation.
+| Method | Port | Before you turn it on |
+| --- | --- | --- |
+| REALITY | 443 | Nothing. This is the default. |
+| TLS | 443, instead of REALITY | The domain points to the server, port 80 is free, and a certificate is issued by the [security playbook](https://github.com/agentram/ovpn/blob/main/docs/transports.md#enable-and-test) |
+| Encrypted XHTTP | 13180 | Open the port on the server |
+| Plain XHTTP | 13179 | Traffic is not encrypted in transport. Use it only as a last resort. |
 
-A verified backup precedes remote changes. A newly registered server is checked
-for an existing runtime before installation; an imported existing installation
-is backed up too. Do not equate a completed operation with demonstrated client
-connectivity: inspect its connection checks afterwards.
+**Turn on**, **Turn off** and **Make default** save the change. It reaches the server and its users after **Apply**.
+
+### Update and maintain
+
+Open a server:
+
+- **Deploy OVPN release and configuration** installs the version that Desk contains and applies saved changes. Connections drop for a short time.
+- **Change desired Xray version** saves another Xray version. It takes effect with the next deploy.
+- **More actions** has logs, restart, SSH settings, country, backup and removal.
+
+To move a server, choose **More actions → Change server address**, then deploy to the new host. Users and keys stay the same. See [the Core guide](https://github.com/agentram/ovpn/blob/main/docs/cli.md#move-a-server-to-a-new-address).
+
+There are two ways to remove a server. **Remove OVPN from server** deletes the VPN from the host. **Remove server from OVPN** only removes the record on your computer and works when the host is gone. If the host still answers, do them in this order.
+
+## Users and access
+
+![Users](screenshots/users.png)
+
+A user exists on **all enabled servers**. A traffic limit counts separately on each server, over the last 30 days.
+
+### Create access
+
+![Create access](screenshots/create.png)
+
+1. Select **Create and share**.
+2. Enter a name. Choose a traffic limit and an end date, or keep **Server default** and **No end date**.
+3. Review and apply. The link and the QR code appear when the user is ready.
+
+Send the code only to its owner. Anyone who has it can use the VPN as this person.
+
+If subscriptions are on, **Create and share** gives a subscription, and **Direct access** creates a user with a plain link for one server.
+
+### Change access
+
+Open a user:
+
+- **Share access** shows the link and QR code again.
+- **Check VPN connection** tests this person's access from your computer.
+- **More actions** changes the limit or the end date, turns access off and on, or deletes the user.
+
+**Access**, **Connected now** and **Traffic used** are separate facts. "No active connection" does not mean that access is broken, and an unknown value is not zero.
+
+## Subscriptions
+
+With a subscription, a person adds one link or code once, and the app gets later changes by itself: new servers, new connection methods and end dates.
+
+To turn subscriptions on:
+
+1. Prepare a standalone server (not part of an HA pool) with a domain and turn on its **TLS** connection method.
+2. Open **Users → Set up subscriptions** and select **Serve from** this server. Apply the server.
+3. Under **Servers offered**, select **Offer** for each server that people may use. For an HA pool, offer the entry server.
+
+When you create access, choose how to deliver it:
+
+- **One-time code:** for O Tunnel. It works for one phone and expires after 30 minutes.
+- **HTTPS link:** for O Tunnel and other apps that support subscriptions. It can be used again, so treat it as a password.
+
+To give access to a second phone, issue another code from the user's **More actions**. **Disable VPN and subscription** stops both. To stop only updates, use **Revoke profile updates**: profiles that are already on a phone keep working.
+
+Desk refreshes subscriptions every five minutes while it is open. For updates without Desk, schedule `ovpn subscription sync`. See [subscriptions](https://github.com/agentram/ovpn/blob/main/docs/subscriptions.md) for the details.
+
+## Automatic checks
+
+Select **Enable automatic checks** to test the real access of every active user with every connection method.
+
+- Checks run every 15 minutes, **only while Desk is open**, and use a little of each user's traffic.
+- A check shows that access works **from your computer**. Another network can give another result.
+- After sleep or a lost connection, old results are marked as out of date.
+
+Some connection methods need an extra tool. Desk downloads a fixed version and verifies its checksum. You can also do this in **Settings → Prepare automatic checks**.
+
+## Backup and recovery
+
+There are two things to protect:
+
+| What | How |
+| --- | --- |
+| Your computer: servers, users and keys | Copy the `~/.ovpn` folder to a safe place. It contains secrets. |
+| A server | Open the server and choose **More actions → Create backup** before an update. The archive stays on the server, and its path is in the result. The same action saves a copy of your computer's data in `~/.ovpn/backups`. |
+
+Each deploy also keeps a copy of the previous server files in `/opt/ovpn-backups`.
+
+To restore a server, choose **More actions → Restore backup** and enter the path of the archive on the server, for example `/opt/ovpn-backups/<archive>.tgz`. Then restart it and run diagnostics. Restoring from Desk has not been tested on a separate host yet, so keep the [Core recovery guide](https://github.com/agentram/ovpn/blob/main/docs/upgrades.md#rollback-runbook) at hand.
+
+If the host is lost, prepare a new one, use **Change server address** and install again. The keys and users come from your computer.
 
 ## High availability
 
-In **Add server**, choose an entry server with backend failover and select
-existing REALITY VPN servers. The wizard reviews the pool before installation.
-Existing proxy cards show the entry, attached backends, routing preset and
-HAProxy TCP health collected from that entry. These readings are separate from
-user HTTPS access checks. A single backend is a warning; the proxy itself
-remains a single point of failure.
+An entry server accepts all clients and sends their traffic to several VPN servers. If one of them fails, new connections go to another. The entry itself is a single point of failure.
 
-**Apply HA configuration** reviews and backs up affected nodes, applies backends
-before the proxy, then verifies the pool. A failed dependency blocks later
-steps. Interrupted HA writes require a new review. Attaching or removing a
-backend edits local desired state; apply the HA configuration to deploy it.
-Old agents/configurations have unknown HA readings until updated. Pool changes
-invalidate earlier access-check evidence.
+1. Add at least one normal server with REALITY.
+2. Select **Add server → Entry server with backend failover** and choose the servers for the pool.
+3. Create access as usual and offer the entry server in subscriptions.
 
-See [HA topology](https://github.com/agentram/ovpn/blob/main/docs/ha.md) for routing, rollout and failure boundaries.
+After you add or remove a pool server, open the entry and select **Apply HA configuration**. Desk updates the servers in the safe order and stops if one of them fails.
 
-## Automatic checks and live data
+Failover from Desk has not been tested on separate hosts yet. See [how HA works](https://github.com/agentram/ovpn/blob/main/docs/ha.md).
 
-Enable automatic checks once after reading the traffic notice. Desk selects
-eligible users and enabled profiles itself. It checks access every 15 minutes
-and refreshes changed assignments immediately, with four shared traffic slots
-and one per server. Native Xray handles TCP/TLS and TCP/REALITY; compatible
-XHTTP uses checksum-pinned Checker. Tool preparation starts when needed.
-Knife is an explicit advanced diagnostic and requires traffic consent.
+## Server monitoring
 
-Checks run **only while Desk is open**. Service/traffic reads run every
-30 seconds and presence reads every 10 seconds. After sleep or source loss,
-old measurements stop being current. A connection check confirms access from
-this computer; it does not establish availability from every client network.
+Monitoring is optional and runs on the server, also when Desk is closed. Open a server and find **Monitoring**:
 
-**Access works**, **Connected now**, **Traffic used** and **Remaining** are
-separate facts. Presence comes from Xray online statistics, not a device count.
-Older agents need updating to expose presence. During probe activity and its
-closing window, presence displays **Updating data** rather than counting the
-probe as a person. Probe traffic still consumes a small part of the allowance.
-An unavailable collector is unknown, not zero usage.
+- **Turn on monitoring** starts Prometheus, Alertmanager and Grafana.
+- **Set up Telegram alerts** needs a bot token from BotFather and your numeric Telegram user ID. It deploys the server again.
+- **Check** reads the current state. Desk does this only when you ask.
 
-## Share a setup code
+See [monitoring](https://github.com/agentram/ovpn/blob/main/docs/monitoring.md) for dashboards and the list of alerts.
 
-**Create setup code** needs an existing trusted HTTPS subscription service
-serving this worker's prepared bundle and invitation directories. Defaults are
-`delivery/bundles` and `delivery/invites` within the workspace. Use
-`subscription serve` with these directories behind your configured HTTPS
-endpoint, or supply existing directories under **Advanced**. The form checks
-HTTPS and the exact published snapshot before issuing a 30-minute one-time
-code. A failed check revokes the newly prepared delivery bundle.
+## Activity
 
-Revoking profile delivery stops future downloads; disabling VPN access is a
-separate user action. Current user traffic never enters diagnostic reports.
-Links/codes appear only on explicit delivery actions and are not journaled.
+![Activity](screenshots/activity.png)
 
-## Architecture and validation
+Activity keeps every operation with the result for each server. Open **View result** to read its output.
 
-Machine protocol 1 adds `operations.catalog/plan/start/list/result/resume/cancel`
-and `desk.snapshot/configure/routes/pause`. Inputs are typed flag values and
-positional arguments; the worker uses the same registered management handlers
-as the CLI without parsing terminal output. The common coordinator owns plans,
-private journals, locking, checkpoints and reconciliation. Existing command
-handlers remain composition adapters while domain extraction continues.
+- After an interruption, **Continue after checking state** compares the servers with the plan and finishes user changes. Other changes need a new review.
+- A failed operation that you no longer need can be dismissed. It stays under **Dismissed**.
 
-See [command coverage](design/desktop/cli-coverage.md),
-[core testing](https://github.com/agentram/ovpn/blob/main/docs/testing.md), and [native/pilot acceptance](design/desktop/acceptance.md).
+## Settings and search
+
+- **Language:** English, Russian or Chinese.
+- **Appearance:** dark or light.
+- **Diagnostic tools:** download the tools for automatic checks and advanced diagnostics.
+- **Advanced settings:** a searchable list of all actions, including rare ones.
+
+`⌘K` on a Mac or `Ctrl+K` opens a search for screens and actions. An action's panel shows the same operation as an `ovpn` command.
+
+## Use Desk together with the command line
+
+Desk and the `ovpn` command share `~/.ovpn`, so a user created in one appears in the other. Keep them on the same Core version. The [changelog](../CHANGELOG.md) names the Core version of each Desk release.

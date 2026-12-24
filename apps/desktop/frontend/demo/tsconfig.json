@@ -1,0 +1,1 @@
+{ "extends": "../tsconfig.json", "compilerOptions": { "resolveJsonModule": true, "paths": { "@wailsio/runtime": ["./runtime.ts"] } }, "include": [".", "../src"], "exclude": ["*.spec.ts", "vite.config.ts", "../src/**/*.test.ts"] }

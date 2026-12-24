@@ -120,14 +120,18 @@ def package(root, target, arch, commit, epoch, output):
                     raise ValueError('Packaged Desk cannot verify the expected worker version')
             metadata['workerVersionVerified'] = True
             metadata['workerHandshakeVerified'] = True
-        shutil.copyfile(root / 'LICENSE', staging / 'LICENSE')
+        for legal in ['LICENSE', 'NOTICE']:
+            shutil.copyfile(root / legal, staging / legal)
+        (staging / 'third-party').mkdir()
+        for notice in ['desk.txt', 'server.txt', 'worker.txt']:
+            shutil.copyfile(source / 'notices' / notice, staging / 'third-party' / notice)
         (staging / 'BUILD.json').write_text(json.dumps(metadata, indent=2) + '\n')
         instructions = {
             'darwin': 'Extract the archive and open OVPN Desk.app. This development bundle is ad-hoc signed and not notarized.',
             'windows': 'Extract all files and open ovpn-desk/ovpn-desk.exe. Keep ovpn-worker.exe beside it. Microsoft WebView2 Runtime is required.',
             'linux': 'Extract all files and run ./ovpn-desk/ovpn-desk. GTK4 and WebKitGTK 6 are required (Ubuntu 24.04: libgtk-4-1 and libwebkitgtk-6.0-4).',
         }
-        (staging / 'README.txt').write_text(f'OVPN Desk {version}\n\n{instructions[target]}\n\nThe matching worker and server-side runtime binaries are bundled.\nProduct and worker versions, source and binary hashes are in BUILD.json.\nhttps://github.com/agentram/ovpn-desktop-manager/blob/main/docs/desktop.md\n')
+        (staging / 'README.txt').write_text(f'OVPN Desk {version}\n\n{instructions[target]}\n\nThe matching worker and server-side runtime binaries are bundled.\nProduct and worker versions, source and binary hashes are in BUILD.json.\nLicenses of the software compiled into Desk, its worker and the server runtime are in third-party.\nhttps://github.com/agentram/ovpn-desktop-manager/blob/main/docs/desktop.md\n')
         if target == 'darwin' and sys.platform == 'darwin':
             subprocess.run(['codesign', '--verify', '--deep', '--strict', str(staging / bundle)], check=True)
         entries = sorted(staging.rglob('*'))

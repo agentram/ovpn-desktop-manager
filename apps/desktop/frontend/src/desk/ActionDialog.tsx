@@ -512,6 +512,40 @@ export function ActionDialog({
   const advanced = action.fields.filter(
     (field) => !showField(field) && field.name !== "confirm",
   );
+  // What the user came for. When it is ready it goes above the log and the servers.
+  const delivered = !!succeeded && !!(result?.qrData || result?.content);
+  const outcome = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (delivered) outcome.current?.scrollIntoView({ block: "start" });
+  }, [delivered]);
+  const share = (
+    <>
+      {result?.qrData && (
+        <img className="desk-qr" src={result.qrData} alt={t.qr} />
+      )}
+      {result?.content && (
+        <>
+          <p>{t.sensitive}</p>
+          <textarea
+            readOnly
+            value={result.content}
+            aria-label={t.share}
+          />
+          <button
+            className="button"
+            onClick={() => {
+              navigator.clipboard
+                .writeText(result.content!)
+                .then(() => setCopied(true))
+                .catch(() => {});
+            }}
+          >
+            {copied ? t.copied : t.copy}
+          </button>
+        </>
+      )}
+    </>
+  );
   return (
     <dialog
       ref={ref}
@@ -705,10 +739,11 @@ export function ActionDialog({
       {jobId && (
         <>
           <div className="desk-form" aria-live="polite">
-            <h3>{job ? operationLabel(job.state, language, job.code) : t.queued}</h3>
+            <h3 ref={outcome}>{job ? operationLabel(job.state, language, job.code) : t.queued}</h3>
+            {delivered && share}
             {updatesUnavailable && !terminal && <p>{operator.jobs}</p>}
             {job ? (
-              <OperationProgress job={job} entries={log?.(job.id)} language={language} />
+              <OperationProgress job={job} entries={log?.(job.id)} language={language} folded={delivered} />
             ) : (
               <progress className="desk-slim-progress" aria-label={t.queued} max={1} value={0} />
             )}
@@ -746,30 +781,7 @@ export function ActionDialog({
                 </li>
               ))}
             </ul>
-            {result?.qrData && (
-              <img className="desk-qr" src={result.qrData} alt={t.qr} />
-            )}
-            {result?.content && (
-              <>
-                <p>{t.sensitive}</p>
-                <textarea
-                  readOnly
-                  value={result.content}
-                  aria-label={t.share}
-                />
-                <button
-                  className="button"
-                  onClick={() => {
-                    navigator.clipboard
-                      .writeText(result.content!)
-                      .then(() => setCopied(true))
-                      .catch(() => {});
-                  }}
-                >
-                  {copied ? t.copied : t.copy}
-                </button>
-              </>
-            )}
+            {!delivered && share}
             {result && <OperationOutput result={result} action={action.id} language={language} />}
             {resultFailed && <p>{operator.fetchResultError}</p>}
           </div>

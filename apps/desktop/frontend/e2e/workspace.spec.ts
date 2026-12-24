@@ -1209,7 +1209,7 @@ test("Create and share creates a user on every server and shares its access thro
   await serverChoice.selectOption({ label: "Primary fixture" });
   await dialog.locator("button[type=submit]").click();
   await expect(dialog.getByRole("textbox", { name: "Share access" })).toHaveValue(/^vless:\/\//, { timeout: 30_000 });
-  await expect(dialog.getByRole("img", { name: "Scan to connect" })).toBeVisible();
+  await expect(dialog.getByRole("img", { name: "Scan to connect" })).toBeInViewport({ ratio: 1 });
   await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("searchbox").fill("pilot-direct");
   await expect(page.getByRole("button", { name: "pilot-direct", exact: true })).toBeVisible();

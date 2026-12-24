@@ -1,9 +1,12 @@
-# Release and validation
+# Build, checks and release
+
+For maintainers and contributors. To build the app for yourself, see [installation](install.md#build-from-source).
+
+## Versions
 
 `VERSION` is the application version. Keep it aligned with the first numbered
 changelog entry and the README. The pinned OVPN core has its own version.
-Development PRs can use a core PR commit. Before distribution, update
-`OVPN_CORE_COMMIT` to the matching published core release SHA and repeat
+Pin a published Core release before you distribute a build, and repeat the
 packaging and workspace upgrade tests.
 
 ## Checks

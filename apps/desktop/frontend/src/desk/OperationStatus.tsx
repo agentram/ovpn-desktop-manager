@@ -67,10 +67,12 @@ export function OperationProgress({
   job,
   entries,
   language,
+  folded = false,
 }: {
   job: Job;
   entries: LogEntry[] | undefined;
   language: Language;
+  folded?: boolean;
 }) {
   const t = operatorCopy(language);
   const { total, current } = operationProgress(job);
@@ -92,7 +94,7 @@ export function OperationProgress({
       </p>
       <progress aria-label={t.progress} max={1} value={jobFraction(job)} data-state={job.state} />
       {entries && entries.length > 0 && (
-        <details className="desk-progress-log" open>
+        <details className="desk-progress-log" open={!folded}>
           <summary>{t.progressLog}</summary>
           <ol aria-label={t.progressLog}>
             {entries.map((entry, index) => (

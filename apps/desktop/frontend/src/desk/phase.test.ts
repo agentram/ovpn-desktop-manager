@@ -9,7 +9,7 @@ const at = (s: number) => new Date(start + s * 1000).toISOString();
 function job(progress: ProgressEvent[] | undefined, state = "running"): Job {
   return {
     id: "j1", planId: "p1", action: "user.add", title: "Add user", state, startedAt: at(0),
-    steps: [{ target: { id: "s1", name: "germany-1" }, state: "running" }], progress,
+    steps: [{ target: { id: "s1", name: "helsinki" }, state: "running" }], progress,
   };
 }
 
@@ -21,37 +21,37 @@ test("without Core's in-step events the panel keeps naming steps", () => {
 
 test("the step that started last and has not ended is what happens now, timed from its start", () => {
   const events: ProgressEvent[] = [
-    { server: "germany-1", step: "lock", state: "started", at: at(0) },
-    { server: "germany-1", step: "lock", state: "succeeded", at: at(1), durationMs: 1000 },
-    { server: "germany-1", step: "backup.remote", state: "started", at: at(2) },
+    { server: "helsinki", step: "lock", state: "started", at: at(0) },
+    { server: "helsinki", step: "lock", state: "succeeded", at: at(1), durationMs: 1000 },
+    { server: "helsinki", step: "backup.remote", state: "started", at: at(2) },
   ];
-  assert.deepEqual(currentPhase(job(events)), { server: "germany-1", step: "backup.remote", since: start + 2000 });
-  assert.equal(phaseLine(job(events), "en", start + 8000), "Backing up the server on germany-1 · 0:06");
-  assert.equal(phaseLine(job(events), "ru", start + 8000), "Делаем резервную копию сервера · germany-1 · 0:06");
+  assert.deepEqual(currentPhase(job(events)), { server: "helsinki", step: "backup.remote", since: start + 2000 });
+  assert.equal(phaseLine(job(events), "en", start + 8000), "Backing up the server on helsinki · 0:06");
+  assert.equal(phaseLine(job(events), "ru", start + 8000), "Делаем резервную копию сервера · helsinki · 0:06");
 });
 
 test("a retry keeps the step's time and names the attempt", () => {
   const events: ProgressEvent[] = [
-    { server: "germany-1", step: "config.persist", state: "started", at: at(0) },
-    { server: "germany-1", step: "config.persist", state: "retrying", attempt: 1, at: at(4), message: "connection reset" },
+    { server: "helsinki", step: "config.persist", state: "started", at: at(0) },
+    { server: "helsinki", step: "config.persist", state: "retrying", attempt: 1, at: at(4), message: "connection reset" },
   ];
-  assert.equal(phaseLine(job(events), "en", start + 5000), "Saving the configuration on germany-1 · 0:05 · attempt 2");
+  assert.equal(phaseLine(job(events), "en", start + 5000), "Saving the configuration on helsinki · 0:05 · attempt 2");
 });
 
 test("an ended step or an ended operation shows nothing in progress", () => {
   const events: ProgressEvent[] = [
-    { server: "germany-1", step: "backup.remote", state: "started", at: at(0) },
-    { server: "germany-1", step: "backup.remote", state: "failed", at: at(3), message: "timeout" },
+    { server: "helsinki", step: "backup.remote", state: "started", at: at(0) },
+    { server: "helsinki", step: "backup.remote", state: "failed", at: at(3), message: "timeout" },
   ];
   assert.equal(currentPhase(job(events)), undefined);
-  assert.equal(currentPhase(job([{ server: "germany-1", step: "verify", state: "started", at: at(0) }], "succeeded")), undefined);
+  assert.equal(currentPhase(job([{ server: "helsinki", step: "verify", state: "started", at: at(0) }], "succeeded")), undefined);
 });
 
 test("a step without a server and an unknown step read plainly, never as Core's names", () => {
   const events: ProgressEvent[] = [{ step: "subscriptions.refresh", state: "started", at: at(0) }];
   assert.equal(phaseLine(job(events), "en", start + 1000), "Updating subscriptions · 0:01");
-  const unknown: ProgressEvent[] = [{ server: "germany-1", step: "something.new", state: "started", at: at(0) }];
-  assert.equal(phaseLine(job(unknown), "ru", start), "Выполняется · germany-1 · 0:00");
+  const unknown: ProgressEvent[] = [{ server: "helsinki", step: "something.new", state: "started", at: at(0) }];
+  assert.equal(phaseLine(job(unknown), "ru", start), "Выполняется · helsinki · 0:00");
 });
 
 test("every step Core reports has a plain name in each language", () => {

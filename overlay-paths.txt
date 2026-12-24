@@ -2,5 +2,7 @@ apps/desktop
 internal/desktop
 scripts/build_desktop.py
 scripts/build_desktop_icons.py
+scripts/GPL-3.0.txt
 scripts/package_desktop.py
 scripts/test_package_desktop.py
+scripts/third_party_notices.py

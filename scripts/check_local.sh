@@ -89,7 +89,7 @@ step "Vet the Windows code"
 )
 
 step "Scan desktop dependencies"
-(cd "$core/apps/desktop" && GOTOOLCHAIN=local go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...)
+(cd "$core/apps/desktop" && GOTOOLCHAIN=local go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...)
 
 step "Package and verify distribution"
 python3 "$core/scripts/package_desktop.py" --target darwin --arch "$arch"
@@ -102,6 +102,9 @@ go -C "$core" build -o "$tmp/ovpn-fixture" ./tests/e2e/fixture
 OVPN_E2E_WORKER="$tmp/ovpn-worker" OVPN_E2E_FIXTURE="$tmp/ovpn-fixture" \
   OVPN_DESK_EXPECTED_VERSION="$version" go -C "$core/apps/desktop" test \
   -ldflags "-X ovpn/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1
+
+step "Browser demo"
+(cd "$core/apps/desktop/frontend" && npm run build:demo && npm run e2e:demo)
 
 step "Desk checks passed for $version (darwin/$arch)"
 
