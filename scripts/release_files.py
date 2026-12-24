@@ -32,7 +32,7 @@ NOTES = '''\
 
 **The packages are not signed with a publisher certificate, and the macOS app is not notarized by Apple.** Your system warns you when you open them. Check the checksum first, and open a package only if you trust this repository. You can also [build Desk from source]({docs}#build-from-source).
 
-Desk is used with real servers on macOS with Apple silicon. The other packages are built and checked automatically; see [what is tested]({docs}#what-is-tested).
+Desk is used with real servers on macOS with Apple silicon. The other packages were only opened, not used with a real server; see [what is tested]({docs}#what-is-tested).
 
 ### Check the checksum
 

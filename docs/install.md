@@ -7,9 +7,9 @@ Download a package or build Desk from source. The packages are not signed with a
 | System | State |
 | --- | --- |
 | macOS 13+, Apple silicon | Main platform. Used with real servers. |
-| macOS 13+, Intel | A package can be built. No manual test is recorded. |
-| Windows x64 | The package is built and its files are checked. The app has not been tested by hand. |
-| Linux x64 | The package is built and its files are checked. The app starts in an Ubuntu 24.04 container with a virtual screen. It has not been tested on a real desktop. |
+| macOS 13+, Intel | The package opens on macOS 15 and shows the empty workspace. Not used with a real server yet. |
+| Windows x64 | The package opens on Windows Server 2025 and shows the empty workspace. Not used with a real server yet. |
+| Linux x64 | The package opens on Ubuntu 24.04 with a virtual screen and shows the empty workspace. Not used with a real server or on a real desktop yet. |
 
 The macOS app has an ad-hoc signature and is not notarized by Apple. The Windows and Linux packages are not signed.
 
