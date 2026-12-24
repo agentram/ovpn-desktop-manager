@@ -53,6 +53,7 @@ base="$(scripts/release_base_version.sh)"
 python3 -B scripts/check_release_metadata.py ${base:+--base-version "$base"}
 python3 -B scripts/test_release_base_version.py
 python3 -B scripts/test_release_files.py
+python3 -B scripts/test_third_party_notices.py
 python3 -B scripts/check_doc_links.py
 actionlint
 mkdir "$tmp/source"
