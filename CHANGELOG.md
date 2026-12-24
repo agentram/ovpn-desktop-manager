@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.7
+
+- Embed Core 1.22.0 (`OVPN_CORE_COMMIT` f27e9ce). Desk and the command line share the same workspace, and an older Desk can save the previous Xray format. Core 1.22.0 also brings Xray 26.12.22.
+
 ## 0.14.6
 
 - Update the build tools and libraries: TypeScript 7.1.2, Vite 8.4.5, Playwright 1.66.1, `golang.org/x/crypto` 0.62.0 and the vulnerability scanners. The application behaves as before and embeds the same Core.
