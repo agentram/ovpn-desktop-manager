@@ -22,7 +22,7 @@
 
 *All screenshots show demo data.*
 
-Version **0.14.8**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
+Version **0.14.9**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
 
 ## What you need
 
