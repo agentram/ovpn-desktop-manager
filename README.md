@@ -53,7 +53,7 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 1. **Add a server.** Open **Servers → Add server**. Enter a name, the address, the domain and your SSH key, and select **Continue**.
 2. **Check the server key.** Compare the SSH fingerprint with the one in your provider's console, then select **Trust this key and install**. Desk installs Docker and the VPN.
 3. **Create access.** Open **Users → Create and share**. Enter a name, choose a traffic limit and an end date, review and apply.
-4. **Share it.** Desk shows a QR code and a link. The person scans the code in Hiddify, v2rayNG or Streisand and connects: see the [client guide](https://github.com/agentram/ovpn/blob/main/docs/clients.md).
+4. **Share it.** Desk shows a QR code and a link. The person scans the code in a VPN app that supports VLESS and connects: see the [client guide](https://github.com/agentram/ovpn/blob/main/docs/clients.md).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/create-and-share-light.gif">
