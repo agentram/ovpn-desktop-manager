@@ -39,6 +39,8 @@ jobs:
         run: python3 -B scripts/test_release_base_version.py
       - name: Test the release files step
         run: python3 -B scripts/test_release_files.py
+      - name: Test the license notices step
+        run: python3 -B scripts/test_third_party_notices.py
       - name: Validate local documentation links
         run: python3 -B scripts/check_doc_links.py
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
