@@ -1,19 +1,50 @@
 # Installation
 
-Build Desk from source or use a package from GitHub Actions. The packages are not signed with a publisher certificate.
+Download a package or build Desk from source. The packages are not signed with a publisher certificate.
 
 ## What is tested
 
 | System | State |
 | --- | --- |
 | macOS 13+, Apple silicon | Main platform. Used with real servers. |
-| macOS 13+, Intel | A package can be built. No manual test is recorded. |
-| Windows x64 | The package is built and its files are checked. The app has not been tested by hand. |
-| Linux x64 | The package is built and its files are checked. The app has not been tested by hand. |
+| macOS 13+, Intel | The package opens on macOS 15 and shows the empty workspace. Not used with a real server yet. |
+| Windows x64 | The package opens on Windows Server 2025 and shows the empty workspace. Not used with a real server yet. |
+| Linux x64 | The package opens on Ubuntu 24.04 with a virtual screen and shows the empty workspace. Not used with a real server or on a real desktop yet. |
 
 The macOS app has an ad-hoc signature and is not notarized by Apple. The Windows and Linux packages are not signed.
 
 Desk uses the OpenSSH client of your system. macOS and most Linux systems have it; on Windows, turn on the optional feature **OpenSSH Client** if `ssh` is missing.
+
+## Download
+
+The [latest release](https://github.com/agentram/ovpn-desktop-manager/releases/latest) has a package for each system:
+
+| System | Package |
+| --- | --- |
+| macOS 13+, Apple silicon | `ovpn-desk-macos-arm64.tar.gz` |
+| macOS 13+, Intel | `ovpn-desk-macos-amd64.tar.gz` |
+| Windows x64 | `ovpn-desk-windows-amd64.zip` |
+| Linux x64 | `ovpn-desk-linux-amd64.tar.gz` |
+
+### Check the checksum
+
+Download `SHA256SUMS.txt` to the same folder and run there:
+
+| System | Command | Result |
+| --- | --- | --- |
+| macOS | `shasum -a 256 --check --ignore-missing SHA256SUMS.txt` | The file name and `OK` |
+| Linux | `sha256sum --check --ignore-missing SHA256SUMS.txt` | The file name and `OK` |
+| Windows (PowerShell) | `Get-FileHash .\ovpn-desk-windows-amd64.zip` | The same value as in `SHA256SUMS.txt` |
+
+If the checksum differs, delete the package and download it again.
+
+### Open the app
+
+Your system warns you because the packages are not signed or notarized. Continue only if you trust this repository.
+
+- **macOS:** extract the archive, move `OVPN Desk.app` to **Applications** and open it. macOS blocks it: close the message, open **System Settings → Privacy & Security** and select **Open Anyway**.
+- **Windows:** extract all files and open `ovpn-desk/ovpn-desk.exe`. If Windows shows **Windows protected your PC**, select **More info → Run anyway**. Microsoft WebView2 Runtime is required.
+- **Linux:** extract the archive, install `libgtk-4-1` and `libwebkitgtk-6.0-4` (Ubuntu 24.04), then run `./ovpn-desk/ovpn-desk`.
 
 ## Build from source
 
@@ -43,17 +74,6 @@ open ".build/core/bin/desktop/darwin/OVPN Desk.app"
 You can move the app to **Applications**. On Windows and Linux, keep the `ovpn-worker` file next to `ovpn-desk`. Desk cannot work without it.
 
 Build Linux on Linux. The Windows app can also be built on a Mac with `--target windows --arch amd64`.
-
-## Development packages
-
-GitHub Actions builds packages on demand. You need a GitHub account to download them, and they are deleted after 30 days.
-
-1. Open a recent successful run of [Desk packages](https://github.com/agentram/ovpn-desktop-manager/actions) and download the artifact for your system. If there is none, build from source.
-2. Extract the artifact, then the archive inside it. `SHA256SUMS.txt` holds its checksum.
-3. Start the app:
-   - **macOS:** open `OVPN Desk.app`. macOS blocks it because it is not notarized. If you trust the package, open **System Settings → Privacy & Security** and select **Open Anyway**.
-   - **Windows:** open `ovpn-desk/ovpn-desk.exe`.
-   - **Linux:** install `libgtk-4-1` and `libwebkitgtk-6.0-4` (Ubuntu 24.04), then run `./ovpn-desk/ovpn-desk`.
 
 ## Where Desk keeps data
 
