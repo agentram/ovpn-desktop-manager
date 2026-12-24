@@ -2,7 +2,7 @@
 
 ## 0.14.8
 
-- Packages for macOS (Apple silicon and Intel), Windows and Linux are on the [Releases page](https://github.com/agentram/ovpn-desktop-manager/releases), with checksums. They are not signed with a publisher certificate, and the macOS app is not notarized. The application does not change.
+- For maintainers: a Release workflow builds the packages for macOS (Apple silicon and Intel), Windows and Linux and leaves them in a draft release with checksums. The application does not change.
 
 ## 0.14.7
 

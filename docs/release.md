@@ -53,8 +53,8 @@ Windows, and Linux. Manual native UI acceptance is a separate release step.
 ## Publish a release
 
 Packages have no publisher signature and are not notarized; there is no
-certificate for them. The release notes and [installation](install.md#open-the-app)
-say so.
+certificate for them. The release notes say so and explain how to check and
+open the files.
 
 1. Merge the version into `main` and run the **Release** workflow there. It
    builds the four packages, runs the operator journeys, compares every
@@ -65,8 +65,8 @@ say so.
 3. Publish the draft. This creates the tag, and the files cannot be changed
    afterwards. For a correction, release a new version.
 
-The file names have no version, so the links to `releases/latest/download/` on
-the project site keep working.
+The file names have no version, so links to `releases/latest/download/` always
+lead to the newest package.
 
 ## Local checks
 
