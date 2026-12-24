@@ -2,6 +2,7 @@
 
 ## 0.14.11
 
+- This is the first release with ready-made packages for macOS, Windows and Linux. The application is the same as 0.14.9.
 - The license notices in `third-party/` include the texts that some libraries keep in their subfolders. A build stops when a component is under the GPL or the AGPL.
 
 ## 0.14.10
