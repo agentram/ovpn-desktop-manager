@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.10
+
+- Ready-made packages for macOS (Apple silicon and Intel), Windows and Linux are on the [Releases page](https://github.com/agentram/ovpn-desktop-manager/releases), with checksums. They are not signed with a publisher certificate, and the macOS app is not notarized. [Installation](https://github.com/agentram/ovpn-desktop-manager/blob/main/docs/install.md#download) explains how to check and open them. The application does not change.
+
 ## 0.14.9
 
 - Embed Core 1.23.0 (`OVPN_CORE_COMMIT` 77384be). Core 1.23.0 makes server installation work on Windows.
