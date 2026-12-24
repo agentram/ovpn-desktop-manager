@@ -28,6 +28,12 @@ on:
         options: [linux, windows, macos-arm64, macos-amd64, operator, all]
         default: linux
         required: true
+  # The Release workflow builds every package with scope `all`.
+  workflow_call:
+    inputs:
+      scope:
+        type: string
+        required: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scope || 'pr' }}
@@ -132,7 +138,7 @@ jobs:
             printf '[Download %s](%s)\n\n' "$PACKAGE_NAME" "$ARTIFACT_URL"
             printf 'Commit %s\n\n' "$(git rev-parse HEAD)"
             echo 'The archive includes the matching worker, build metadata and checksums.'
-            echo 'Development build; public installers and distribution signing remain separate.'
+            echo 'Test build without a publisher signature. Released packages are on the Releases page.'
           } >> "$GITHUB_STEP_SUMMARY"
 
   operator:

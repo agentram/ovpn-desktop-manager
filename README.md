@@ -22,7 +22,7 @@
 
 *All screenshots show demo data.*
 
-Version **0.14.7**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
+Version **0.14.8**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
 
 ## What you need
 
@@ -34,7 +34,9 @@ Desk is for the person who runs the servers. To connect to a VPN, use [O Tunnel]
 
 ## Install
 
-Build the app from source; on a Mac you need Git, Go 1.27.5+, Python 3.12+, Node.js 26 and Xcode Command Line Tools:
+Download the package for macOS, Windows or Linux from the [latest release](https://github.com/agentram/ovpn-desktop-manager/releases/latest). The packages are not signed or notarized, so your system warns you: [installation](docs/install.md#download) explains how to check the checksum and open the app.
+
+Or build the app from source; on a Mac you need Git, Go 1.27.5+, Python 3.12+, Node.js 26 and Xcode Command Line Tools:
 
 ```sh
 git clone https://github.com/agentram/ovpn-desktop-manager.git
@@ -44,7 +46,7 @@ python3 .build/core/scripts/build_desktop.py
 open ".build/core/bin/desktop/darwin/OVPN Desk.app"
 ```
 
-For Windows, Linux and ready-made development packages, see [installation](docs/install.md).
+For Windows and Linux, see [installation](docs/install.md#build-from-source).
 
 ## First steps
 

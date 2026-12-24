@@ -2,7 +2,7 @@
 
 ## Desk does not start
 
-- **macOS says that the app cannot be opened.** The development package is not notarized. See [development packages](install.md#development-packages).
+- **macOS says that the app cannot be opened.** The package is not notarized. See [open the app](install.md#open-the-app).
 - **Windows:** install Microsoft WebView2 Runtime.
 - **Linux:** install GTK 4 and WebKitGTK 6. On Ubuntu 24.04 the packages are `libgtk-4-1` and `libwebkitgtk-6.0-4`.
 - **The app opens but reports a worker problem.** Keep `ovpn-worker` next to `ovpn-desk`, and take both from the same package. Desk refuses a worker that does not match.

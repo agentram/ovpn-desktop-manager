@@ -48,8 +48,25 @@ OVPN_E2E_WORKER="$PWD/bin/ovpn-worker" OVPN_E2E_FIXTURE="$PWD/bin/ovpn-fixture" 
 ```
 
 The package matrix checks the native host and artifact layout on macOS,
-Windows, and Linux. Manual native UI acceptance and public installer signing
-are separate release steps.
+Windows, and Linux. Manual native UI acceptance is a separate release step.
+
+## Publish a release
+
+Packages have no publisher signature and are not notarized; there is no
+certificate for them. The release notes and [installation](install.md#open-the-app)
+say so.
+
+1. Merge the version into `main` and run the **Release** workflow there. It
+   builds the four packages, runs the operator journeys, compares every
+   package with the commit and leaves a draft release with `SHA256SUMS.txt`.
+   A new run replaces the draft.
+2. Read the notes of the draft. Download the package of your system, check its
+   checksum and open it with a separate `--data-dir`.
+3. Publish the draft. This creates the tag, and the files cannot be changed
+   afterwards. For a correction, release a new version.
+
+The file names have no version, so the links to `releases/latest/download/` on
+the project site keep working.
 
 ## Local checks
 
