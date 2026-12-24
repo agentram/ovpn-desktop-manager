@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.9
+
+- Embed Core 1.23.0 (`OVPN_CORE_COMMIT` 77384be). Core 1.23.0 makes server installation work on Windows.
+
 ## 0.14.8
 
 - For maintainers: a Release workflow builds the packages for macOS (Apple silicon and Intel), Windows and Linux and leaves them in a draft release with checksums. The application does not change.
