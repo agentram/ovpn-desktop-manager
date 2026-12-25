@@ -3,6 +3,7 @@
 ## 0.14.12
 
 - Embed Core 1.24.0 (`OVPN_CORE_COMMIT` 27f8537). Core 1.24.0 changes how user changes are saved in the workspace that Desk shares with the command line: a change is saved for all servers at once and finished later on a server that was down.
+- New actions for a server: take it out of use and back, list its backups, check and suggest a REALITY target. Errors about a newer workspace and a server that is not ready are explained in English, Russian and Chinese.
 
 ## 0.14.11
 

@@ -626,6 +626,14 @@ export function errorMessage(error: unknown, language: Language): string {
   if (text.includes("USER_ASSIGNMENT_CONFLICT")) return t.assignmentConflict;
   if (text.includes("STALE_PLAN")) return t.stalePlan;
   if (text.includes("WORKSPACE_BUSY")) return t.busy;
+  if (text.includes("WORKSPACE_NEWER"))
+    return language === "ru" ? "Данные изменены более новой версией OVPN. Обновите OVPN Desk."
+      : language === "zh" ? "数据已被更新版本的 OVPN 修改。请更新 OVPN Desk。"
+      : "A newer version of OVPN changed this data. Update OVPN Desk.";
+  if (text.includes("SERVER_NOT_READY"))
+    return language === "ru" ? "Сервер не готов к установке, на нём ничего не изменено. Проверьте доступ по SSH: отчёт покажет, что исправить."
+      : language === "zh" ? "服务器尚未准备好安装，未做任何更改。请运行 SSH 访问检查，报告会说明需要修复的内容。"
+      : "The server is not ready for an installation, and nothing was changed on it. Check SSH access: the report says what to fix.";
   if (text.includes("RUNTIME_ASSET_UNAVAILABLE")) return operatorCopy(language).runtimeAssetsUnavailable;
   if (text.includes("WORKER")) return t.workerError;
   if (text.includes("OPERATION_UNAVAILABLE")) return t.operationUnavailable;
