@@ -32,6 +32,7 @@ import (
 	"testing"
 	"time"
 
+	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/store/local"
 	"xraykeeper/internal/subscription"
@@ -283,6 +284,10 @@ func run(tool string, args []string) int {
 	}
 	command := strings.Join(rest, " ")
 	switch {
+	case strings.Contains(command, deploy.OwnerCommand()):
+		// Nobody else installed XrayKeeper on this node.
+		fmt.Println("none")
+		return 0
 	case strings.Contains(command, "flock -n /var/lock/xraykeeper-control.lock"):
 		fmt.Println("XRAYKEEPER_LOCKED")
 		_, _ = io.Copy(io.Discard, os.Stdin)

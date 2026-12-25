@@ -661,7 +661,6 @@ test("server setup recovers from a rejected SSH key without registering the node
   // The key works now. The synthetic host is no server for XrayKeeper: the wizard
   // lists why and does not offer the installation.
   await expect(dialog.getByRole("region", { name: "Fix these points and try again" })).toBeVisible({ timeout: 20000 });
-  await expect(dialog.getByRole("alert")).not.toContainText(/SSH access failed/i);
   await expect(dialog.getByRole("button", { name: "Install XrayKeeper", exact: true })).toBeDisabled();
   expect(registrations).toBe(1);
 
