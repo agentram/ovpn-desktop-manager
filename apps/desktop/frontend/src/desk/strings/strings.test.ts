@@ -57,7 +57,7 @@ test("server counts use the plural form of each language", () => {
 });
 
 test("codes of Core have a text of their own in every language", () => {
-  const codes = ["SSH_HOST_UNREACHABLE", "SSH_HOST_KEY_CHANGED", "SSH_HOST_KEY_UNKNOWN", "SSH_ACCESS_FAILED", "SSH_PASSWORD_REFUSED", "SSH_SUDO_REQUIRED", "SERVER_NOT_FOUND", "USER_NOT_FOUND", "SERVER_NOT_READY", "SUBSCRIPTION_USER_NOT_FOUND"];
+  const codes = ["SSH_HOST_UNREACHABLE", "SSH_HOST_KEY_CHANGED", "SSH_HOST_KEY_UNKNOWN", "SSH_ACCESS_FAILED", "SSH_PASSWORD_REFUSED", "SSH_PASSWORD_CHANGE_REQUIRED", "SSH_KEY_INSTALL_FAILED", "SERVER_IN_USE", "SSH_SUDO_REQUIRED", "SERVER_NOT_FOUND", "USER_NOT_FOUND", "SERVER_NOT_READY", "SUBSCRIPTION_USER_NOT_FOUND"];
   for (const language of languages) {
     const texts = codes.map((code) => errorMessage(new Error(code), language));
     assert.ok(!texts.includes(messages(language).operationError), language);

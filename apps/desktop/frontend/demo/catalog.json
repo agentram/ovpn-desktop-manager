@@ -578,7 +578,7 @@
     "name": "xray-version",
     "label": "Pinned Xray version",
     "type": "string",
-    "default": "26.7.28",
+    "default": "26.12.22",
     "required": false,
     "secret": false,
     "advanced": true
@@ -674,6 +674,25 @@
   "area": "servers",
   "description": "Create remote and local backups",
   "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.backup.list",
+  "title": "Backups",
+  "area": "servers",
+  "description": "List the backups of a server and why each was made",
+  "mutation": false,
   "destructive": false,
   "fields": [],
   "arguments": [
@@ -800,6 +819,53 @@
     "label": "With --disable: only update local state when the server is unreachable",
     "type": "bool",
     "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.disable",
+  "title": "Take server out of use",
+  "area": "servers",
+  "description": "Take a server out of use without contacting it",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.enable",
+  "title": "Take server into use",
+  "area": "servers",
+  "description": "Take a server back into use with the current users",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "extra-users",
+    "label": "What to do with users that no server in use has: keep or remove",
+    "type": "string",
     "required": false,
     "secret": false,
     "advanced": true
@@ -1186,6 +1252,80 @@
   ]
  },
  {
+  "id": "server.reality.check",
+  "title": "Check connection destination",
+  "area": "servers",
+  "description": "Check a REALITY target from this computer and from the server",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print the result as JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "server-name",
+    "label": "REALITY SNI/serverName (default: the host of --target)",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "target",
+    "label": "Site to check as host or host:port (default: the target of the server)",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.reality.suggest",
+  "title": "Suggest connection destination",
+  "area": "servers",
+  "description": "Check known sites from both ends and suggest a REALITY target",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print the result as JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "server.remove",
   "title": "Remove server from XrayKeeper",
   "area": "servers",
@@ -1270,6 +1410,33 @@
    {
     "name": "auto|code|none",
     "label": "auto|code|none",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.set-domain",
+  "title": "Set server domain",
+  "area": "servers",
+  "description": "Set the domain that new client links use",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "domain",
+    "label": "domain",
     "type": "string",
     "required": true,
     "secret": false,
@@ -1438,7 +1605,7 @@
    },
    {
     "name": "trust-fingerprint",
-    "label": "Reviewed SHA256 host fingerprint for a new SSH port",
+    "label": "Reviewed SHA256 host fingerprint for a new SSH port or a reinstalled server",
     "type": "string",
     "required": false,
     "secret": false,
@@ -1538,7 +1705,17 @@
   "description": "Check SSH access and server requirements",
   "mutation": false,
   "destructive": false,
-  "fields": [],
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print the report as JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
   "arguments": [
    {
     "name": "server",
@@ -1800,6 +1977,73 @@
   "destructive": false,
   "fields": [],
   "arguments": []
+ },
+ {
+  "id": "update",
+  "title": "Check for updates",
+  "area": "servers",
+  "description": "Show which servers are behind this XrayKeeper release",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print the report as JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "offline",
+    "label": "Do not ask GitHub for the newest XrayKeeper release",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "update.apply",
+  "title": "Update servers",
+  "area": "servers",
+  "description": "Back up and update servers one at a time; a failed update is rolled back",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "all",
+    "label": "Update every enabled server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "drop-old-clients",
+    "label": "Update Xray also on servers where it cuts off old client apps",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
  },
  {
   "id": "user.add",
@@ -2153,7 +2397,7 @@
    },
    {
     "name": "fingerprint",
-    "label": "Client TLS fingerprint for REALITY/TLS links (default: firefox)",
+    "label": "Client TLS fingerprint for REALITY/TLS links; REALITY accepts firefox, chrome, safari, random (default: firefox)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -2313,7 +2557,7 @@
   "fields": [
    {
     "name": "fingerprint",
-    "label": "Client TLS fingerprint for REALITY/TLS links (default: firefox)",
+    "label": "Client TLS fingerprint for REALITY/TLS links; REALITY accepts firefox, chrome, safari, random (default: firefox)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -2562,7 +2806,7 @@
   "fields": [
    {
     "name": "fingerprint",
-    "label": "Client TLS fingerprint for REALITY/TLS links (default: firefox)",
+    "label": "Client TLS fingerprint for REALITY/TLS links; REALITY accepts firefox, chrome, safari, random (default: firefox)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -2837,6 +3081,15 @@
     "advanced": false
    },
    {
+    "name": "plain-xhttp",
+    "label": "List vless-xhttp-plain in the HTTPS link for apps other than XrayKeeper Tunnel; an existing subscription keeps its setting",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "quota-bytes",
     "label": "Rolling 30-day traffic quota per server in bytes",
     "type": "int64",
@@ -2956,6 +3209,15 @@
     "required": false,
     "secret": false,
     "advanced": false
+   },
+   {
+    "name": "plain-xhttp",
+    "label": "List vless-xhttp-plain in the HTTPS link for apps other than XrayKeeper Tunnel; an existing subscription keeps its setting",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
    },
    {
     "name": "username",
