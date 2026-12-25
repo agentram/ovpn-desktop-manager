@@ -33,7 +33,6 @@ import (
 	"time"
 
 	"ovpn/internal/model"
-	"ovpn/internal/stats"
 	"ovpn/internal/store/local"
 	"ovpn/internal/subscription"
 )
@@ -490,7 +489,7 @@ func (n *node) status(now time.Time) model.UserStatusResponse {
 		}
 		if quota, ok := quotas[policy.Email]; ok {
 			user.QuotaEnabled = quota.QuotaEnabled
-			user.Window30DQuotaByte = stats.DefaultWindow30DQuotaBytes // what the agent applies to a user without an own limit
+			user.Window30DQuotaByte = 300 << 30 // what the agent applies to a user without an own limit
 			if quota.MonthlyQuotaByte != nil {
 				user.Window30DQuotaByte = *quota.MonthlyQuotaByte
 			}
