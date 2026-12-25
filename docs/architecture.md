@@ -1,17 +1,17 @@
 # Architecture
 
-Desk is a user interface for OVPN Core. It does not have its own copy of the server logic.
+Desk is a user interface for XrayKeeper Core. It does not have its own copy of the server logic.
 
 ```mermaid
 flowchart LR
-  subgraph app["OVPN Desk"]
+  subgraph app["XrayKeeper Desk"]
     ui["React interface<br/>apps/desktop/frontend"]
     host["Go host, Wails 3<br/>apps/desktop, internal/desktop"]
-    worker["ovpn-worker<br/>pinned OVPN Core"]
+    worker["xraykeeper-worker<br/>pinned XrayKeeper Core"]
   end
-  state[("~/.ovpn<br/>state, plans, journal")]
+  state[("~/.xraykeeper<br/>state, plans, journal")]
   server["Servers"]
-  cli["ovpn command"]
+  cli["xraykeeper command"]
   ui -->|typed bridge| host
   host -->|"JSON lines over stdio"| worker
   worker --- state
@@ -23,11 +23,11 @@ flowchart LR
 | --- | --- |
 | React interface | Screens and state of the view. It never opens the database, runs a shell or sees private keys. |
 | Go host | Starts the bundled worker by its full path, checks its hash and version, and passes a small set of typed calls. |
-| Worker | Owns the state, SSH and every change. It is the same program as the `ovpn` command, started with `ovpn machine --stdio --protocol 1`. |
+| Worker | Owns the state, SSH and every change. It is the same program as the `xraykeeper` command, started with `xraykeeper machine --stdio --protocol 1`. |
 
 ## One source for Core
 
-`OVPN_CORE_COMMIT` pins a commit of the public [Core repository](https://github.com/agentram/ovpn). `scripts/prepare_core.py` checks it out into the ignored `.build/core` folder and adds the application source from this repository. The worker and the server files inside one build therefore always come from the same Core version.
+`XRAYKEEPER_CORE_COMMIT` pins a commit of the public [Core repository](https://github.com/agentram/xraykeeper). `scripts/prepare_core.py` checks it out into the ignored `.build/core` folder and adds the application source from this repository. The worker and the server files inside one build therefore always come from the same Core version.
 
 ## How a change is made
 

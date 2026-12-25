@@ -28,15 +28,15 @@ test("missing and failed telemetry describe the evidence instead of implying off
 
 test("CLI help and examples contain only command names and placeholders", () => {
   const doctor = { id: "doctor", fields: [{ name: "json" }], arguments: [{ name: "server" }] } as Action;
-  assert.equal(commandHelp({ id: "server.status" }), "ovpn server status --help");
-  assert.equal(commandPreview(doctor, { json: "true" }, []), "ovpn doctor <server> --json=true");
-  assert.equal(commandPreview(doctor, { json: "true" }, ["Team One"]), "ovpn doctor 'Team One' --json=true");
+  assert.equal(commandHelp({ id: "server.status" }), "xraykeeper server status --help");
+  assert.equal(commandPreview(doctor, { json: "true" }, []), "xraykeeper doctor <server> --json=true");
+  assert.equal(commandPreview(doctor, { json: "true" }, ["Team One"]), "xraykeeper doctor 'Team One' --json=true");
   const unsafe = { ...doctor, fields: [...doctor.fields, { name: "token", secret: true }, { name: "ssh-identity" }] } as Action;
   assert.equal(
     commandPreview(unsafe, { token: "never-print", "ssh-identity": "private-file" }, ["-tricky"]),
-    "ovpn doctor --token=<token> --ssh-identity=<ssh-identity> -- -tricky",
+    "xraykeeper doctor --token=<token> --ssh-identity=<ssh-identity> -- -tricky",
   );
-  assert.equal(deployCommand("O'Reilly"), `ovpn deploy 'O'"'"'Reilly'`);
+  assert.equal(deployCommand("O'Reilly"), `xraykeeper deploy 'O'"'"'Reilly'`);
   assert.equal(requiresSeparateDeploy("server.set-xray-version"), true);
   assert.deepEqual(actionValues(doctor, { server: "fixture" }), { json: "true", server: "fixture" });
   assert.deepEqual(actionValues({ ...doctor, fields: [] }), {});

@@ -24,10 +24,10 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.org/x/crypto/ssh"
 
-	"ovpn/internal/desktop"
-	"ovpn/internal/desktop/fakenode"
-	operations "ovpn/internal/operations/api"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/desktop"
+	"xraykeeper/internal/desktop/fakenode"
+	operations "xraykeeper/internal/operations/api"
+	"xraykeeper/internal/store/local"
 )
 
 func TestMain(m *testing.M) {
@@ -39,8 +39,8 @@ func TestMain(m *testing.M) {
 }
 
 func TestDeskBrowserJourneys(t *testing.T) {
-	worker := os.Getenv("OVPN_E2E_WORKER")
-	fixture := os.Getenv("OVPN_E2E_FIXTURE")
+	worker := os.Getenv("XRAYKEEPER_E2E_WORKER")
+	fixture := os.Getenv("XRAYKEEPER_E2E_FIXTURE")
 	if worker == "" || fixture == "" {
 		t.Skip("run make e2e-desktop to exercise Desk in Chromium with the real worker")
 	}
@@ -125,7 +125,7 @@ func TestDeskBrowserJourneys(t *testing.T) {
 
 	cmd := exec.CommandContext(ctx, "npm", "run", "e2e")
 	cmd.Dir = "frontend"
-	cmd.Env = append(os.Environ(), "OVPN_E2E_DESK_URL="+server.URL, "OVPN_E2E_NODES_URL="+nodeServer.URL)
+	cmd.Env = append(os.Environ(), "XRAYKEEPER_E2E_DESK_URL="+server.URL, "XRAYKEEPER_E2E_NODES_URL="+nodeServer.URL)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("%v\n%s", err, nodes.Log())
@@ -291,7 +291,7 @@ func seedSubscriptionBundle(t *testing.T, ctx context.Context, dir, path, id str
 	identity, token := sha256.Sum256([]byte(alice.UUID)), sha256.Sum256([]byte("fixture"))
 	now := time.Now().UTC()
 	raw, err := json.Marshal(map[string]any{
-		"version": 1, "id": id, "owner": "alice", "title": "ovpn",
+		"version": 1, "id": id, "owner": "alice", "title": "xraykeeper",
 		"token_hash": hex.EncodeToString(token[:]), "managed_key": hex.EncodeToString(identity[:]), "updated_at": now,
 		// Alice has no account on the second server.
 		"entries": []map[string]any{{"link": link, "node_id": nodes[0]}, {"link": link, "node_id": nodes[1]}},

@@ -5,7 +5,7 @@
 - **macOS says that the app cannot be opened.** The package is not notarized. See [open the app](install.md#open-the-app).
 - **Windows:** install Microsoft WebView2 Runtime.
 - **Linux:** install GTK 4 and WebKitGTK 6. On Ubuntu 24.04 the packages are `libgtk-4-1` and `libwebkitgtk-6.0-4`.
-- **The app opens but reports a worker problem.** Keep `ovpn-worker` next to `ovpn-desk`, and take both from the same package. Desk refuses a worker that does not match.
+- **The app opens but reports a worker problem.** Keep `xraykeeper-worker` next to `xraykeeper-desk`, and take both from the same package. Desk refuses a worker that does not match.
 
 ## Desk cannot reach a server
 
@@ -26,7 +26,7 @@
 3. If only one network has the problem, turn on a second [connection method](desktop.md#connection-methods).
 4. For more detail, choose **More actions → Explain connection problem**.
 
-The Core guide covers [server-side troubleshooting](https://github.com/agentram/ovpn/blob/main/docs/troubleshooting.md) step by step.
+The Core guide covers [server-side troubleshooting](https://github.com/agentram/xraykeeper/blob/main/docs/troubleshooting.md) step by step.
 
 ## A check failed, but people are connected
 
@@ -38,7 +38,7 @@ Open **Activity**, then **View result**. Steps that finished are kept.
 
 | Message or state | What to do |
 | --- | --- |
-| Another operation is running | Wait for it, or close the `ovpn` command that is using the same data |
+| Another operation is running | Wait for it, or close the `xraykeeper` command that is using the same data |
 | The plan is out of date | Something changed after the review. Start the action again |
 | The operation was interrupted | Select **Continue after checking state** if it is offered, or start again |
 | Creating a user was not confirmed | Select **Create again**. No user was created |
@@ -51,4 +51,4 @@ Open **Activity**, then **View result**. Steps that finished are kept.
 
 ## Ask for help
 
-Open a [bug report](https://github.com/agentram/ovpn-desktop-manager/issues/new/choose) with the version from **Settings**, your system and the steps. Remove server names, addresses, user names, links and QR codes from text and screenshots.
+Open a [bug report](https://github.com/agentram/xraykeeper-desk/issues/new/choose) with the version from **Settings**, your system and the steps. Remove server names, addresses, user names, links and QR codes from text and screenshots.

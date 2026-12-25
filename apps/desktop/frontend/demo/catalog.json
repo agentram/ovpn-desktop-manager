@@ -401,7 +401,7 @@
   "id": "restart",
   "title": "Restart services",
   "area": "servers",
-  "description": "Restart xray and ovpn-agent via docker compose",
+  "description": "Restart xray and xraykeeper-agent via docker compose",
   "mutation": true,
   "destructive": false,
   "fields": [],
@@ -578,7 +578,7 @@
     "name": "xray-version",
     "label": "Pinned Xray version",
     "type": "string",
-    "default": "26.7.28",
+    "default": "26.12.22",
     "required": false,
     "secret": false,
     "advanced": true
@@ -688,10 +688,29 @@
   ]
  },
  {
-  "id": "server.cleanup",
-  "title": "Remove OVPN from server",
+  "id": "server.backup.list",
+  "title": "Backups",
   "area": "servers",
-  "description": "Safely decommission ovpn runtime on server",
+  "description": "List the backups of a server and why each was made",
+  "mutation": false,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.cleanup",
+  "title": "Remove XrayKeeper from server",
+  "area": "servers",
+  "description": "Safely decommission xraykeeper runtime on server",
   "mutation": true,
   "destructive": true,
   "fields": [
@@ -741,7 +760,7 @@
    },
    {
     "name": "remove-volumes",
-    "label": "Remove ovpn-related Docker volumes",
+    "label": "Remove xraykeeper-related Docker volumes",
     "type": "bool",
     "default": "true",
     "required": false,
@@ -817,6 +836,53 @@
   ]
  },
  {
+  "id": "server.disable",
+  "title": "Take server out of use",
+  "area": "servers",
+  "description": "Take a server out of use without contacting it",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.enable",
+  "title": "Take server into use",
+  "area": "servers",
+  "description": "Take a server back into use with the current users",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "extra-users",
+    "label": "What to do with users that no server in use has: keep or remove",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "server.ha-apply",
   "title": "Apply HA configuration",
   "area": "servers",
@@ -837,7 +903,7 @@
  },
  {
   "id": "server.init",
-  "title": "Install OVPN",
+  "title": "Install XrayKeeper",
   "area": "servers",
   "description": "Bootstrap docker/compose and deploy stack to remote server",
   "mutation": true,
@@ -921,7 +987,7 @@
    },
    {
     "name": "service",
-    "label": "Service name: xray|ovpn-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|ovpn-telegram-bot (default: all)",
+    "label": "Service name: xray|xraykeeper-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot (default: all)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -1030,7 +1096,7 @@
    },
    {
     "name": "token",
-    "label": "Telegram bot token (or set OVPN_TELEGRAM_BOT_TOKEN / OVPN_TELEGRAM_BOT_TOKEN_FILE)",
+    "label": "Telegram bot token (or set XRAYKEEPER_TELEGRAM_BOT_TOKEN / XRAYKEEPER_TELEGRAM_BOT_TOKEN_FILE)",
     "type": "string",
     "required": false,
     "secret": true,
@@ -1186,8 +1252,82 @@
   ]
  },
  {
+  "id": "server.reality.check",
+  "title": "Check connection destination",
+  "area": "servers",
+  "description": "Check a REALITY target from this computer and from the server",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print the result as JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "server-name",
+    "label": "REALITY SNI/serverName (default: the host of --target)",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "target",
+    "label": "Site to check as host or host:port (default: the target of the server)",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.reality.suggest",
+  "title": "Suggest connection destination",
+  "area": "servers",
+  "description": "Check known sites from both ends and suggest a REALITY target",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print the result as JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "server.remove",
-  "title": "Remove server from OVPN",
+  "title": "Remove server from XrayKeeper",
   "area": "servers",
   "description": "Remove a server from local state without contacting it",
   "mutation": true,
@@ -1270,6 +1410,33 @@
    {
     "name": "auto|code|none",
     "label": "auto|code|none",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.set-domain",
+  "title": "Set server domain",
+  "area": "servers",
+  "description": "Set the domain that new client links use",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "domain",
+    "label": "domain",
     "type": "string",
     "required": true,
     "secret": false,
@@ -1438,7 +1605,7 @@
    },
    {
     "name": "trust-fingerprint",
-    "label": "Reviewed SHA256 host fingerprint for a new SSH port",
+    "label": "Reviewed SHA256 host fingerprint for a new SSH port or a reinstalled server",
     "type": "string",
     "required": false,
     "secret": false,
@@ -1538,7 +1705,17 @@
   "description": "Check SSH access and server requirements",
   "mutation": false,
   "destructive": false,
-  "fields": [],
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print the report as JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
   "arguments": [
    {
     "name": "server",
@@ -1628,7 +1805,7 @@
   "id": "subscription.invite",
   "title": "Create setup code",
   "area": "users",
-  "description": "Create a one-time O Tunnel setup code",
+  "description": "Create a one-time XrayKeeper Tunnel setup code",
   "mutation": true,
   "destructive": false,
   "fields": [
@@ -1800,6 +1977,73 @@
   "destructive": false,
   "fields": [],
   "arguments": []
+ },
+ {
+  "id": "update",
+  "title": "Check for updates",
+  "area": "servers",
+  "description": "Show which servers are behind this XrayKeeper release",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print the report as JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "offline",
+    "label": "Do not ask GitHub for the newest XrayKeeper release",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "update.apply",
+  "title": "Update servers",
+  "area": "servers",
+  "description": "Back up and update servers one at a time; a failed update is rolled back",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "all",
+    "label": "Update every enabled server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "drop-old-clients",
+    "label": "Update Xray also on servers where it cuts off old client apps",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
  },
  {
   "id": "user.add",
@@ -2153,7 +2397,7 @@
    },
    {
     "name": "fingerprint",
-    "label": "Client TLS fingerprint for REALITY/TLS links (default: firefox)",
+    "label": "Client TLS fingerprint for REALITY/TLS links; REALITY accepts firefox, chrome, safari, random (default: firefox)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -2313,7 +2557,7 @@
   "fields": [
    {
     "name": "fingerprint",
-    "label": "Client TLS fingerprint for REALITY/TLS links (default: firefox)",
+    "label": "Client TLS fingerprint for REALITY/TLS links; REALITY accepts firefox, chrome, safari, random (default: firefox)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -2562,7 +2806,7 @@
   "fields": [
    {
     "name": "fingerprint",
-    "label": "Client TLS fingerprint for REALITY/TLS links (default: firefox)",
+    "label": "Client TLS fingerprint for REALITY/TLS links; REALITY accepts firefox, chrome, safari, random (default: firefox)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -2837,6 +3081,15 @@
     "advanced": false
    },
    {
+    "name": "plain-xhttp",
+    "label": "List vless-xhttp-plain in the HTTPS link for apps other than XrayKeeper Tunnel; an existing subscription keeps its setting",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "quota-bytes",
     "label": "Rolling 30-day traffic quota per server in bytes",
     "type": "int64",
@@ -2958,6 +3211,15 @@
     "advanced": false
    },
    {
+    "name": "plain-xhttp",
+    "label": "List vless-xhttp-plain in the HTTPS link for apps other than XrayKeeper Tunnel; an existing subscription keeps its setting",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "username",
     "label": "Username",
     "type": "string",
@@ -3027,7 +3289,7 @@
    },
    {
     "name": "title",
-    "label": "Client subscription title (default: ovpn, or existing title)",
+    "label": "Client subscription title (default: xraykeeper, or existing title)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -3076,7 +3338,7 @@
   "id": "version",
   "title": "Application version",
   "area": "settings",
-  "description": "Print pinned ovpn version",
+  "description": "Print pinned xraykeeper version",
   "mutation": false,
   "destructive": false,
   "fields": [],

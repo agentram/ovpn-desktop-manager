@@ -19,7 +19,7 @@ const createActions = new Set(["user.add", "user.subscription.create"]);
 
 /**
  * What a finished operation offers next. A user create that failed with
- * APPLY_UNVERIFIED (agentram/ovpn#105) created no user: Core 1.19.1 asks to
+ * APPLY_UNVERIFIED (agentram/xraykeeper#105) created no user: Core 1.19.1 asks to
  * create it again, not to resume the old job.
  */
 export function followUp(job: Job): "resume" | "recreate" | null {
@@ -77,7 +77,7 @@ export function groupByDay(jobs: Job[], now: Date = new Date()): { day: DayKey; 
   return groups;
 }
 
-const DISMISSED_KEY = "ovpn-desk.dismissed-operations";
+const DISMISSED_KEY = "xraykeeper-desk.dismissed-operations";
 const DISMISSED_LIMIT = 500;
 
 /** Operation ids dismissed from Activity on this computer. */

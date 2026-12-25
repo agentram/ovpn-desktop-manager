@@ -15,10 +15,10 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/desktop"
-	"ovpn/internal/machine/protocol"
-	"ovpn/internal/util"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/desktop"
+	"xraykeeper/internal/machine/protocol"
+	"xraykeeper/internal/util"
 )
 
 //go:embed all:frontend/dist
@@ -204,18 +204,18 @@ func (s *DeskService) IntegrationSetup(ctx context.Context, p dto.ToolSetup) (dt
 
 func main() {
 	_ = os.Unsetenv("FRONTEND_DEVSERVER_URL")
-	defaultDir := os.Getenv("OVPN_DESK_DATA_DIR")
+	defaultDir := os.Getenv("XRAYKEEPER_DESK_DATA_DIR")
 	if defaultDir == "" {
 		defaultDir = util.DefaultDataDir()
 	}
-	dataDir := flag.String("data-dir", defaultDir, "Existing OVPN workspace")
+	dataDir := flag.String("data-dir", defaultDir, "Existing XrayKeeper workspace")
 	checkWorker := flag.Bool("check-worker", false, "Verify the bundled worker handshake and exit")
 	flag.Parse()
 	executable, err := os.Executable()
 	if err != nil {
 		os.Exit(1)
 	}
-	workerName := "ovpn-worker"
+	workerName := "xraykeeper-worker"
 	if filepath.Ext(executable) == ".exe" {
 		workerName += ".exe"
 	}
@@ -235,13 +235,13 @@ func main() {
 		os.Exit(1)
 	}
 	app := application.New(application.Options{
-		Name: "OVPN Desk", Icon: icon, Description: "Local Xray fleet management",
+		Name: "XrayKeeper Desk", Icon: icon, Description: "Local Xray fleet management",
 		Services: []application.Service{application.NewService(service)},
 		Assets:   application.AssetOptions{Handler: application.BundledAssetFileServer(frontend), DisableLogging: true},
 		Logger:   slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
 		Mac:      application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
-	app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "OVPN Desk", URL: "/", Width: 1280, Height: 860, MinWidth: 1024, MinHeight: 720, DevToolsEnabled: false})
+	app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "XrayKeeper Desk", URL: "/", Width: 1280, Height: 860, MinWidth: 1024, MinHeight: 720, DevToolsEnabled: false})
 	if err := app.Run(); err != nil {
 		os.Exit(1)
 	}

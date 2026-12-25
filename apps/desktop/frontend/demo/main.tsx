@@ -21,8 +21,8 @@ for (const language of ["en", "ru", "zh"] as const) messages(language).sensitive
 // The page that embeds the demo picks its look: ?theme=light&lang=ru
 const query = new URLSearchParams(location.search);
 for (const [name, key, allowed] of [
-  ["theme", "ovpn-desk.theme", ["dark", "light"]],
-  ["lang", "ovpn-desk.language", ["en", "ru", "zh"]],
+  ["theme", "xraykeeper-desk.theme", ["dark", "light"]],
+  ["lang", "xraykeeper-desk.language", ["en", "ru", "zh"]],
 ] as const) {
   const value = query.get(name);
   try {

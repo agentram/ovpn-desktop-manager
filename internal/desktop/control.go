@@ -2,7 +2,8 @@ package desktop
 
 import (
 	"context"
-	operations "ovpn/internal/operations/api"
+	"xraykeeper/internal/app/dto"
+	operations "xraykeeper/internal/operations/api"
 )
 
 func (w *Worker) Catalog(ctx context.Context) ([]operations.Action, error) {
@@ -36,5 +37,12 @@ func (w *Worker) OperationCancel(ctx context.Context, id string) error {
 func (w *Worker) OperationResult(ctx context.Context, id string) (operations.Result, error) {
 	var v operations.Result
 	e := w.call(ctx, "operations.result", map[string]string{"id": id}, &v)
+	return v, e
+}
+
+// InstallAccess sends the password to the worker once. Neither side saves it.
+func (w *Worker) InstallAccess(ctx context.Context, r dto.AccessRequest) (dto.Access, error) {
+	var v dto.Access
+	e := w.call(ctx, "access.install", r, &v)
 	return v, e
 }

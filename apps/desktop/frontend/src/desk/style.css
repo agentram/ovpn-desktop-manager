@@ -115,17 +115,17 @@ h4 {
   padding: 0 12px;
 }
 .desk-brand img {
-  width: 34px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   filter: brightness(0) invert(1);
 }
 :root[data-theme="light"] .desk-brand img {
   filter: none;
 }
 .desk-brand span {
-  font-size: 24px;
+  font-size: 19px;
   font-weight: 800;
-  letter-spacing: 3px;
+  letter-spacing: 0;
 }
 .desk-brand small {
   display: block;
@@ -801,7 +801,7 @@ h4 {
     padding: 0;
   }
   .desk-brand span {
-    font-size: 19px;
+    font-size: 16px;
   }
   .desk-sidebar {
     padding: 25px 12px;

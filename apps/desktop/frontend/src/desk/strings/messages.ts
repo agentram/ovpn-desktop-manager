@@ -25,7 +25,7 @@ const en = {
 
   serverSetup: "Server setup",
   serverAddressHint:
-    "Use a Linux server with SSH key access. The domain must point to this server.",
+    "Use a clean Linux server. Without a domain, people connect to its address.",
   address: "Server address",
   domain: "Connection domain",
   sshUser: "SSH username",
@@ -38,12 +38,12 @@ const en = {
   serverRegistrationHint:
     "This saves the server and its reviewed host key in your local workspace.",
   installHint:
-    "Install Docker and the OVPN services on this server. Existing OVPN configuration is backed up before changes.",
-  serverReady: "OVPN is installed",
+    "Install Docker and the XrayKeeper services on this server. Existing XrayKeeper configuration is backed up before changes.",
+  serverReady: "XrayKeeper is installed",
   serverReadyHint: "Create a user to share access and check the connection.",
   continue: "Continue",
   trustContinue: "Trust this key and continue",
-  installServer: "Install OVPN",
+  installServer: "Install XrayKeeper",
   retry: "Retry",
   done: "Done",
 
@@ -52,7 +52,7 @@ const en = {
   servers: "Servers",
   activity: "Activity",
   settings: "Settings",
-  welcome: "Your OVPN workspace",
+  welcome: "Your XrayKeeper workspace",
   intro: "Add a server, create a user, and share access.",
   addUser: "Add user",
   addServer: "Add server",
@@ -88,7 +88,7 @@ const en = {
   refresh: "Refresh",
   checkNow: "Check now",
   checkInfo:
-    "Checks confirm that access works from this computer. They run automatically every 15 minutes while OVPN Desk is open.",
+    "Checks confirm that access works from this computer. They run automatically every 15 minutes while XrayKeeper Desk is open.",
   checks: "Connection checks",
   automatic: "Automatic checks",
   autoHint:
@@ -103,7 +103,7 @@ const en = {
   noUsers: "Create your first user",
   noServers: "Add your first server",
   emptyUsers: "Users appear here after you create access.",
-  emptyServers: "Connect a server you own to start using OVPN.",
+  emptyServers: "Connect a server you own to start using XrayKeeper.",
   search: "Search users",
   all: "All",
   details: "Details",
@@ -145,7 +145,7 @@ const en = {
   action: "Action",
   actions: "Actions",
   update: "Update server",
-  install: "Install OVPN",
+  install: "Install XrayKeeper",
   restart: "Restart services",
   logs: "View logs",
   backup: "Create backup",
@@ -161,7 +161,7 @@ const en = {
   appearance: "Appearance",
   dark: "Dark",
   light: "Light",
-  about: "About OVPN Desk",
+  about: "About XrayKeeper Desk",
   nodeUnavailable:
     "Server is not responding. Check its address and SSH access.",
   stalePlan: "The configuration changed. Review a new plan before applying.",
@@ -186,14 +186,14 @@ const en = {
   output: "Diagnostic output",
   export: "Export",
   serverSetupHint:
-    "Register the server, check SSH access, then install OVPN and verify a connection.",
+    "Register the server, check SSH access, then install XrayKeeper and verify a connection.",
   of: "of",
   activeUsers: "Users with active connections",
   problems: "Connections needing attention",
   time: "Measured at",
   advancedHint:
     "Less common CLI actions. Review their parameters and affected servers before continuing.",
-  deleteServer: "Remove OVPN",
+  deleteServer: "Remove XrayKeeper",
   minRemaining: "Closest to the limit",
   noRoutes: "Checks appear here after automatic checks are enabled.",
   fresh: "Fresh",
@@ -227,7 +227,7 @@ const ru: Messages = {
 
   serverSetup: "Настройка сервера",
   serverAddressHint:
-    "Нужен Linux-сервер с доступом по SSH-ключу. Домен должен указывать на этот сервер.",
+    "Нужен чистый сервер с Linux. Без домена пользователи подключаются по его адресу.",
   address: "Адрес сервера",
   domain: "Домен подключения",
   sshUser: "Пользователь SSH",
@@ -240,13 +240,13 @@ const ru: Messages = {
   serverRegistrationHint:
     "Сервер и подтверждённый ключ сохранятся в локальном рабочем пространстве.",
   installHint:
-    "Установить Docker и службы OVPN на сервер. Перед изменением существующей установки создаётся резервная копия.",
-  serverReady: "OVPN установлен",
+    "Установить Docker и службы XrayKeeper на сервер. Перед изменением существующей установки создаётся резервная копия.",
+  serverReady: "XrayKeeper установлен",
   serverReadyHint:
     "Создайте пользователя, чтобы выдать доступ и проверить подключение.",
   continue: "Далее",
   trustContinue: "Подтвердить ключ и продолжить",
-  installServer: "Установить OVPN",
+  installServer: "Установить XrayKeeper",
   retry: "Повторить",
   done: "Готово",
 
@@ -255,7 +255,7 @@ const ru: Messages = {
   servers: "Серверы",
   activity: "События",
   settings: "Настройки",
-  welcome: "Ваш OVPN",
+  welcome: "Ваш XrayKeeper",
   intro: "Добавьте сервер, создайте пользователя и выдайте доступ.",
   addUser: "Добавить пользователя",
   addServer: "Добавить сервер",
@@ -291,7 +291,7 @@ const ru: Messages = {
   refresh: "Обновить",
   checkNow: "Проверить сейчас",
   checkInfo:
-    "Проверки подтверждают работу доступа с этого компьютера. Они запускаются каждые 15 минут, пока открыт OVPN Desk.",
+    "Проверки подтверждают работу доступа с этого компьютера. Они запускаются каждые 15 минут, пока открыт XrayKeeper Desk.",
   checks: "Проверки подключения",
   automatic: "Автоматические проверки",
   autoHint:
@@ -306,7 +306,7 @@ const ru: Messages = {
   noUsers: "Создайте первого пользователя",
   noServers: "Добавьте первый сервер",
   emptyUsers: "Здесь появятся пользователи, которым вы выдадите доступ.",
-  emptyServers: "Подключите свой сервер, чтобы начать пользоваться OVPN.",
+  emptyServers: "Подключите свой сервер, чтобы начать пользоваться XrayKeeper.",
   search: "Найти пользователя",
   all: "Все",
   details: "Подробности",
@@ -348,7 +348,7 @@ const ru: Messages = {
   action: "Действие",
   actions: "Действия",
   update: "Обновить сервер",
-  install: "Установить OVPN",
+  install: "Установить XrayKeeper",
   restart: "Перезапустить службы",
   logs: "Посмотреть логи",
   backup: "Создать резервную копию",
@@ -364,7 +364,7 @@ const ru: Messages = {
   appearance: "Оформление",
   dark: "Тёмное",
   light: "Светлое",
-  about: "Об OVPN Desk",
+  about: "Об XrayKeeper Desk",
   nodeUnavailable: "Сервер не отвечает. Проверьте его адрес и доступ по SSH.",
   stalePlan: "Настройки изменились. Проверьте новый план перед применением.",
   busy: "Сейчас выполняется другое изменение. Дождитесь его завершения.",
@@ -390,14 +390,14 @@ const ru: Messages = {
   output: "Результат диагностики",
   export: "Экспорт",
   serverSetupHint:
-    "Добавьте сервер, проверьте доступ по SSH, затем установите OVPN и проверьте подключение.",
+    "Добавьте сервер, проверьте доступ по SSH, затем установите XrayKeeper и проверьте подключение.",
   of: "из",
   activeUsers: "Пользователи с активным подключением",
   problems: "Подключения требуют внимания",
   time: "Время измерения",
   advancedHint:
     "Редко используемые команды CLI. Перед запуском проверьте параметры и список серверов.",
-  deleteServer: "Удалить OVPN",
+  deleteServer: "Удалить XrayKeeper",
   minRemaining: "Ближе всего к лимиту",
   noRoutes: "Проверки появятся после включения автоматической проверки.",
   fresh: "Свежие данные",
@@ -428,7 +428,7 @@ const zh: Messages = {
 
   serverSetup: "服务器设置",
   serverAddressHint:
-    "使用支持 SSH 密钥登录的 Linux 服务器。域名必须指向该服务器。",
+    "请使用全新的 Linux 服务器。没有域名时，用户通过服务器地址连接。",
   address: "服务器地址",
   domain: "连接域名",
   sshUser: "SSH 用户名",
@@ -438,12 +438,12 @@ const zh: Messages = {
   hostTrustHint: "信任前，请与服务器控制台或提供商提供的指纹进行比较。",
   fingerprint: "SSH 主机密钥指纹",
   serverRegistrationHint: "服务器和已确认的密钥将保存到本地工作区。",
-  installHint: "在服务器上安装 Docker 和 OVPN 服务。修改现有安装前会创建备份。",
-  serverReady: "OVPN 已安装",
+  installHint: "在服务器上安装 Docker 和 XrayKeeper 服务。修改现有安装前会创建备份。",
+  serverReady: "XrayKeeper 已安装",
   serverReadyHint: "创建用户以分享访问权限并测试连接。",
   continue: "继续",
   trustContinue: "信任此密钥并继续",
-  installServer: "安装 OVPN",
+  installServer: "安装 XrayKeeper",
   retry: "重试",
   done: "完成",
 
@@ -452,7 +452,7 @@ const zh: Messages = {
   servers: "服务器",
   activity: "活动",
   settings: "设置",
-  welcome: "您的 OVPN",
+  welcome: "您的 XrayKeeper",
   intro: "添加服务器、创建用户并分享访问方式。",
   addUser: "添加用户",
   addServer: "添加服务器",
@@ -488,7 +488,7 @@ const zh: Messages = {
   refresh: "刷新",
   checkNow: "立即检查",
   checkInfo:
-    "检查会确认从此电脑连接是否正常。OVPN Desk 打开期间每 15 分钟自动运行。",
+    "检查会确认从此电脑连接是否正常。XrayKeeper Desk 打开期间每 15 分钟自动运行。",
   checks: "连接检查",
   automatic: "自动检查",
   autoHint: "检查所有有效用户和连接方式。小型检查会使用少量用户流量。",
@@ -502,7 +502,7 @@ const zh: Messages = {
   noUsers: "创建第一个用户",
   noServers: "添加第一台服务器",
   emptyUsers: "创建访问后，用户将显示在这里。",
-  emptyServers: "连接您自己的服务器即可开始使用 OVPN。",
+  emptyServers: "连接您自己的服务器即可开始使用 XrayKeeper。",
   search: "搜索用户",
   all: "全部",
   details: "详细信息",
@@ -543,7 +543,7 @@ const zh: Messages = {
   action: "操作",
   actions: "操作",
   update: "更新服务器",
-  install: "安装 OVPN",
+  install: "安装 XrayKeeper",
   restart: "重启服务",
   logs: "查看日志",
   backup: "创建备份",
@@ -559,7 +559,7 @@ const zh: Messages = {
   appearance: "外观",
   dark: "深色",
   light: "浅色",
-  about: "关于 OVPN Desk",
+  about: "关于 XrayKeeper Desk",
   nodeUnavailable: "服务器未响应，请检查地址和 SSH 访问。",
   stalePlan: "配置已改变，请重新查看方案后再应用。",
   busy: "另一个更改正在进行，请等待其完成。",
@@ -579,13 +579,13 @@ const zh: Messages = {
   configure: "配置",
   output: "诊断结果",
   export: "导出",
-  serverSetupHint: "注册服务器、检查 SSH 访问，然后安装 OVPN 并验证连接。",
+  serverSetupHint: "注册服务器、检查 SSH 访问，然后安装 XrayKeeper 并验证连接。",
   of: "/",
   activeUsers: "当前已连接的用户",
   problems: "需要处理的连接",
   time: "测量时间",
   advancedHint: "不常用的 CLI 操作。继续前请检查参数和服务器列表。",
-  deleteServer: "移除 OVPN",
+  deleteServer: "移除 XrayKeeper",
   minRemaining: "最接近额度上限",
   noRoutes: "启用自动检查后，结果将显示在这里。",
   fresh: "最新",
@@ -599,12 +599,64 @@ export function messages(language: Language): Messages {
   return language === "ru" ? ru : language === "zh" ? zh : en;
 }
 export type MessageKey = keyof typeof en;
+/** What to do about the codes that Core 2.1 added. */
+const coreErrors: Record<string, Record<Language, string>> = {
+  SSH_PASSWORD_REFUSED: {
+    en: "The server refused the password. Check it, and check that the provider allows a login with a password. A server that takes only keys needs yours: add it in the provider's panel.",
+    ru: "Сервер не принял пароль. Проверьте его и то, что провайдер разрешает вход по паролю. Если сервер принимает только ключи, добавьте свой ключ в панели провайдера.",
+    zh: "服务器拒绝了密码。请检查密码，并确认服务商允许使用密码登录。如果服务器只接受密钥，请在服务商面板中添加您的密钥。",
+  },
+  SERVER_NAME_TAKEN: {
+    en: "A server with this name is already in the list. Choose another name.",
+    ru: "Сервер с таким именем уже есть в списке. Выберите другое имя.",
+    zh: "列表中已有同名服务器。请换一个名称。",
+  },
+  SSH_PASSWORD_CHANGE_REQUIRED: {
+    en: "The server wants a new password first. Log in once with SSH or in the provider's console, set a new password and enter it here.",
+    ru: "Сервер требует сначала сменить пароль. Войдите один раз по SSH или в консоли провайдера, задайте новый пароль и введите его здесь.",
+    zh: "服务器要求先更改密码。请通过 SSH 或服务商控制台登录一次，设置新密码，然后在此输入。",
+  },
+  SSH_KEY_INSTALL_FAILED: {
+    en: "The login works, but the SSH key could not be installed. Try again, or add your key in the provider's panel.",
+    ru: "Вход выполнен, но установить SSH-ключ не удалось. Повторите или добавьте свой ключ в панели провайдера.",
+    zh: "登录成功，但无法安装 SSH 密钥。请重试，或在服务商面板中添加您的密钥。",
+  },
+  SERVER_IN_USE: {
+    en: "Another workspace installed XrayKeeper on this server, and nothing was changed on it. Manage it from the computer that installed it. If this computer has no servers of its own, you can copy the folder ~/.xraykeeper from there instead.",
+    ru: "XrayKeeper на этот сервер установлен с другого компьютера, поэтому на нём ничего не изменено. Управляйте сервером оттуда. Если на этом компьютере нет своих серверов, можно скопировать с того компьютера папку ~/.xraykeeper.",
+    zh: "该服务器上的 XrayKeeper 由另一个工作区安装，未做任何更改。请在安装它的电脑上管理。如果本机没有自己的服务器，也可以从那台电脑复制 ~/.xraykeeper 文件夹。",
+  },
+  SSH_HOST_KEY_UNKNOWN: {
+    en: "The server key is not confirmed yet. Open Update SSH access, compare the fingerprint with the provider's console and confirm it.",
+    ru: "Ключ сервера ещё не подтверждён. Откройте «Настроить доступ по SSH», сравните отпечаток с консолью провайдера и подтвердите его.",
+    zh: "服务器密钥尚未确认。请打开“更新 SSH 访问”，将指纹与服务商控制台中的指纹进行比较并确认。",
+  },
+  SSH_SUDO_REQUIRED: {
+    en: "The login works, but this user has no administrator rights. Use root, or allow the user sudo without a password.",
+    ru: "Вход выполнен, но у этого пользователя нет прав администратора. Используйте root или разрешите пользователю sudo без пароля.",
+    zh: "登录成功，但该用户没有管理员权限。请使用 root，或允许该用户免密码使用 sudo。",
+  },
+  SERVER_NOT_FOUND: {
+    en: "This server is not in the workspace any more. Refresh the page.",
+    ru: "Этого сервера уже нет в рабочих данных. Обновите страницу.",
+    zh: "该服务器已不在工作区中。请刷新页面。",
+  },
+  // Not SUBSCRIPTION_USER_NOT_FOUND, which has a text of its own above this list.
+  USER_NOT_FOUND: {
+    en: "This user is not on the server any more. Refresh the page.",
+    ru: "Этого пользователя уже нет на сервере. Обновите страницу.",
+    zh: "该用户已不在服务器上。请刷新页面。",
+  },
+};
 export function errorMessage(error: unknown, language: Language): string {
   const text = error instanceof Error ? error.message : String(error);
   const t = messages(language);
+  if (text.includes("SUBSCRIPTION_USER_NOT_FOUND")) return t.missingAssignments;
   if (text.includes("HA_BACKENDS_REQUIRED")) return uiCopy(language).noBackends;
   if (text.includes("HA_BACKENDS_INCOMPATIBLE"))
     return uiCopy(language).backendChoiceHint;
+  for (const [code, texts] of Object.entries(coreErrors))
+    if (text.includes(code)) return texts[language];
   if (text.includes("SSH_HOST_UNREACHABLE")) return t.nodeUnavailable;
   if (text.includes("SSH_ACCESS_FAILED")) return t.sshAccessFailed;
   if (text.includes("SSH_HOST_KEY_CHANGED")) return t.hostKeyChanged;
@@ -622,14 +674,13 @@ export function errorMessage(error: unknown, language: Language): string {
     return language === "ru" ? "Часть серверов не ответила. Для них сохранены предыдущие профили."
       : language === "zh" ? "部分服务器无响应，已保留这些服务器的原有配置。"
       : "Some servers did not respond. Their last published profiles were kept.";
-  if (text.includes("SUBSCRIPTION_USER_NOT_FOUND")) return t.missingAssignments;
   if (text.includes("USER_ASSIGNMENT_CONFLICT")) return t.assignmentConflict;
   if (text.includes("STALE_PLAN")) return t.stalePlan;
   if (text.includes("WORKSPACE_BUSY")) return t.busy;
   if (text.includes("WORKSPACE_NEWER"))
-    return language === "ru" ? "Данные изменены более новой версией OVPN. Обновите OVPN Desk."
-      : language === "zh" ? "数据已被更新版本的 OVPN 修改。请更新 OVPN Desk。"
-      : "A newer version of OVPN changed this data. Update OVPN Desk.";
+    return language === "ru" ? "Данные изменены более новой версией XrayKeeper. Обновите XrayKeeper Desk."
+      : language === "zh" ? "数据已被更新版本的 XrayKeeper 修改。请更新 XrayKeeper Desk。"
+      : "A newer version of XrayKeeper changed this data. Update XrayKeeper Desk.";
   if (text.includes("SERVER_NOT_READY"))
     return language === "ru" ? "Сервер не готов к установке, на нём ничего не изменено. Проверьте доступ по SSH: отчёт покажет, что исправить."
       : language === "zh" ? "服务器尚未准备好安装，未做任何更改。请运行 SSH 访问检查，报告会说明需要修复的内容。"

@@ -3,7 +3,7 @@
 //
 // The worker runs `ssh` and `scp` from PATH. Install puts wrappers first on PATH that run
 // the test binary instead; its TestMain hands them to Run. For the fake SSH user they answer
-// what the worker sends to a node: the writer lock, the config upload and ovpn-agent calls
+// what the worker sends to a node: the writer lock, the config upload and xraykeeper-agent calls
 // through curl. Other destinations go to the real tools.
 package fakenode
 
@@ -32,18 +32,19 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
+	"xraykeeper/internal/subscription"
 )
 
 // User is the SSH user of fake nodes in a workspace.
 const User = "fake-node"
 
 const (
-	toolVariable  = "OVPN_FAKE_NODE_TOOL"
-	stateVariable = "OVPN_FAKE_NODE_STATE"
-	realVariable  = "OVPN_FAKE_NODE_REAL_"
+	toolVariable  = "XRAYKEEPER_FAKE_NODE_TOOL"
+	stateVariable = "XRAYKEEPER_FAKE_NODE_STATE"
+	realVariable  = "XRAYKEEPER_FAKE_NODE_REAL_"
 )
 
 // Nodes are the fake nodes of one test.
@@ -167,7 +168,7 @@ func fixtureUsage(server model.Server, index int) model.ProfileUsage {
 	return usage
 }
 
-// Delivery serves the subscriptions of a workspace over HTTPS, as `ovpn subscription serve`
+// Delivery serves the subscriptions of a workspace over HTTPS, as `xraykeeper subscription serve`
 // does, and returns its origin. The worker trusts its certificate through SSL_CERT_FILE,
 // which Go reads on Linux and other Unix systems but not on macOS; ok is false there.
 func (n *Nodes) Delivery(t testing.TB, ctx context.Context, workspace string) (origin string, ok bool) {
@@ -283,11 +284,15 @@ func run(tool string, args []string) int {
 	}
 	command := strings.Join(rest, " ")
 	switch {
-	case strings.Contains(command, "flock -n /var/lock/ovpn-control.lock"):
-		fmt.Println("OVPN_LOCKED")
+	case strings.Contains(command, deploy.OwnerCommand()):
+		// Nobody else installed XrayKeeper on this node.
+		fmt.Println("none")
+		return 0
+	case strings.Contains(command, "flock -n /var/lock/xraykeeper-control.lock"):
+		fmt.Println("XRAYKEEPER_LOCKED")
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		return 0
-	case strings.Contains(command, "mv /tmp/ovpn-config.json"):
+	case strings.Contains(command, "mv /tmp/xraykeeper-config.json"):
 		pause(state)
 		return 0
 	case strings.Contains(command, "/.config.json.XXXXXX") && strings.Contains(command, "sha256sum -c"):
@@ -296,14 +301,14 @@ func run(tool string, args []string) int {
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		pause(state)
 		return 0
-	case strings.Contains(command, "\nsnapshot /opt/ovpn-backups/"):
+	case strings.Contains(command, "\nsnapshot /opt/xraykeeper-backups/"):
 		// The backup taken before a change.
 		pause(state)
 		return 0
 	case strings.Contains(command, "/notify\""):
 		// Telegram notifications are best effort.
 		return 0
-	case strings.Contains(command, "curl") && strings.Contains(command, "OVPN_HTTP_STATUS"):
+	case strings.Contains(command, "curl") && strings.Contains(command, "XRAYKEEPER_HTTP_STATUS"):
 		if out, err := agent(filepath.Join(state, host), command); err == nil {
 			fmt.Print(out)
 			return 0
@@ -360,7 +365,7 @@ var (
 	curlMethod = regexp.MustCompile(`-X ([A-Z]+)`)
 )
 
-// agent answers one curl command as ovpn-agent would, each body followed by the status
+// agent answers one curl command as xraykeeper-agent would, each body followed by the status
 // marker the worker parses.
 func agent(dir, command string) (string, error) {
 	// The request is on the first line; a JSON payload follows in a here-document.
@@ -404,7 +409,7 @@ func agent(dir, command string) (string, error) {
 				return "", err
 			}
 		}
-		fmt.Fprintf(&out, "%s\nOVPN_HTTP_STATUS:%d", body, status)
+		fmt.Fprintf(&out, "%s\nXRAYKEEPER_HTTP_STATUS:%d", body, status)
 		if len(urls) > 1 {
 			out.WriteString("\n")
 		}

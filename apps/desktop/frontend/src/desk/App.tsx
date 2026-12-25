@@ -39,11 +39,11 @@ function preference(key: string, fallback: string): string {
 }
 export function App() {
   const [language, setLanguage] = useState<Language>(() => {
-    const value = preference("ovpn-desk.language", "en");
+    const value = preference("xraykeeper-desk.language", "en");
     return value === "ru" || value === "zh" ? value : "en";
   });
   const [theme, setTheme] = useState(() =>
-    preference("ovpn-desk.theme", "dark") === "light" ? "light" : "dark",
+    preference("xraykeeper-desk.theme", "dark") === "light" ? "light" : "dark",
   );
   const [view, setView] = useState<View>("overview");
   const [serverWizard, setServerWizard] = useState(false);
@@ -83,13 +83,13 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = language;
     try {
-      localStorage.setItem("ovpn-desk.language", language);
+      localStorage.setItem("xraykeeper-desk.language", language);
     } catch {}
   }, [language]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
-      localStorage.setItem("ovpn-desk.theme", theme);
+      localStorage.setItem("xraykeeper-desk.theme", theme);
     } catch {}
   }, [theme]);
   useEffect(() => {
@@ -179,11 +179,11 @@ export function App() {
         <button
           className="desk-brand"
           onClick={() => setView("overview")}
-          aria-label="OVPN Desk"
+          aria-label="XrayKeeper Desk"
         >
-          <img src={`${import.meta.env.BASE_URL}brand/ovpn.svg`} alt="OVPN" />
+          <img src={`${import.meta.env.BASE_URL}brand/xraykeeper.svg`} alt="XrayKeeper" />
           <span>
-            OVPN<small>DESK</small>
+            XrayKeeper<small>DESK</small>
           </span>
         </button>
         <nav aria-label="Workspace">
@@ -208,13 +208,13 @@ export function App() {
             <Icon name="settings" />
             {t.settings}
           </button>
-          <small>OVPN Desk {version}</small>
+          <small>XrayKeeper Desk {version}</small>
         </div>
       </aside>
       <div className="desk-body">
         <header className="desk-topbar">
           <span>
-            OVPN Desk <span>/</span> {t[view]}
+            XrayKeeper Desk <span>/</span> {t[view]}
           </span>
           <div className="desk-topbar-actions">
           <OperationsChip jobs={jobs} tools={observation.jobs} language={language} onActivity={() => setView("activity")} />
@@ -362,7 +362,7 @@ export function App() {
           <span>
             {visibleSnapshot.running && snapshot.active
               ? `${snapshot.active} ${t.checking}`
-              : `OVPN Desk ${version}`}
+              : `XrayKeeper Desk ${version}`}
           </span>
         </footer>
       </div>
@@ -380,6 +380,12 @@ export function App() {
             void refreshJobs();
           }}
           onStarted={onJobChange}
+          onFirstPerson={() => {
+            setServerWizard(false);
+            void refresh();
+            choose(createAction);
+          }}
+          hasUsers={users.length > 0}
           panel={panelHost}
           onChanged={() => {
             void refresh();
@@ -403,6 +409,7 @@ export function App() {
             void refresh();
           }}
           onShare={(username) => choose("user.link", shareDefaults(username, servers))}
+          onCheck={(username, server, profile) => choose("user.probe", { username, server, profile })}
           onStarted={onJobChange}
           panel={panelHost}
           log={operationLog}

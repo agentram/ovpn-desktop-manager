@@ -10,19 +10,19 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/desktop/fakenode"
-	operations "ovpn/internal/operations/api"
+	"xraykeeper/internal/desktop/fakenode"
+	operations "xraykeeper/internal/operations/api"
 )
 
 // TestCreateAndShareThroughWorker sends the requests of the create-and-share panel in
 // subscription mode to the real worker: a user with a one-time code and a user with a link.
 // Core 1.18.5 refused the node step of every such create with APPLY_UNVERIFIED
-// (agentram/ovpn#105). The servers are fake nodes; the delivery origin serves the
+// (agentram/xraykeeper#105). The servers are fake nodes; the delivery origin serves the
 // workspace's own bundles over HTTPS.
 func TestCreateAndShareThroughWorker(t *testing.T) {
-	worker, fixture := os.Getenv("OVPN_E2E_WORKER"), os.Getenv("OVPN_E2E_FIXTURE")
+	worker, fixture := os.Getenv("XRAYKEEPER_E2E_WORKER"), os.Getenv("XRAYKEEPER_E2E_FIXTURE")
 	if worker == "" || fixture == "" {
-		t.Skip("set OVPN_E2E_WORKER and OVPN_E2E_FIXTURE to the worker and fixture built from this tree")
+		t.Skip("set XRAYKEEPER_E2E_WORKER and XRAYKEEPER_E2E_FIXTURE to the worker and fixture built from this tree")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

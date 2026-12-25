@@ -2,7 +2,7 @@ package desktop
 
 import (
 	"context"
-	"ovpn/internal/app/dto"
+	"xraykeeper/internal/app/dto"
 )
 
 func (w *Worker) DeskSnapshot(ctx context.Context) (dto.DeskSnapshot, error) {

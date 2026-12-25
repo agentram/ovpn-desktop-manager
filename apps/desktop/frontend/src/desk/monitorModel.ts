@@ -1,6 +1,6 @@
 /** Services of the optional monitoring stack, as `server monitor status` lists them. */
 export const monitorServices = ["prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor"] as const;
-const BOT = "ovpn-telegram-bot";
+const BOT = "xraykeeper-telegram-bot";
 
 export type MonitorState = "running" | "partial" | "off";
 
@@ -35,7 +35,7 @@ export function parseMonitorStatus(text: string, checkedAt: string): MonitorRead
   };
 }
 
-const key = (serverId: string) => `ovpn-desk-monitor:${serverId}`;
+const key = (serverId: string) => `xraykeeper-desk-monitor:${serverId}`;
 
 export function savedReading(serverId: string, storage: Pick<Storage, "getItem"> = localStorage): MonitorReading | null {
   try {

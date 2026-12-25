@@ -1,6 +1,6 @@
 # Security Policy
 
-Report security issues privately to an OVPN Desk maintainer. Include the version,
+Report security issues privately to an XrayKeeper Desk maintainer. Include the version,
 affected feature, steps to reproduce with synthetic data, and expected impact.
 Keep credentials, connection links, QR codes, server endpoints, and personal
 data out of issue bodies, logs, and attachments.

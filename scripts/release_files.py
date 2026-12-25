@@ -11,14 +11,14 @@ import tarfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = 'https://github.com/agentram/ovpn-desktop-manager'
+REPOSITORY = 'https://github.com/agentram/xraykeeper-desk'
 
 # The names have no version, so links to releases/latest/download/ stay valid.
 PACKAGES = {
-    ('darwin', 'arm64'): ('ovpn-desk-macos-arm64.tar.gz', 'macOS 13+, Apple silicon'),
-    ('darwin', 'amd64'): ('ovpn-desk-macos-amd64.tar.gz', 'macOS 13+, Intel'),
-    ('windows', 'amd64'): ('ovpn-desk-windows-amd64.zip', 'Windows x64'),
-    ('linux', 'amd64'): ('ovpn-desk-linux-amd64.tar.gz', 'Linux x64 (GTK 4, WebKitGTK 6)'),
+    ('darwin', 'arm64'): ('xraykeeper-desk-macos-arm64.tar.gz', 'macOS 13+, Apple silicon'),
+    ('darwin', 'amd64'): ('xraykeeper-desk-macos-amd64.tar.gz', 'macOS 13+, Intel'),
+    ('windows', 'amd64'): ('xraykeeper-desk-windows-amd64.zip', 'Windows x64'),
+    ('linux', 'amd64'): ('xraykeeper-desk-linux-amd64.tar.gz', 'Linux x64 (GTK 4, WebKitGTK 6)'),
 }
 
 NOTES = '''\
@@ -40,17 +40,17 @@ Download `SHA256SUMS.txt` to the same folder as the package.
 
 - macOS: `shasum -a 256 --check --ignore-missing SHA256SUMS.txt`
 - Linux: `sha256sum --check --ignore-missing SHA256SUMS.txt`
-- Windows (PowerShell): `Get-FileHash .\\ovpn-desk-windows-amd64.zip`, then compare the value with the line in `SHA256SUMS.txt`
+- Windows (PowerShell): `Get-FileHash .\\xraykeeper-desk-windows-amd64.zip`, then compare the value with the line in `SHA256SUMS.txt`
 
 ### Open the app
 
-- **macOS:** extract the archive and open `OVPN Desk.app`. macOS blocks it: close the message, open **System Settings → Privacy & Security** and select **Open Anyway**.
-- **Windows:** extract all files and open `ovpn-desk/ovpn-desk.exe`. If Windows shows **Windows protected your PC**, select **More info → Run anyway**.
-- **Linux:** extract the archive, install `libgtk-4-1` and `libwebkitgtk-6.0-4` (Ubuntu 24.04) and run `./ovpn-desk/ovpn-desk`.
+- **macOS:** extract the archive and open `XrayKeeper Desk.app`. macOS blocks it: close the message, open **System Settings → Privacy & Security** and select **Open Anyway**.
+- **Windows:** extract all files and open `xraykeeper-desk/xraykeeper-desk.exe`. If Windows shows **Windows protected your PC**, select **More info → Run anyway**.
+- **Linux:** extract the archive, install `libgtk-4-1` and `libwebkitgtk-6.0-4` (Ubuntu 24.04) and run `./xraykeeper-desk/xraykeeper-desk`.
 
 More: [installation]({docs}).
 
-Built from {app} with OVPN Core {core_version} ({core}).
+Built from {app} with XrayKeeper Core {core_version} ({core}).
 '''
 
 
@@ -119,7 +119,7 @@ def main():
     args = parser.parse_args()
     version = (ROOT / 'VERSION').read_text().strip()
     app = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    found = collect(args.packages, version, app, (ROOT / 'OVPN_CORE_COMMIT').read_text().strip())
+    found = collect(args.packages, version, app, (ROOT / 'XRAYKEEPER_CORE_COMMIT').read_text().strip())
     args.notes.write_text(write(found, args.out, version, (ROOT / 'CHANGELOG.md').read_text()))
     print((args.out / 'SHA256SUMS.txt').read_text(), end='')
 

@@ -5,7 +5,7 @@ For maintainers and contributors. To build the app for yourself, see [installati
 ## Versions
 
 `VERSION` is the application version. Keep it aligned with the first numbered
-changelog entry and the README. The pinned OVPN core has its own version.
+changelog entry and the README. The pinned XrayKeeper core has its own version.
 Pin a published Core release before you distribute a build, and repeat the
 packaging and workspace upgrade tests.
 
@@ -39,12 +39,12 @@ localized UI. From the prepared core tree, use the same journey locally:
 ```sh
 cd .build/core
 (cd apps/desktop/frontend && npx --no-install playwright install chromium)
-go build -o bin/ovpn-worker ./cmd/ovpn
-go build -o bin/ovpn-fixture ./tests/e2e/fixture
+go build -o bin/xraykeeper-worker ./cmd/xraykeeper
+go build -o bin/xraykeeper-fixture ./tests/e2e/fixture
 version="$(cat APP_VERSION)"
-OVPN_E2E_WORKER="$PWD/bin/ovpn-worker" OVPN_E2E_FIXTURE="$PWD/bin/ovpn-fixture" \
-  OVPN_DESK_EXPECTED_VERSION="$version" go -C apps/desktop test \
-  -ldflags "-X ovpn/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1
+XRAYKEEPER_E2E_WORKER="$PWD/bin/xraykeeper-worker" XRAYKEEPER_E2E_FIXTURE="$PWD/bin/xraykeeper-fixture" \
+  XRAYKEEPER_DESK_EXPECTED_VERSION="$version" go -C apps/desktop test \
+  -ldflags "-X xraykeeper/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1
 ```
 
 The package matrix checks the native host and artifact layout on macOS,

@@ -2,8 +2,9 @@ package main
 
 import (
 	"context"
-	operations "ovpn/internal/operations/api"
 	"time"
+	"xraykeeper/internal/app/dto"
+	operations "xraykeeper/internal/operations/api"
 )
 
 func (s *DeskService) Catalog(ctx context.Context) ([]operations.Action, error) {
@@ -68,4 +69,14 @@ func (s *DeskService) OperationResult(ctx context.Context, id string) (operation
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	return w.OperationResult(ctx, id)
+}
+
+func (s *DeskService) InstallAccess(ctx context.Context, r dto.AccessRequest) (dto.Access, error) {
+	w, e := s.connect()
+	if e != nil {
+		return dto.Access{}, e
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	return w.InstallAccess(ctx, r)
 }

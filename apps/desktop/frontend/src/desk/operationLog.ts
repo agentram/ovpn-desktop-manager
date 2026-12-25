@@ -1,7 +1,7 @@
 import type { Job } from "./api";
 
 // Core reports a job's steps and their states, but nothing inside a step yet
-// (agentram/ovpn#108). Desk keeps what it observes while it polls: when the job
+// (agentram/xraykeeper#108). Desk keeps what it observes while it polls: when the job
 // and each server's step changed state. That is the progress log of the panel
 // and the source of each step's elapsed time.
 

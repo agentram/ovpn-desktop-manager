@@ -11,7 +11,7 @@ on:
     branches: [main]
     paths:
       - .go-version
-      - OVPN_CORE_COMMIT
+      - XRAYKEEPER_CORE_COMMIT
       - apps/desktop/go.sum
       - apps/desktop/frontend/package-lock.json
       - .github/workflows/build.yml
@@ -59,8 +59,8 @@ jobs:
       matrix:
         platform: ${{ github.event_name != 'workflow_dispatch' && fromJSON('["linux","windows"]') || inputs.scope == 'all' && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
     env:
-      OVPN_TARGET: ${{ startsWith(matrix.platform, 'macos-') && 'darwin' || matrix.platform }}
-      OVPN_ARCH: ${{ matrix.platform == 'macos-arm64' && 'arm64' || 'amd64' }}
+      XRAYKEEPER_TARGET: ${{ startsWith(matrix.platform, 'macos-') && 'darwin' || matrix.platform }}
+      XRAYKEEPER_ARCH: ${{ matrix.platform == 'macos-arm64' && 'arm64' || 'amd64' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -70,9 +70,9 @@ jobs:
           go-version-file: .go-version
           cache-dependency-path: |
             .go-version
-            OVPN_CORE_COMMIT
+            XRAYKEEPER_CORE_COMMIT
             apps/desktop/go.sum
-      - name: Prepare the pinned OVPN source
+      - name: Prepare the pinned XrayKeeper source
         run: python3 scripts/prepare_core.py
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -95,7 +95,7 @@ jobs:
           npm run build
       - name: Build matching worker and native application
         shell: bash
-        run: python3 .build/core/scripts/build_desktop.py --target "$OVPN_TARGET" --arch "$OVPN_ARCH" --skip-frontend
+        run: python3 .build/core/scripts/build_desktop.py --target "$XRAYKEEPER_TARGET" --arch "$XRAYKEEPER_ARCH" --skip-frontend
       - name: Desktop host checks
         env:
           CGO_ENABLED: ${{ runner.os == 'Windows' && '0' || '1' }}
@@ -111,7 +111,7 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Package and verify distribution
         id: package
-        run: python3 .build/core/scripts/package_desktop.py --target "$OVPN_TARGET" --arch "$OVPN_ARCH" --github-output "$GITHUB_OUTPUT"
+        run: python3 .build/core/scripts/package_desktop.py --target "$XRAYKEEPER_TARGET" --arch "$XRAYKEEPER_ARCH" --github-output "$GITHUB_OUTPUT"
         shell: bash
       - name: Upload application archive
         id: upload
@@ -134,7 +134,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "### OVPN Desk"
+            echo "### XrayKeeper Desk"
             printf '[Download %s](%s)\n\n' "$PACKAGE_NAME" "$ARTIFACT_URL"
             printf 'Commit %s\n\n' "$(git rev-parse HEAD)"
             echo 'The archive includes the matching worker, build metadata and checksums.'
@@ -158,9 +158,9 @@ jobs:
           go-version-file: .go-version
           cache-dependency-path: |
             .go-version
-            OVPN_CORE_COMMIT
+            XRAYKEEPER_CORE_COMMIT
             apps/desktop/go.sum
-      - name: Prepare the pinned OVPN source
+      - name: Prepare the pinned XrayKeeper source
         run: python3 scripts/prepare_core.py
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -176,9 +176,9 @@ jobs:
       - name: Exercise operator journeys
         working-directory: .build/core
         run: |
-          go build -o "$RUNNER_TEMP/ovpn-worker" ./cmd/ovpn
-          go build -o "$RUNNER_TEMP/ovpn-fixture" ./tests/e2e/fixture
+          go build -o "$RUNNER_TEMP/xraykeeper-worker" ./cmd/xraykeeper
+          go build -o "$RUNNER_TEMP/xraykeeper-fixture" ./tests/e2e/fixture
           version="$(cat APP_VERSION)"
-          OVPN_E2E_WORKER="$RUNNER_TEMP/ovpn-worker" OVPN_E2E_FIXTURE="$RUNNER_TEMP/ovpn-fixture" \
-            OVPN_DESK_EXPECTED_VERSION="$version" go -C apps/desktop test -v \
-            -ldflags "-X ovpn/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1
+          XRAYKEEPER_E2E_WORKER="$RUNNER_TEMP/xraykeeper-worker" XRAYKEEPER_E2E_FIXTURE="$RUNNER_TEMP/xraykeeper-fixture" \
+            XRAYKEEPER_DESK_EXPECTED_VERSION="$version" go -C apps/desktop test -v \
+            -ldflags "-X xraykeeper/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1

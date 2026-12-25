@@ -61,7 +61,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: ${{ runner.temp }}/packages
-          pattern: ovpn-desk-*
+          pattern: xraykeeper-desk-*
       - name: Verify the packages and write the release files
         run: python3 -B scripts/release_files.py --packages "$RUNNER_TEMP/packages" --out "$RUNNER_TEMP/release" --notes "$RUNNER_TEMP/notes.md"
       - name: Create the draft
@@ -76,7 +76,7 @@ jobs:
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$draft"
           done
           gh release create "$version" "$RUNNER_TEMP"/release/* --repo "$GITHUB_REPOSITORY" \
-            --draft --target "$GITHUB_SHA" --title "OVPN Desk $version" --notes-file "$RUNNER_TEMP/notes.md"
+            --draft --target "$GITHUB_SHA" --title "XrayKeeper Desk $version" --notes-file "$RUNNER_TEMP/notes.md"
       - name: Check the uploaded files
         env:
           GH_TOKEN: ${{ github.token }}

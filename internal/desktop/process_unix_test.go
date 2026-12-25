@@ -13,8 +13,8 @@ import (
 
 func TestWorkerShutdownReleasesDescendantListener(t *testing.T) {
 	state := filepath.Join(t.TempDir(), "child-endpoint")
-	t.Setenv("OVPN_DESKTOP_WORKER_TEST", "with-child")
-	t.Setenv("OVPN_DESKTOP_CHILD_STATE", state)
+	t.Setenv("XRAYKEEPER_DESKTOP_WORKER_TEST", "with-child")
+	t.Setenv("XRAYKEEPER_DESKTOP_CHILD_STATE", state)
 	w, err := Launch(context.Background(), helperConfig(t))
 	if err != nil {
 		t.Fatal(err)

@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/desktop/fakenode"
-	"ovpn/internal/machine"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/desktop/fakenode"
+	"xraykeeper/internal/machine"
 )
 
 type helperBackend struct{}
@@ -36,10 +36,10 @@ func TestMain(m *testing.M) {
 	if code, ok := fakenode.Run(); ok {
 		os.Exit(code)
 	}
-	if helper := os.Getenv("OVPN_DESKTOP_WORKER_TEST"); helper != "" {
+	if helper := os.Getenv("XRAYKEEPER_DESKTOP_WORKER_TEST"); helper != "" {
 		if helper == "child" {
 			listener, err := net.Listen("tcp", "127.0.0.1:0")
-			if err != nil || os.WriteFile(os.Getenv("OVPN_DESKTOP_CHILD_STATE"), []byte(listener.Addr().String()), 0o600) != nil {
+			if err != nil || os.WriteFile(os.Getenv("XRAYKEEPER_DESKTOP_CHILD_STATE"), []byte(listener.Addr().String()), 0o600) != nil {
 				os.Exit(1)
 			}
 			_, _ = listener.Accept()
@@ -51,7 +51,7 @@ func TestMain(m *testing.M) {
 				os.Exit(1)
 			}
 			child := exec.Command(path)
-			child.Env = append(os.Environ(), "OVPN_DESKTOP_WORKER_TEST=child")
+			child.Env = append(os.Environ(), "XRAYKEEPER_DESKTOP_WORKER_TEST=child")
 			if child.Start() != nil {
 				os.Exit(1)
 			}
@@ -83,7 +83,7 @@ func helperConfig(t *testing.T) Config {
 }
 
 func TestWorkerRoundTripConcurrentQueriesAndShutdown(t *testing.T) {
-	t.Setenv("OVPN_DESKTOP_WORKER_TEST", "serve")
+	t.Setenv("XRAYKEEPER_DESKTOP_WORKER_TEST", "serve")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	w, err := Launch(ctx, helperConfig(t))
@@ -108,7 +108,7 @@ func TestWorkerRoundTripConcurrentQueriesAndShutdown(t *testing.T) {
 }
 
 func TestWorkerTimeoutKillsUncertainSession(t *testing.T) {
-	t.Setenv("OVPN_DESKTOP_WORKER_TEST", "serve")
+	t.Setenv("XRAYKEEPER_DESKTOP_WORKER_TEST", "serve")
 	w, err := Launch(context.Background(), helperConfig(t))
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestWorkerTimeoutKillsUncertainSession(t *testing.T) {
 }
 
 func TestWorkerProtocolNoiseIsRedacted(t *testing.T) {
-	t.Setenv("OVPN_DESKTOP_WORKER_TEST", "noise")
+	t.Setenv("XRAYKEEPER_DESKTOP_WORKER_TEST", "noise")
 	_, err := Launch(context.Background(), helperConfig(t))
 	if err == nil || strings.Contains(err.Error(), "private") {
 		t.Fatal("protocol noise escaped")

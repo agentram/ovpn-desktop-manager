@@ -1,4 +1,4 @@
-# OVPN Desk documentation
+# XrayKeeper Desk documentation
 
 New here? Start with the [first steps](../README.md#first-steps).
 
@@ -8,11 +8,11 @@ New here? Start with the [first steps](../README.md#first-steps).
 - [User guide](desktop.md): servers, users, subscriptions, checks, backups, high availability and settings
 - [Troubleshooting](troubleshooting.md)
 
-Desk uses OVPN Core on the server. These Core guides explain the server side:
+Desk uses XrayKeeper Core on the server. These Core guides explain the server side:
 
-- [Client guide](https://github.com/agentram/ovpn/blob/main/docs/clients.md) for the people you share access with
-- [Transport profiles](https://github.com/agentram/ovpn/blob/main/docs/transports.md), called connection methods in Desk
-- [Security model](https://github.com/agentram/ovpn/blob/main/docs/security.md)
+- [Client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md) for the people you share access with
+- [Transport profiles](https://github.com/agentram/xraykeeper/blob/main/docs/transports.md), called connection methods in Desk
+- [Security model](https://github.com/agentram/xraykeeper/blob/main/docs/security.md)
 
 ## For developers
 
