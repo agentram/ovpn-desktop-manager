@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { actionLabels, errorMessage, fill, messages, serverCount, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy } from "./index.ts";
+import { actionLabels, errorMessage, fill, messages, serverCount, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
 import type { Language } from "./index.ts";
 
 const languages: Language[] = ["en", "ru", "zh"];
-const catalogs = { messages, ui: uiCopy, operator: operatorCopy, overview: overviewCopy, users: usersCopy, servers: serversCopy, methods: methodsCopy, subscriptions: subscriptionsCopy, monitoring: monitoringCopy, activity: activityCopy };
+const catalogs = { messages, ui: uiCopy, operator: operatorCopy, overview: overviewCopy, users: usersCopy, servers: serversCopy, methods: methodsCopy, subscriptions: subscriptionsCopy, monitoring: monitoringCopy, activity: activityCopy, invitation: invitationCopy };
 
 for (const [name, catalog] of Object.entries(catalogs)) {
   test(`${name} strings exist in every supported language`, () => {
@@ -54,4 +54,25 @@ test("server counts use the plural form of each language", () => {
     "1 сервер", "3 сервера", "5 серверов", "11 серверов", "21 сервер", "22 сервера",
   ]);
   assert.equal(serverCount(2, "zh"), "2 台服务器");
+});
+
+test("codes of Core have a text of their own in every language", () => {
+  const codes = ["SSH_HOST_UNREACHABLE", "SSH_HOST_KEY_CHANGED", "SSH_HOST_KEY_UNKNOWN", "SSH_ACCESS_FAILED", "SSH_PASSWORD_REFUSED", "SSH_SUDO_REQUIRED", "SERVER_NOT_FOUND", "USER_NOT_FOUND", "SERVER_NOT_READY", "SUBSCRIPTION_USER_NOT_FOUND"];
+  for (const language of languages) {
+    const texts = codes.map((code) => errorMessage(new Error(code), language));
+    assert.ok(!texts.includes(messages(language).operationError), language);
+    assert.equal(new Set(texts).size, codes.length, language);
+  }
+});
+
+test("an invitation names the app, holds the access and warns", () => {
+  for (const language of languages) {
+    for (const access of ["vless://id@vpn.example.com:443?type=tcp#home", "https://vpn.example.com/s/token", "OT1:abc"]) {
+      const text = invitation(`${access}\n`, language)!;
+      assert.ok(text.includes(`\n${access}\n`) && ["1. ", "2. ", "3. "].every((step) => text.includes(step)), `${language} ${access}`);
+      assert.equal(text.includes(".apk"), access.startsWith("OT1:"), `${language} ${access}`);
+    }
+    assert.equal(invitation("vless://one\nvless://two", language), undefined);
+    assert.equal(invitation("plain text", language), undefined);
+  }
 });

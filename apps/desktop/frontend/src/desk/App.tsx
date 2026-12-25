@@ -380,6 +380,11 @@ export function App() {
             void refreshJobs();
           }}
           onStarted={onJobChange}
+          onFirstPerson={() => {
+            setServerWizard(false);
+            void refresh();
+            choose("user.add");
+          }}
           panel={panelHost}
           onChanged={() => {
             void refresh();
@@ -403,6 +408,7 @@ export function App() {
             void refresh();
           }}
           onShare={(username) => choose("user.link", shareDefaults(username, servers))}
+          onCheck={(username, server) => choose("user.probe", { username, server })}
           onStarted={onJobChange}
           panel={panelHost}
           log={operationLog}

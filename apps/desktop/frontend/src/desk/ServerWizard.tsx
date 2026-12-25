@@ -3,6 +3,7 @@ import type { Server } from "../api";
 import { uiCopy, errorMessage, fill, messages, serversCopy } from "./strings";
 import { installPlan, joinablePools, poolTargets } from "./serversModel";
 import { desk } from "./api";
+import { diagnosticChecks } from "./operator";
 import type { ActionRequest, Job, Result } from "./api";
 import type { Language } from "./strings";
 import { requestKey } from "./model";
@@ -18,6 +19,7 @@ export function ServerWizard({
   onViewActivity,
   onChanged,
   onStarted,
+  onFirstPerson,
   panel,
 }: {
   language: Language;
@@ -26,6 +28,8 @@ export function ServerWizard({
   onViewActivity: () => void;
   onChanged: () => void;
   onStarted: (job: Job) => void;
+  /** Opens the panel that creates a person and shows the QR code. */
+  onFirstPerson: () => void;
   panel?: PanelHost;
 }) {
   const t = messages(language);
@@ -54,6 +58,11 @@ export function ServerWizard({
   const [user, setUser] = useState("root");
   const [port, setPort] = useState("22");
   const [identity, setIdentity] = useState("");
+  const [login, setLogin] = useState<"key" | "password">("key");
+  const [password, setPassword] = useState("");
+  // What the check of the server found, when it stops the installation.
+  const [report, setReport] = useState<Result | null>(null);
+  const problems = report ? diagnosticChecks(report).filter((check) => check.status === "fail" || check.status === "warn") : [];
   const [registeredPort, setRegisteredPort] = useState("");
   const [reviewedPort, setReviewedPort] = useState("");
   const [sshVerified, setSSHVerified] = useState(false);
@@ -84,12 +93,17 @@ export function ServerWizard({
         // The wizard polls faster than the workspace: its end is shown here first.
         shown.ended(current.id);
         onChanged();
-        if (current.state !== "succeeded")
+        if (current.state !== "succeeded") {
+          if (input.action === "server.test") {
+            const found = await desk.result(current.id).catch(() => null);
+            if (alive.current) setReport(found);
+          }
           throw new Error(
             current.steps.find((s) => s.code)?.code ||
               current.code ||
               "APPLY_UNVERIFIED",
           );
+        }
         return desk.result(current.id);
       }
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -99,6 +113,7 @@ export function ServerWizard({
   async function execute(work: () => Promise<void>) {
     setBusy(true);
     setError(null);
+    setReport(null);
     try {
       await work();
     } catch (e) {
@@ -146,7 +161,7 @@ export function ServerWizard({
       setSSHVerified(true);
     });
   }
-  async function addServer() {
+  async function addServer(key: string) {
     await run({
         action: "server.add",
         values: {
@@ -154,10 +169,10 @@ export function ServerWizard({
           role,
           "proxy-preset": role === "proxy" ? preset : "",
           host,
-          domain,
+          domain: domain.trim() || host,
           "ssh-user": user,
           "ssh-port": port,
-          "ssh-identity": identity,
+          "ssh-identity": key,
           "trust-fingerprint": fingerprint,
         },
         arguments: [],
@@ -181,9 +196,20 @@ export function ServerWizard({
   // offers to fix the SSH settings without saving the server again.
   async function trustAndInstall() {
     await execute(async () => {
-      if (!registered) await addServer();
+      if (!registered) {
+        let key = identity;
+        if (login === "password") {
+          key = (await desk.installAccess({ host, port: Number(port), user, password, fingerprint })).identity;
+          if (alive.current) {
+            setIdentity(key);
+            setLogin("key");
+            setPassword("");
+          }
+        }
+        await addServer(key);
+      }
       try {
-        await run({ action: "server.test", values: {}, arguments: [name] });
+        await run({ action: "server.test", values: { json: "true" }, arguments: [name] });
       } catch (failure) {
         if (alive.current) setStep(2);
         throw failure;
@@ -225,6 +251,23 @@ export function ServerWizard({
             </code>
           </details>
         </div>
+      )}
+      {problems.length > 0 && (
+        <section className="desk-form" aria-label={sc.fixFirst}>
+          <h3>{sc.fixFirst}</h3>
+          <ul className="desk-targets">
+            {problems.map((check) => (
+              <li key={check.name}>
+                <span className={`status-dot ${check.status === "fail" ? "danger" : "warn"}`} />
+                <strong>{check.name}</strong>
+                <span>
+                  {check.message}
+                  {check.hint && <small> {check.hint}</small>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <div className="desk-form">
         {step === 0 && (
@@ -315,12 +358,12 @@ export function ServerWizard({
             <label>
               {t.domain}
               <input
-                required
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
                 autoComplete="off"
                 placeholder="connect.example.com"
               />
+              <small>{sc.domainHint}</small>
             </label>
             <label>
               {t.sshUser}
@@ -332,14 +375,41 @@ export function ServerWizard({
               />
             </label>
             <label>
-              {t.sshIdentity}
-              <input
-                value={identity}
-                onChange={(e) => setIdentity(e.target.value)}
-                autoComplete="off"
-                placeholder={t.sshAgentHint}
-              />
+              {sc.loginChoice}
+              <select
+                value={login}
+                onChange={(e) => {
+                  setLogin(e.target.value as "key" | "password");
+                  setPassword("");
+                }}
+              >
+                <option value="key">{sc.loginKey}</option>
+                <option value="password">{sc.loginPassword}</option>
+              </select>
             </label>
+            {login === "password" ? (
+              <label>
+                {sc.password}
+                <input
+                  required
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="off"
+                />
+                <small>{sc.passwordHint}</small>
+              </label>
+            ) : (
+              <label>
+                {t.sshIdentity}
+                <input
+                  value={identity}
+                  onChange={(e) => setIdentity(e.target.value)}
+                  autoComplete="off"
+                  placeholder={t.sshAgentHint}
+                />
+              </label>
+            )}
             <details>
               <summary>{t.advanced}</summary>
               <label>
@@ -440,7 +510,7 @@ export function ServerWizard({
             )}
             <ul className="desk-targets">
               <li>{host}</li>
-              <li>{domain}</li>
+              {domain && domain !== host && <li>{domain}</li>}
             </ul>
           </>
         )}
@@ -495,8 +565,13 @@ export function ServerWizard({
           </button>
         )}
         {step === 3 && (
-          <button className="button primary" onClick={onClose}>
+          <button className={`button ${role === "vpn" ? "" : "primary"}`} onClick={onClose}>
             {t.done}
+          </button>
+        )}
+        {step === 3 && role === "vpn" && (
+          <button className="button primary" onClick={onFirstPerson}>
+            {sc.firstPerson}
           </button>
         )}
       </footer>

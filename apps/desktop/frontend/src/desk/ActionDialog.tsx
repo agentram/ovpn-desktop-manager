@@ -1,7 +1,7 @@
 import { usePanelJobs } from "./usePanelJobs";
 import type { PanelHost } from "./panelJobs";
 import { useEffect, useRef, useState } from "react";
-import { uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy } from "./strings";
+import { uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy, invitationCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
 import type { Server, User } from "../api";
@@ -9,6 +9,7 @@ import { desk } from "./api";
 import type { Action, Job, Plan, Result, Field } from "./api";
 import type { Language } from "./strings";
 import { requestKey } from "./model";
+import { Invitation } from "./Invitation";
 import { activeOperation, commandHelp, commandPreview, deployCommand, diagnosticCode, maintenanceStages, requiresSeparateDeploy } from "./operator";
 import { OperationOutput, OperationProgress, progressStepLabel } from "./OperationStatus";
 import { elapsed, stepActiveStates, stepSince } from "./operationLog";
@@ -29,6 +30,7 @@ export function ActionDialog({
   onStarted,
   onViewActivity,
   onShare,
+  onCheck,
   updatesUnavailable,
   workerVersion,
   onReviewDeploy,
@@ -46,6 +48,7 @@ export function ActionDialog({
   panel?: PanelHost;
   onViewActivity: () => void;
   onShare?: (username: string) => void;
+  onCheck?: (username: string, server: string) => void;
   updatesUnavailable: boolean;
   workerVersion: string;
   onReviewDeploy: (server: string) => void;
@@ -542,6 +545,7 @@ export function ActionDialog({
           >
             {copied ? t.copied : t.copy}
           </button>
+          <Invitation content={result.content} language={language} />
         </>
       )}
     </>
@@ -792,6 +796,11 @@ export function ActionDialog({
                 onClick={() => void desk.cancel(jobId).then(() => onStarted()).catch(setError)}
               >
                 {t.cancel}
+              </button>
+            )}
+            {succeeded && action.id === "user.link" && onCheck && selectedServer && values.username && (
+              <button className="button" onClick={() => onCheck(values.username, selectedServer.name)}>
+                {invitationCopy(language).check}
               </button>
             )}
             {terminal && action.id === "user.link" && (

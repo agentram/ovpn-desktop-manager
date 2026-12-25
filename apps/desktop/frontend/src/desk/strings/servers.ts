@@ -29,6 +29,14 @@ const en = {
   noPool: "No, keep it standalone",
   joinPoolHint: "After installing, the server is attached to the pool and the pool is applied backend first.",
   trustInstall: "Trust this key and install",
+  loginChoice: "How do you log in to this server?",
+  loginKey: "With an SSH key",
+  loginPassword: "With a password",
+  password: "Password",
+  passwordHint: "Used once to install an SSH key. It is not saved.",
+  domainHint: "Optional. It must point to this server.",
+  fixFirst: "Fix these points and try again",
+  firstPerson: "Create access for the first person",
 };
 const ru: typeof en = {
   poolVia: "Пул HA через {name}",
@@ -60,6 +68,14 @@ const ru: typeof en = {
   noPool: "Нет, отдельный сервер",
   joinPoolHint: "После установки сервер подключится к пулу, и пул применится начиная с серверов.",
   trustInstall: "Доверять ключу и установить",
+  loginChoice: "Как вы входите на этот сервер?",
+  loginKey: "По SSH-ключу",
+  loginPassword: "По паролю",
+  password: "Пароль",
+  passwordHint: "Понадобится один раз, чтобы установить SSH-ключ. Он не сохраняется.",
+  domainHint: "Необязательно. Он должен указывать на этот сервер.",
+  fixFirst: "Исправьте это и повторите",
+  firstPerson: "Создать доступ для первого человека",
 };
 const zh: typeof en = {
   poolVia: "通过 {name} 的 HA 池",
@@ -91,6 +107,14 @@ const zh: typeof en = {
   noPool: "不，保持独立",
   joinPoolHint: "安装后，服务器会加入该池，并先从后端开始应用该池。",
   trustInstall: "信任此密钥并安装",
+  loginChoice: "您如何登录此服务器？",
+  loginKey: "使用 SSH 密钥",
+  loginPassword: "使用密码",
+  password: "密码",
+  passwordHint: "只使用一次，用于安装 SSH 密钥，不会保存。",
+  domainHint: "可选。域名必须指向该服务器。",
+  fixFirst: "请修复以下问题后重试",
+  firstPerson: "为第一位用户创建访问权限",
 };
 const copy = { en, ru, zh };
 export function serversCopy(language: Language) {

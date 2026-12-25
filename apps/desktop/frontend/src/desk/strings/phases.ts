@@ -4,6 +4,10 @@ import type { Language } from "./messages.ts";
 const en = {
   names: {
     lock: "Waiting for the server lock",
+    preflight: "Checking what the server has",
+    "install.docker": "Installing Docker, if it is missing",
+    upload: "Copying the programs",
+    start: "Downloading and starting the services",
     "backup.remote": "Backing up the server",
     "backup.local": "Backing up local data",
     "runtime.user.add": "Adding the user",
@@ -23,6 +27,10 @@ const en = {
 const ru: typeof en = {
   names: {
     lock: "Ждём блокировку сервера",
+    preflight: "Проверяем, что есть на сервере",
+    "install.docker": "Устанавливаем Docker, если его нет",
+    upload: "Копируем программы",
+    start: "Загружаем и запускаем службы",
     "backup.remote": "Делаем резервную копию сервера",
     "backup.local": "Делаем резервную копию локальных данных",
     "runtime.user.add": "Добавляем пользователя",
@@ -42,6 +50,10 @@ const ru: typeof en = {
 const zh: typeof en = {
   names: {
     lock: "正在等待服务器锁",
+    preflight: "正在检查服务器",
+    "install.docker": "正在安装 Docker（如果缺少）",
+    upload: "正在复制程序",
+    start: "正在下载并启动服务",
     "backup.remote": "正在备份服务器",
     "backup.local": "正在备份本地数据",
     "runtime.user.add": "正在添加用户",

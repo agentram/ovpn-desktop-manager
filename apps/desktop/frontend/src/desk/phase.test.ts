@@ -56,7 +56,7 @@ test("a step without a server and an unknown step read plainly, never as Core's 
 
 test("every step Core reports has a plain name in each language", () => {
   const steps = Object.keys(phaseCopy("en").names);
-  assert.equal(steps.length, 12);
+  assert.equal(steps.length, 16);
   for (const language of ["en", "ru", "zh"] as const) {
     for (const step of steps) {
       const name = phaseCopy(language).names[step];

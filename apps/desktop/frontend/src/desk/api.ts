@@ -169,7 +169,17 @@ async function invoke<T>(method: string, ...args: unknown[]): Promise<T> {
     ...args,
   ) as Promise<T>;
 }
+export interface AccessRequest {
+  host: string;
+  port: number;
+  user: string;
+  /** Used for one login and never saved. */
+  password: string;
+  /** The host key that the operator compared. */
+  fingerprint: string;
+}
 export const desk = {
+  installAccess: (request: AccessRequest) => invoke<{ identity: string }>("InstallAccess", request),
   catalog: () => invoke<Action[]>("Catalog"),
   plan: (request: ActionRequest) => invoke<Plan>("OperationPlan", request),
   start: (plan: Plan, key: string) =>

@@ -647,7 +647,7 @@ test("server setup recovers from a rejected SSH key without registering the node
   const dialog = await openServerWizard(page);
   await dialog.getByLabel("Name", { exact: true }).fill("SSH recovery fixture");
   await dialog.getByLabel("Server address", { exact: true }).fill("127.0.0.1");
-  await dialog.getByLabel("Connection domain", { exact: true }).fill("ssh-recovery.example.test");
+  await dialog.getByRole("textbox", { name: /^Connection domain/ }).fill("ssh-recovery.example.test");
   await dialog.getByLabel("SSH username", { exact: true }).fill("operator");
   await dialog.getByLabel("SSH key file", { exact: true }).fill(ssh.wrong);
   await dialog.getByText("Advanced settings", { exact: true }).click();
@@ -682,6 +682,40 @@ test("server setup recovers from a rejected SSH key without registering the node
   } finally {
     release();
   }
+});
+
+test("a password opens a new server once and is not part of any operation", async ({ page, request }) => {
+  const ssh = await (await request.get("/fixture/ssh")).json();
+  const secret = "one-time-password";
+  let access: { password?: string; fingerprint?: string } = {};
+  const leaks: string[] = [];
+  await page.route("**/wails/runtime", async (route) => {
+    const body = route.request().postData() ?? "";
+    const call = JSON.parse(body || "{}")?.args;
+    if (call?.methodName === "main.DeskService.InstallAccess") {
+      access = call.args[0];
+      await route.fulfill({ json: { identity: ssh.identity } });
+      return;
+    }
+    if (body.includes(secret)) leaks.push(call?.methodName);
+    await route.continue();
+  });
+  const dialog = await openServerWizard(page);
+  await dialog.getByLabel("Name", { exact: true }).fill("Password fixture");
+  await dialog.getByLabel("Server address", { exact: true }).fill("127.0.0.1");
+  await dialog.getByLabel("SSH username", { exact: true }).fill("operator");
+  await dialog.getByRole("combobox", { name: /^How do you log in to this server/ }).selectOption("password");
+  await dialog.getByLabel(/^Password/).fill(secret);
+  await dialog.getByText("Advanced settings", { exact: true }).click();
+  await dialog.getByLabel("SSH port", { exact: true }).fill(String(ssh.port));
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Trust this key and install" }).click();
+  // The synthetic host is no server that XrayKeeper can be installed on: the check says why.
+  await expect(dialog.getByRole("alert")).toBeVisible({ timeout: 20000 });
+  expect(access.password).toBe(secret);
+  expect(access.fingerprint).toMatch(/^SHA256:/);
+  expect(leaks).toEqual([]);
+  await expect(dialog.getByLabel("SSH key file", { exact: true })).toHaveValue(ssh.identity);
 });
 
 test("a history failure cannot hide live server data and can be retried from Activity", async ({ page }) => {

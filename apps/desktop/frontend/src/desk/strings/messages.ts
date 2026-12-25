@@ -25,7 +25,7 @@ const en = {
 
   serverSetup: "Server setup",
   serverAddressHint:
-    "Use a Linux server with SSH key access. The domain must point to this server.",
+    "Use a clean Linux server. Without a domain, people connect to its address.",
   address: "Server address",
   domain: "Connection domain",
   sshUser: "SSH username",
@@ -227,7 +227,7 @@ const ru: Messages = {
 
   serverSetup: "Настройка сервера",
   serverAddressHint:
-    "Нужен Linux-сервер с доступом по SSH-ключу. Домен должен указывать на этот сервер.",
+    "Нужен чистый сервер с Linux. Без домена пользователи подключаются по его адресу.",
   address: "Адрес сервера",
   domain: "Домен подключения",
   sshUser: "Пользователь SSH",
@@ -428,7 +428,7 @@ const zh: Messages = {
 
   serverSetup: "服务器设置",
   serverAddressHint:
-    "使用支持 SSH 密钥登录的 Linux 服务器。域名必须指向该服务器。",
+    "请使用全新的 Linux 服务器。没有域名时，用户通过服务器地址连接。",
   address: "服务器地址",
   domain: "连接域名",
   sshUser: "SSH 用户名",
@@ -599,12 +599,44 @@ export function messages(language: Language): Messages {
   return language === "ru" ? ru : language === "zh" ? zh : en;
 }
 export type MessageKey = keyof typeof en;
+/** What to do about the codes that Core 2.1 added. */
+const coreErrors: Record<string, Record<Language, string>> = {
+  SSH_PASSWORD_REFUSED: {
+    en: "The server refused the password. Check it, and check that the provider allows a login with a password. A server that takes only keys needs yours: add it in the provider's panel.",
+    ru: "Сервер не принял пароль. Проверьте его и то, что провайдер разрешает вход по паролю. Если сервер принимает только ключи, добавьте свой ключ в панели провайдера.",
+    zh: "服务器拒绝了密码。请检查密码，并确认服务商允许使用密码登录。如果服务器只接受密钥，请在服务商面板中添加您的密钥。",
+  },
+  SSH_HOST_KEY_UNKNOWN: {
+    en: "The server key is not confirmed yet. Open Update SSH access, compare the fingerprint with the provider's console and confirm it.",
+    ru: "Ключ сервера ещё не подтверждён. Откройте «Настроить доступ по SSH», сравните отпечаток с консолью провайдера и подтвердите его.",
+    zh: "服务器密钥尚未确认。请打开“更新 SSH 访问”，将指纹与服务商控制台中的指纹进行比较并确认。",
+  },
+  SSH_SUDO_REQUIRED: {
+    en: "The login works, but this user has no administrator rights. Use root, or allow the user sudo without a password.",
+    ru: "Вход выполнен, но у этого пользователя нет прав администратора. Используйте root или разрешите пользователю sudo без пароля.",
+    zh: "登录成功，但该用户没有管理员权限。请使用 root，或允许该用户免密码使用 sudo。",
+  },
+  SERVER_NOT_FOUND: {
+    en: "This server is not in the workspace any more. Refresh the page.",
+    ru: "Этого сервера уже нет в рабочих данных. Обновите страницу.",
+    zh: "该服务器已不在工作区中。请刷新页面。",
+  },
+  // Not SUBSCRIPTION_USER_NOT_FOUND, which has a text of its own above this list.
+  USER_NOT_FOUND: {
+    en: "This user is not on the server any more. Refresh the page.",
+    ru: "Этого пользователя уже нет на сервере. Обновите страницу.",
+    zh: "该用户已不在服务器上。请刷新页面。",
+  },
+};
 export function errorMessage(error: unknown, language: Language): string {
   const text = error instanceof Error ? error.message : String(error);
   const t = messages(language);
+  if (text.includes("SUBSCRIPTION_USER_NOT_FOUND")) return t.missingAssignments;
   if (text.includes("HA_BACKENDS_REQUIRED")) return uiCopy(language).noBackends;
   if (text.includes("HA_BACKENDS_INCOMPATIBLE"))
     return uiCopy(language).backendChoiceHint;
+  for (const [code, texts] of Object.entries(coreErrors))
+    if (text.includes(code)) return texts[language];
   if (text.includes("SSH_HOST_UNREACHABLE")) return t.nodeUnavailable;
   if (text.includes("SSH_ACCESS_FAILED")) return t.sshAccessFailed;
   if (text.includes("SSH_HOST_KEY_CHANGED")) return t.hostKeyChanged;
@@ -622,7 +654,6 @@ export function errorMessage(error: unknown, language: Language): string {
     return language === "ru" ? "Часть серверов не ответила. Для них сохранены предыдущие профили."
       : language === "zh" ? "部分服务器无响应，已保留这些服务器的原有配置。"
       : "Some servers did not respond. Their last published profiles were kept.";
-  if (text.includes("SUBSCRIPTION_USER_NOT_FOUND")) return t.missingAssignments;
   if (text.includes("USER_ASSIGNMENT_CONFLICT")) return t.assignmentConflict;
   if (text.includes("STALE_PLAN")) return t.stalePlan;
   if (text.includes("WORKSPACE_BUSY")) return t.busy;

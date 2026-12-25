@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0
+
+- OVPN Desk is now XrayKeeper Desk, with a new icon. It opens the workspace `~/.xraykeeper`; [move from OVPN](https://github.com/agentram/xraykeeper/blob/main/docs/upgrades.md) once before you start it. Language and theme start with their defaults (#16).
+- A new server needs no SSH key of yours: the wizard takes the password for one login, installs a key and forgets the password. The domain is optional, and problems found on the server are listed with what to do (#12).
+- After the installation the wizard goes on to the first person. The panel with the QR code can check the connection (#12).
+- **Copy invitation** gives a ready message in English, Russian or Chinese: the app, the access, three steps and a warning (#13).
+- Embed Core 2.1.0.
+
 ## 0.14.12
 
 - Embed Core 1.24.0 (`OVPN_CORE_COMMIT` 27f8537). Core 1.24.0 changes how user changes are saved in the workspace that Desk shares with the command line: a change is saved for all servers at once and finished later on a server that was down.
