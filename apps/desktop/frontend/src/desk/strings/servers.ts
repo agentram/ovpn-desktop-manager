@@ -37,6 +37,7 @@ const en = {
   domainHint: "Optional. It must point to this server.",
   fixFirst: "Fix these points and try again",
   firstPerson: "Create access for the first person",
+  nextPerson: "Create access for a person",
 };
 const ru: typeof en = {
   poolVia: "Пул HA через {name}",
@@ -76,6 +77,7 @@ const ru: typeof en = {
   domainHint: "Необязательно. Он должен указывать на этот сервер.",
   fixFirst: "Исправьте это и повторите",
   firstPerson: "Создать доступ для первого человека",
+  nextPerson: "Создать доступ для человека",
 };
 const zh: typeof en = {
   poolVia: "通过 {name} 的 HA 池",
@@ -115,6 +117,7 @@ const zh: typeof en = {
   domainHint: "可选。域名必须指向该服务器。",
   fixFirst: "请修复以下问题后重试",
   firstPerson: "为第一位用户创建访问权限",
+  nextPerson: "为用户创建访问权限",
 };
 const copy = { en, ru, zh };
 export function serversCopy(language: Language) {

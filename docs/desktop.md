@@ -39,9 +39,10 @@ This guide follows the screens of the app. For the first start, see [installatio
 ### Add a server
 
 1. Select **Add server** and keep **Direct connection**.
-2. Enter the name, the server address and the connection domain. The SSH user is `root` unless you change it. Leave the key file empty to use your SSH agent. A different SSH port is under **Advanced settings**.
+2. Enter the name and the server address. The connection domain is optional. The SSH user is `root` unless you change it. Log in with an SSH key, where an empty key file means your SSH agent, or with a password: Desk uses it once to install a key and does not save it. A different SSH port is under **Advanced settings**.
 3. Select **Continue** and compare the **SSH host fingerprint** with the one in your provider's console. If they differ, stop.
-4. Select **Trust this key and install**.
+4. Select **Trust this key and install**. Desk checks the server first. If something is in the way, it lists the points to fix; fix them and select **Retry**.
+5. Select **Create access for the first person** to go on to the QR code.
 
 A new server uses the REALITY connection method on port 443. Its firewall must allow this port.
 

@@ -20,6 +20,7 @@ export function ServerWizard({
   onChanged,
   onStarted,
   onFirstPerson,
+  hasUsers,
   panel,
 }: {
   language: Language;
@@ -30,6 +31,7 @@ export function ServerWizard({
   onStarted: (job: Job) => void;
   /** Opens the panel that creates a person and shows the QR code. */
   onFirstPerson: () => void;
+  hasUsers: boolean;
   panel?: PanelHost;
 }) {
   const t = messages(language);
@@ -60,6 +62,10 @@ export function ServerWizard({
   const [identity, setIdentity] = useState("");
   const [login, setLogin] = useState<"key" | "password">("key");
   const [password, setPassword] = useState("");
+  // The login with the password failed: the step with the host key asks for it again.
+  const [askAgain, setAskAgain] = useState(false);
+  // How many steps of the installation have succeeded: a retry goes on after them.
+  const installed = useRef(0);
   // What the check of the server found, when it stops the installation.
   const [report, setReport] = useState<Result | null>(null);
   const problems = report ? diagnosticChecks(report).filter((check) => check.status === "fail" || check.status === "warn") : [];
@@ -137,9 +143,14 @@ export function ServerWizard({
   }
   async function inspect() {
     await execute(async () => {
+      if (servers.some((server) => server.name === name.trim())) throw new Error("SERVER_NAME_TAKEN");
       await inspectKeys();
+      setAskAgain(false);
       setStep(1);
     });
+  }
+  async function check() {
+    await run({ action: "server.test", values: { json: "true" }, arguments: [name] });
   }
   async function retest() {
     await execute(async () => {
@@ -158,6 +169,7 @@ export function ServerWizard({
         },
       });
       setRegisteredPort(port);
+      await check();
       setSSHVerified(true);
     });
   }
@@ -183,11 +195,21 @@ export function ServerWizard({
     }
   }
   async function installSteps() {
-    for (const request of installPlan(role, name, backends, pool)) {
+    for (const request of installPlan(role, name, backends, pool).slice(installed.current)) {
       // Closing the panel stops before the next step; what already ran stays
       // and the server card offers Install or Apply to finish.
       if (!alive.current) return;
-      await run(request);
+      try {
+        await run(request);
+      } catch (failure) {
+        if (alive.current && failure instanceof Error && failure.message === "SERVER_NOT_READY") {
+          setSSHVerified(false);
+          setStep(2);
+          await check();
+        }
+        throw failure;
+      }
+      installed.current++;
     }
     if (alive.current) setStep(3);
   }
@@ -199,17 +221,24 @@ export function ServerWizard({
       if (!registered) {
         let key = identity;
         if (login === "password") {
-          key = (await desk.installAccess({ host, port: Number(port), user, password, fingerprint })).identity;
-          if (alive.current) {
-            setIdentity(key);
-            setLogin("key");
-            setPassword("");
+          // One try for each password that was typed.
+          setPassword("");
+          try {
+            key = (await desk.installAccess({ host, port: Number(port), user, password, fingerprint })).identity;
+          } catch (failure) {
+            if (alive.current) setAskAgain(true);
+            throw failure;
           }
+          if (!alive.current) return;
+          setIdentity(key);
+          setLogin("key");
+          setAskAgain(false);
         }
         await addServer(key);
+        if (!alive.current) return;
       }
       try {
-        await run({ action: "server.test", values: { json: "true" }, arguments: [name] });
+        await check();
       } catch (failure) {
         if (alive.current) setStep(2);
         throw failure;
@@ -444,6 +473,13 @@ export function ServerWizard({
               </select>
             </label>
             <code>{fingerprint}</code>
+            {login === "password" && askAgain && (
+              <label>
+                {sc.password}
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
+                <small>{sc.passwordHint}</small>
+              </label>
+            )}
             <p>{t.serverRegistrationHint}</p>
             <p>{t.installHint}</p>
             <p>{sc.methodsAfterInstall}</p>
@@ -541,10 +577,21 @@ export function ServerWizard({
             {t.continue}
           </button>
         )}
+        {step === 1 && !registered && !busy && (
+          <button
+            className="button"
+            onClick={() => {
+              setError(null);
+              setStep(0);
+            }}
+          >
+            {t.back}
+          </button>
+        )}
         {step === 1 && (
           <button
             className="button primary"
-            disabled={busy}
+            disabled={busy || (login === "password" && !password)}
             onClick={() => void trustAndInstall()}
           >
             {sc.trustInstall}
@@ -571,7 +618,7 @@ export function ServerWizard({
         )}
         {step === 3 && role === "vpn" && (
           <button className="button primary" onClick={onFirstPerson}>
-            {sc.firstPerson}
+            {hasUsers ? sc.nextPerson : sc.firstPerson}
           </button>
         )}
       </footer>

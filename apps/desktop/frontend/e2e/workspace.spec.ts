@@ -658,11 +658,14 @@ test("server setup recovers from a rejected SSH key without registering the node
   await expect(dialog.getByRole("button", { name: "Install XrayKeeper", exact: true })).toBeDisabled();
   await dialog.getByLabel("SSH key file", { exact: true }).fill(ssh.identity);
   await dialog.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(dialog.getByRole("button", { name: "Install XrayKeeper", exact: true })).toBeEnabled({ timeout: 20000 });
-  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  // The key works now. The synthetic host is no server for XrayKeeper: the wizard
+  // lists why and does not offer the installation.
+  await expect(dialog.getByRole("region", { name: "Fix these points and try again" })).toBeVisible({ timeout: 20000 });
+  await expect(dialog.getByRole("alert")).not.toContainText(/SSH access failed/i);
+  await expect(dialog.getByRole("button", { name: "Install XrayKeeper", exact: true })).toBeDisabled();
   expect(registrations).toBe(1);
 
-  // Leave the install request pending to exercise the busy wizard footer
+  // Leave the next request pending to exercise the busy wizard footer
   // without deploying services on the synthetic SSH host.
   let release: () => void = () => {};
   const pending = new Promise<void>((resolve) => { release = resolve; });
@@ -675,7 +678,7 @@ test("server setup recovers from a rejected SSH key without registering the node
     }
   });
   try {
-    await dialog.getByRole("button", { name: "Install XrayKeeper", exact: true }).click();
+    await dialog.getByRole("button", { name: "Retry", exact: true }).click();
     await dialog.getByRole("button", { name: "Activity", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("navigation").getByRole("button", { name: "Activity" })).toHaveAttribute("aria-current", "page");
@@ -688,12 +691,18 @@ test("a password opens a new server once and is not part of any operation", asyn
   const ssh = await (await request.get("/fixture/ssh")).json();
   const secret = "one-time-password";
   let access: { password?: string; fingerprint?: string } = {};
+  const tried: string[] = [];
   const leaks: string[] = [];
   await page.route("**/wails/runtime", async (route) => {
     const body = route.request().postData() ?? "";
     const call = JSON.parse(body || "{}")?.args;
     if (call?.methodName === "main.DeskService.InstallAccess") {
       access = call.args[0];
+      tried.push(call.args[0].password);
+      if (call.args[0].password !== secret) {
+        await route.fulfill({ status: 400, json: { kind: "RuntimeError", message: "SSH_PASSWORD_REFUSED" } });
+        return;
+      }
       await route.fulfill({ json: { identity: ssh.identity } });
       return;
     }
@@ -705,11 +714,19 @@ test("a password opens a new server once and is not part of any operation", asyn
   await dialog.getByLabel("Server address", { exact: true }).fill("127.0.0.1");
   await dialog.getByLabel("SSH username", { exact: true }).fill("operator");
   await dialog.getByRole("combobox", { name: /^How do you log in to this server/ }).selectOption("password");
-  await dialog.getByLabel(/^Password/).fill(secret);
+  await dialog.getByLabel(/^Password/).fill("mistyped");
   await dialog.getByText("Advanced settings", { exact: true }).click();
   await dialog.getByLabel("SSH port", { exact: true }).fill(String(ssh.port));
   await dialog.getByRole("button", { name: "Continue", exact: true }).click();
   await dialog.getByRole("button", { name: "Trust this key and install" }).click();
+  // A refused password is asked for again and never sent a second time.
+  await expect(dialog.getByRole("alert")).toContainText("The server refused the password", { timeout: 20000 });
+  await expect(dialog.getByRole("button", { name: "Trust this key and install" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+  await dialog.getByLabel(/^Password/).fill(secret);
+  await dialog.getByRole("button", { name: "Trust this key and install" }).click();
+  await expect(dialog.getByLabel("SSH key file", { exact: true })).toBeVisible({ timeout: 20000 });
+  expect(tried).toEqual(["mistyped", secret]);
   // The synthetic host is no server that XrayKeeper can be installed on: the check says why.
   await expect(dialog.getByRole("alert")).toBeVisible({ timeout: 20000 });
   expect(access.password).toBe(secret);

@@ -87,6 +87,10 @@ To try Desk without touching this folder, start it with another one:
 
 The `XRAYKEEPER_DESK_DATA_DIR` variable does the same. `--data-dir` wins when both are set.
 
+## Come from OVPN Desk
+
+Desk 0.15.0 opens `~/.xraykeeper` and does not read the old folder `~/.ovpn`. Before you start it, [move the workspace and the servers](https://github.com/agentram/xraykeeper/blob/main/docs/upgrades.md) with the script from Core. If you started Desk too early, it created an empty `~/.xraykeeper`: close Desk, check that the folder has no servers of yours, rename it, and run the script.
+
 ## Update
 
 Back up `~/.xraykeeper`, close Desk, then build or download the new version. If you also use the `xraykeeper` command, keep it on the Core version that Desk contains. The [changelog](../CHANGELOG.md) names it. An older version may not read data that a newer one has changed.

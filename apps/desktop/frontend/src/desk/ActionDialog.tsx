@@ -48,7 +48,7 @@ export function ActionDialog({
   panel?: PanelHost;
   onViewActivity: () => void;
   onShare?: (username: string) => void;
-  onCheck?: (username: string, server: string) => void;
+  onCheck?: (username: string, server: string, profile: string) => void;
   updatesUnavailable: boolean;
   workerVersion: string;
   onReviewDeploy: (server: string) => void;
@@ -799,7 +799,7 @@ export function ActionDialog({
               </button>
             )}
             {succeeded && action.id === "user.link" && onCheck && selectedServer && values.username && (
-              <button className="button" onClick={() => onCheck(values.username, selectedServer.name)}>
+              <button className="button" onClick={() => onCheck(values.username, selectedServer.name, values.profile ?? "")}>
                 {invitationCopy(language).check}
               </button>
             )}

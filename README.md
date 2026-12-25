@@ -27,8 +27,8 @@ Version **0.15.0**. [Install](#install) · [First steps](#first-steps) · [User 
 ## What you need
 
 - A computer with macOS 13 or later, Windows or Linux. See [what is tested](docs/install.md#what-is-tested).
-- A clean server with Debian 12+ or Ubuntu 22.04+, and SSH key access as `root` or a user with passwordless `sudo`.
-- A domain name that points to the server. For a first try, you can enter the IP address of the server in its place; subscriptions and the TLS profile need a domain.
+- A clean server with Debian 12+ or Ubuntu 22.04+, and a login as `root` or a user with passwordless `sudo`: a password or an SSH key.
+- A domain name that points to the server is optional. Subscriptions and the TLS profile need one.
 
 Desk is for the person who runs the servers. To connect to a VPN, use [XrayKeeper Tunnel](#the-xraykeeper-projects) or another VLESS client.
 
@@ -50,10 +50,10 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 
 ## First steps
 
-1. **Add a server.** Open **Servers → Add server**. Enter a name, the address, the domain and your SSH key, and select **Continue**.
-2. **Check the server key.** Compare the SSH fingerprint with the one in your provider's console, then select **Trust this key and install**. Desk installs Docker and the VPN.
-3. **Create access.** Open **Users → Create and share**. Enter a name, choose a traffic limit and an end date, review and apply.
-4. **Share it.** Desk shows a QR code and a link. The person scans the code in Hiddify, v2rayNG or Streisand and connects: see the [client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md).
+1. **Add a server.** Open **Servers → Add server**. Enter a name, the address and how you log in, and select **Continue**. A password is used once, to install an SSH key, and is not saved.
+2. **Check the server key.** Compare the SSH fingerprint with the one in your provider's console, then select **Trust this key and install**. Desk checks the server, then installs Docker and the VPN.
+3. **Create access.** Select **Create access for the first person**, or later **Users → Create and share**. Enter a name, choose a traffic limit and an end date, review and apply.
+4. **Share it.** Desk shows a QR code, a link and a ready invitation that you can copy. The person scans the code in Hiddify, v2rayNG or Streisand and connects: see the [client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/create-and-share-light.gif">

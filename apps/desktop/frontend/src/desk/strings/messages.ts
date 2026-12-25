@@ -606,6 +606,11 @@ const coreErrors: Record<string, Record<Language, string>> = {
     ru: "Сервер не принял пароль. Проверьте его и то, что провайдер разрешает вход по паролю. Если сервер принимает только ключи, добавьте свой ключ в панели провайдера.",
     zh: "服务器拒绝了密码。请检查密码，并确认服务商允许使用密码登录。如果服务器只接受密钥，请在服务商面板中添加您的密钥。",
   },
+  SERVER_NAME_TAKEN: {
+    en: "A server with this name is already in the list. Choose another name.",
+    ru: "Сервер с таким именем уже есть в списке. Выберите другое имя.",
+    zh: "列表中已有同名服务器。请换一个名称。",
+  },
   SSH_PASSWORD_CHANGE_REQUIRED: {
     en: "The server wants a new password first. Log in once with SSH or in the provider's console, set a new password and enter it here.",
     ru: "Сервер требует сначала сменить пароль. Войдите один раз по SSH или в консоли провайдера, задайте новый пароль и введите его здесь.",
@@ -617,9 +622,9 @@ const coreErrors: Record<string, Record<Language, string>> = {
     zh: "登录成功，但无法安装 SSH 密钥。请重试，或在服务商面板中添加您的密钥。",
   },
   SERVER_IN_USE: {
-    en: "Another workspace installed XrayKeeper on this server, and nothing was changed on it. Manage it from the computer that installed it, or copy its folder ~/.xraykeeper here.",
-    ru: "XrayKeeper на этот сервер установлен с другого компьютера, поэтому на нём ничего не изменено. Управляйте сервером оттуда или скопируйте с того компьютера папку ~/.xraykeeper.",
-    zh: "该服务器上的 XrayKeeper 由另一个工作区安装，未做任何更改。请在安装它的电脑上管理，或将其 ~/.xraykeeper 文件夹复制到此处。",
+    en: "Another workspace installed XrayKeeper on this server, and nothing was changed on it. Manage it from the computer that installed it. If this computer has no servers of its own, you can copy the folder ~/.xraykeeper from there instead.",
+    ru: "XrayKeeper на этот сервер установлен с другого компьютера, поэтому на нём ничего не изменено. Управляйте сервером оттуда. Если на этом компьютере нет своих серверов, можно скопировать с того компьютера папку ~/.xraykeeper.",
+    zh: "该服务器上的 XrayKeeper 由另一个工作区安装，未做任何更改。请在安装它的电脑上管理。如果本机没有自己的服务器，也可以从那台电脑复制 ~/.xraykeeper 文件夹。",
   },
   SSH_HOST_KEY_UNKNOWN: {
     en: "The server key is not confirmed yet. Open Update SSH access, compare the fingerprint with the provider's console and confirm it.",
