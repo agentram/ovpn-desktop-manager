@@ -29,7 +29,7 @@ class ReleaseFilesTests(unittest.TestCase):
         contents = json.dumps(record).encode()
         directory = self.packages / f'{system}-{arch}'
         directory.mkdir(parents=True, exist_ok=True)
-        archive = directory / f'ovpn-desk-7.8.9-{system}-{arch}{".zip" if system == "windows" else ".tar.gz"}'
+        archive = directory / f'xraykeeper-desk-7.8.9-{system}-{arch}{".zip" if system == "windows" else ".tar.gz"}'
         if system == 'windows':
             with zipfile.ZipFile(archive, 'w') as zipped:
                 zipped.writestr('BUILD.json', contents)
@@ -63,7 +63,7 @@ class ReleaseFilesTests(unittest.TestCase):
 
     def test_a_missing_package_stops_the_release(self):
         (self.packages / 'windows-amd64/SHA256SUMS.txt').unlink()
-        with self.assertRaisesRegex(ValueError, 'Missing packages: ovpn-desk-windows-amd64.zip'):
+        with self.assertRaisesRegex(ValueError, 'Missing packages: xraykeeper-desk-windows-amd64.zip'):
             self.collect()
 
     def test_a_changed_archive_stops_the_release(self):

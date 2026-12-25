@@ -3,7 +3,7 @@ import type { Language } from "./strings/messages.ts";
 import { languageIndex } from "./strings/operator.ts";
 
 export function commandHelp(action: Pick<Action, "id">): string {
-  return `ovpn ${action.id.replaceAll(".", " ")} --help`;
+  return `xraykeeper ${action.id.replaceAll(".", " ")} --help`;
 }
 
 const safePreviewFields = new Set(["server", "proxy", "backend", "from-server", "to-server", "version", "profile", "engine", "service", "json", "include-logs", "tail", "expect-status", "timeout", "max-bytes"]);
@@ -23,7 +23,7 @@ export function commandPreview(action: Action, values: Record<string, string>, a
   const argumentsAndFlags = positionals.some((value) => /^'?-/.test(value))
     ? [...flags, "--", ...positionals]
     : [...positionals, ...flags];
-  return [`ovpn ${action.id.replaceAll(".", " ")}`, ...argumentsAndFlags].join(" ");
+  return [`xraykeeper ${action.id.replaceAll(".", " ")}`, ...argumentsAndFlags].join(" ");
 }
 function previewValue(name: string, secret: boolean, value?: string) {
   if (!secret && value !== undefined && safePreviewFields.has(name) && !/[\x00-\x1f\x7f]/.test(value))
@@ -37,7 +37,7 @@ export function requiresSeparateDeploy(action: string) {
 }
 export function deployCommand(server?: string) {
   const target = previewValue("server", false, server);
-  return `ovpn deploy ${/^'?-/.test(target) ? "-- " : ""}${target}`;
+  return `xraykeeper deploy ${/^'?-/.test(target) ? "-- " : ""}${target}`;
 }
 
 export function maintenanceStages(action: string, language: Language) {

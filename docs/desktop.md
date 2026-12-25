@@ -52,7 +52,7 @@ Open a server to see its **Connection methods**. A second method helps when a ne
 | Method | Port | Before you turn it on |
 | --- | --- | --- |
 | REALITY | 443 | Nothing. This is the default. |
-| TLS | 443, instead of REALITY | The domain points to the server, port 80 is free, and a certificate is issued by the [security playbook](https://github.com/agentram/ovpn/blob/main/docs/transports.md#enable-and-test) |
+| TLS | 443, instead of REALITY | The domain points to the server, port 80 is free, and a certificate is issued by the [security playbook](https://github.com/agentram/xraykeeper/blob/main/docs/transports.md#enable-and-test) |
 | Encrypted XHTTP | 13180 | Open the port on the server |
 | Plain XHTTP | 13179 | Traffic is not encrypted in transport. Use it only as a last resort. |
 
@@ -62,13 +62,13 @@ Open a server to see its **Connection methods**. A second method helps when a ne
 
 Open a server:
 
-- **Deploy OVPN release and configuration** installs the version that Desk contains and applies saved changes. Connections drop for a short time.
+- **Deploy XrayKeeper release and configuration** installs the version that Desk contains and applies saved changes. Connections drop for a short time.
 - **Change desired Xray version** saves another Xray version. It takes effect with the next deploy.
 - **More actions** has logs, restart, SSH settings, country, backup and removal.
 
-To move a server, choose **More actions → Change server address**, then deploy to the new host. Users and keys stay the same. See [the Core guide](https://github.com/agentram/ovpn/blob/main/docs/cli.md#move-a-server-to-a-new-address).
+To move a server, choose **More actions → Change server address**, then deploy to the new host. Users and keys stay the same. See [the Core guide](https://github.com/agentram/xraykeeper/blob/main/docs/cli.md#move-a-server-to-a-new-address).
 
-There are two ways to remove a server. **Remove OVPN from server** deletes the VPN from the host. **Remove server from OVPN** only removes the record on your computer and works when the host is gone. If the host still answers, do them in this order.
+There are two ways to remove a server. **Remove XrayKeeper from server** deletes the VPN from the host. **Remove server from XrayKeeper** only removes the record on your computer and works when the host is gone. If the host still answers, do them in this order.
 
 ## Users and access
 
@@ -110,12 +110,12 @@ To turn subscriptions on:
 
 When you create access, choose how to deliver it:
 
-- **One-time code:** for O Tunnel. It works for one phone and expires after 30 minutes.
-- **HTTPS link:** for O Tunnel and other apps that support subscriptions. It can be used again, so treat it as a password.
+- **One-time code:** for XrayKeeper Tunnel. It works for one phone and expires after 30 minutes.
+- **HTTPS link:** for XrayKeeper Tunnel and other apps that support subscriptions. It can be used again, so treat it as a password.
 
 To give access to a second phone, issue another code from the user's **More actions**. **Disable VPN and subscription** stops both. To stop only updates, use **Revoke profile updates**: profiles that are already on a phone keep working.
 
-Desk refreshes subscriptions every five minutes while it is open. For updates without Desk, schedule `ovpn subscription sync`. See [subscriptions](https://github.com/agentram/ovpn/blob/main/docs/subscriptions.md) for the details.
+Desk refreshes subscriptions every five minutes while it is open. For updates without Desk, schedule `xraykeeper subscription sync`. See [subscriptions](https://github.com/agentram/xraykeeper/blob/main/docs/subscriptions.md) for the details.
 
 ## Automatic checks
 
@@ -133,12 +133,12 @@ There are two things to protect:
 
 | What | How |
 | --- | --- |
-| Your computer: servers, users and keys | Copy the `~/.ovpn` folder to a safe place. It contains secrets. |
-| A server | Open the server and choose **More actions → Create backup** before an update. The archive stays on the server, and its path is in the result. The same action saves a copy of your computer's data in `~/.ovpn/backups`. |
+| Your computer: servers, users and keys | Copy the `~/.xraykeeper` folder to a safe place. It contains secrets. |
+| A server | Open the server and choose **More actions → Create backup** before an update. The archive stays on the server, and its path is in the result. The same action saves a copy of your computer's data in `~/.xraykeeper/backups`. |
 
-Each deploy also keeps a copy of the previous server files in `/opt/ovpn-backups`.
+Each deploy also keeps a copy of the previous server files in `/opt/xraykeeper-backups`.
 
-To restore a server, choose **More actions → Restore backup** and enter the path of the archive on the server, for example `/opt/ovpn-backups/<archive>.tgz`. Then restart it and run diagnostics. Restoring from Desk has not been tested on a separate host yet, so keep the [Core recovery guide](https://github.com/agentram/ovpn/blob/main/docs/upgrades.md#rollback-runbook) at hand.
+To restore a server, choose **More actions → Restore backup** and enter the path of the archive on the server, for example `/opt/xraykeeper-backups/<archive>.tgz`. Then restart it and run diagnostics. Restoring from Desk has not been tested on a separate host yet, so keep the [Core recovery guide](https://github.com/agentram/xraykeeper/blob/main/docs/upgrades.md#rollback-runbook) at hand.
 
 If the host is lost, prepare a new one, use **Change server address** and install again. The keys and users come from your computer.
 
@@ -152,7 +152,7 @@ An entry server accepts all clients and sends their traffic to several VPN serve
 
 After you add or remove a pool server, open the entry and select **Apply HA configuration**. Desk updates the servers in the safe order and stops if one of them fails.
 
-Failover from Desk has not been tested on separate hosts yet. See [how HA works](https://github.com/agentram/ovpn/blob/main/docs/ha.md).
+Failover from Desk has not been tested on separate hosts yet. See [how HA works](https://github.com/agentram/xraykeeper/blob/main/docs/ha.md).
 
 ## Server monitoring
 
@@ -162,7 +162,7 @@ Monitoring is optional and runs on the server, also when Desk is closed. Open a 
 - **Set up Telegram alerts** needs a bot token from BotFather and your numeric Telegram user ID. It deploys the server again.
 - **Check** reads the current state. Desk does this only when you ask.
 
-See [monitoring](https://github.com/agentram/ovpn/blob/main/docs/monitoring.md) for dashboards and the list of alerts.
+See [monitoring](https://github.com/agentram/xraykeeper/blob/main/docs/monitoring.md) for dashboards and the list of alerts.
 
 ## Activity
 
@@ -180,8 +180,8 @@ Activity keeps every operation with the result for each server. Open **View resu
 - **Diagnostic tools:** download the tools for automatic checks and advanced diagnostics.
 - **Advanced settings:** a searchable list of all actions, including rare ones.
 
-`⌘K` on a Mac or `Ctrl+K` opens a search for screens and actions. An action's panel shows the same operation as an `ovpn` command.
+`⌘K` on a Mac or `Ctrl+K` opens a search for screens and actions. An action's panel shows the same operation as an `xraykeeper` command.
 
 ## Use Desk together with the command line
 
-Desk and the `ovpn` command share `~/.ovpn`, so a user created in one appears in the other. Keep them on the same Core version. The [changelog](../CHANGELOG.md) names the Core version of each Desk release.
+Desk and the `xraykeeper` command share `~/.xraykeeper`, so a user created in one appears in the other. Keep them on the same Core version. The [changelog](../CHANGELOG.md) names the Core version of each Desk release.

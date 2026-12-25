@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"ovpn/internal/app/dto"
 	"time"
+	"xraykeeper/internal/app/dto"
 )
 
 func (s *DeskService) DeskSnapshot(ctx context.Context) (dto.DeskSnapshot, error) {

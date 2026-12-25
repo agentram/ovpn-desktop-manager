@@ -1,11 +1,11 @@
-module ovpn/desktop
+module xraykeeper/desktop
 
 go 1.27.5
 
 require (
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/crypto v0.62.0
-	ovpn v0.0.0
+	xraykeeper v0.0.0
 )
 
 require (
@@ -26,4 +26,4 @@ require (
 	modernc.org/sqlite v1.64.0 // indirect
 )
 
-replace ovpn => ../..
+replace xraykeeper => ../..

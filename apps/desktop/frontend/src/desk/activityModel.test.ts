@@ -62,6 +62,6 @@ test("dismissed ids survive a restart and bad storage reads as empty", () => {
   const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value) };
   saveDismissed(new Set(["a", "b"]), storage);
   assert.deepEqual([...loadDismissed(storage)], ["a", "b"]);
-  values.set("ovpn-desk.dismissed-operations", "{not json");
+  values.set("xraykeeper-desk.dismissed-operations", "{not json");
   assert.equal(loadDismissed(storage).size, 0);
 });

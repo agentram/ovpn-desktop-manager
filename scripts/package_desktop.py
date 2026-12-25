@@ -65,14 +65,14 @@ def package(root, target, arch, commit, epoch, output):
         raise ValueError('Executable version does not match VERSION; rebuild before packaging')
     if any(record.get(key) != expected for key, expected in [('sourceCommit', commit), ('os', target), ('arch', arch)]):
         raise ValueError('Build record does not match the source or target; rebuild before packaging')
-    bundle = Path('OVPN Desk.app')
-    binary_dir = bundle / 'Contents/MacOS' if target == 'darwin' else Path('ovpn-desk')
+    bundle = Path('XrayKeeper Desk.app')
+    binary_dir = bundle / 'Contents/MacOS' if target == 'darwin' else Path('xraykeeper-desk')
     suffix = '.exe' if target == 'windows' else ''
-    binaries = [binary_dir / ('ovpn-desk' + suffix), binary_dir / ('ovpn-worker' + suffix)]
+    binaries = [binary_dir / ('xraykeeper-desk' + suffix), binary_dir / ('xraykeeper-worker' + suffix)]
     # Copy only build outputs; stray workspace files never enter the archive.
     files = list(binaries)
     if target == 'darwin':
-        files += [bundle / 'Contents/Info.plist', bundle / 'Contents/Resources/OVPN.icns',
+        files += [bundle / 'Contents/Info.plist', bundle / 'Contents/Resources/XrayKeeper.icns',
                   bundle / 'Contents/_CodeSignature/CodeResources']
     source_paths = {relative: source / (relative if target == 'darwin' else relative.name) for relative in files}
     for relative, path in source_paths.items():
@@ -92,14 +92,14 @@ def package(root, target, arch, commit, epoch, output):
     metadata = {'version': version, 'workerVersion': worker_version, 'sourceCommit': commit, 'os': target, 'arch': arch,
                 'workerVersionVerified': False, 'workerHandshakeVerified': False,
                 'files': {path.as_posix(): sha256(source_paths[path]) for path in binaries}}
-    provenance = root / '.git/ovpn-build.json'
+    provenance = root / '.git/xraykeeper-build.json'
     if provenance.is_file():
         metadata.update(json.loads(provenance.read_text()))
-    name = f'ovpn-desk-{version}-{target}-{arch}-{commit[:12]}'
+    name = f'xraykeeper-desk-{version}-{target}-{arch}-{commit[:12]}'
     output.mkdir(parents=True, exist_ok=True)
     extension = '.zip' if target == 'windows' else '.tar.gz'
     archive = output / (name + extension)
-    with tempfile.TemporaryDirectory(prefix='ovpn-desk-package-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='xraykeeper-desk-package-') as temporary:
         staging = Path(temporary)
         for relative, path in source_paths.items():
             destination = staging / relative
@@ -109,7 +109,7 @@ def package(root, target, arch, commit, epoch, output):
         host = {'darwin': 'darwin', 'win32': 'windows'}.get(sys.platform, 'linux')
         host_arch = {'x86_64': 'amd64', 'AMD64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(platform.machine())
         if (target, arch) == (host, host_arch):
-            with tempfile.TemporaryDirectory(prefix='ovpn-desk-version-') as state:
+            with tempfile.TemporaryDirectory(prefix='xraykeeper-desk-version-') as state:
                 actual = subprocess.check_output([str(staging / binaries[1]), '--data-dir', state, 'version'],
                                                  cwd=state, text=True, timeout=15).strip()
                 if actual != worker_version:
@@ -127,11 +127,11 @@ def package(root, target, arch, commit, epoch, output):
             shutil.copyfile(source / 'notices' / notice, staging / 'third-party' / notice)
         (staging / 'BUILD.json').write_text(json.dumps(metadata, indent=2) + '\n')
         instructions = {
-            'darwin': 'Extract the archive and open OVPN Desk.app. The app is not notarized by Apple, so macOS blocks it. If you trust it, open System Settings > Privacy & Security and select Open Anyway.',
-            'windows': 'Extract all files and open ovpn-desk/ovpn-desk.exe. Keep ovpn-worker.exe beside it. The files are not signed with a publisher certificate. Microsoft WebView2 Runtime is required.',
-            'linux': 'Extract all files and run ./ovpn-desk/ovpn-desk. Keep ovpn-worker beside it. GTK4 and WebKitGTK 6 are required (Ubuntu 24.04: libgtk-4-1 and libwebkitgtk-6.0-4).',
+            'darwin': 'Extract the archive and open XrayKeeper Desk.app. The app is not notarized by Apple, so macOS blocks it. If you trust it, open System Settings > Privacy & Security and select Open Anyway.',
+            'windows': 'Extract all files and open xraykeeper-desk/xraykeeper-desk.exe. Keep xraykeeper-worker.exe beside it. The files are not signed with a publisher certificate. Microsoft WebView2 Runtime is required.',
+            'linux': 'Extract all files and run ./xraykeeper-desk/xraykeeper-desk. Keep xraykeeper-worker beside it. GTK4 and WebKitGTK 6 are required (Ubuntu 24.04: libgtk-4-1 and libwebkitgtk-6.0-4).',
         }
-        (staging / 'README.txt').write_text(f'OVPN Desk {version}\n\n{instructions[target]}\n\nThe matching worker and server-side runtime binaries are bundled.\nProduct and worker versions, source and binary hashes are in BUILD.json.\nLicenses of the software compiled into Desk, its worker and the server runtime are in third-party.\nhttps://github.com/agentram/ovpn-desktop-manager/blob/main/docs/install.md\n')
+        (staging / 'README.txt').write_text(f'XrayKeeper Desk {version}\n\n{instructions[target]}\n\nThe matching worker and server-side runtime binaries are bundled.\nProduct and worker versions, source and binary hashes are in BUILD.json.\nLicenses of the software compiled into Desk, its worker and the server runtime are in third-party.\nhttps://github.com/agentram/xraykeeper-desk/blob/main/docs/install.md\n')
         if target == 'darwin' and sys.platform == 'darwin':
             subprocess.run(['codesign', '--verify', '--deep', '--strict', str(staging / bundle)], check=True)
         entries = sorted(staging.rglob('*'))

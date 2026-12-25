@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { parseMonitorStatus, saveReading, savedReading } from "./monitorModel.ts";
 
 const header = "NAME   IMAGE   COMMAND   SERVICE   CREATED   STATUS   PORTS";
-// Compose sets container_name, so NAME is ovpn-<service> (the bot is ovpn-telegram-bot).
+// Compose sets container_name, so NAME is xraykeeper-<service> (the bot is xraykeeper-telegram-bot).
 const row = (service: string, status: string) =>
-  `${service.startsWith("ovpn-") ? service : `ovpn-${service}`}   prom/image:v1   "/bin/run"   ${service}   2 hours ago   ${status}   `;
+  `${service.startsWith("xraykeeper-") ? service : `xraykeeper-${service}`}   prom/image:v1   "/bin/run"   ${service}   2 hours ago   ${status}   `;
 const at = "2026-12-09T10:00:00Z";
 
 test("all services up with the bot means monitoring and Telegram work", () => {
-  const text = [header, ...["prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor"].map((s) => row(s, "Up 2 hours (healthy)")), row("ovpn-telegram-bot", "Up 2 hours")].join("\n");
+  const text = [header, ...["prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor"].map((s) => row(s, "Up 2 hours (healthy)")), row("xraykeeper-telegram-bot", "Up 2 hours")].join("\n");
   assert.deepEqual(parseMonitorStatus(text, at), { checkedAt: at, state: "running", telegram: true, down: [] });
 });
 
@@ -36,13 +36,13 @@ test("the last reading is kept per server and ignores broken values", () => {
   saveReading("1", { checkedAt: at, state: "running", telegram: false, down: [] }, storage);
   assert.equal(savedReading("1", storage)?.state, "running");
   assert.equal(savedReading("2", storage), null);
-  store.set("ovpn-desk-monitor:3", "{broken");
+  store.set("xraykeeper-desk-monitor:3", "{broken");
   assert.equal(savedReading("3", storage), null);
 });
 
 test("unhealthy, paused and restarting services count as down", () => {
   const ok = ["prometheus", "alertmanager", "node-exporter"].map((s) => row(s, "Up 2 hours"));
-  const text = [header, ...ok, row("grafana", "Up 2 hours (unhealthy)"), row("cadvisor", "Restarting (1) 5 seconds ago"), row("ovpn-telegram-bot", "Up 1 hour (Paused)")].join("\n");
+  const text = [header, ...ok, row("grafana", "Up 2 hours (unhealthy)"), row("cadvisor", "Restarting (1) 5 seconds ago"), row("xraykeeper-telegram-bot", "Up 1 hour (Paused)")].join("\n");
   const reading = parseMonitorStatus(text, at);
   assert.deepEqual([reading.state, reading.down, reading.telegram], ["partial", ["grafana", "cadvisor"], false]);
 });

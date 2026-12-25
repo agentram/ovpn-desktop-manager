@@ -32,7 +32,7 @@ test("a visitor creates access, sees progress and gets a code, and the page talk
   await expect(dialog.getByRole("list", { name: "Progress" })).toBeHidden();
   await expect(dialog.getByText("This is a test code. It gives no access", { exact: false })).toBeVisible();
   await expect(dialog.getByText("Share this access only", { exact: false })).toHaveCount(0);
-  await expect(dialog.getByRole("textbox", { name: "Share access" })).toHaveValue("https://agentram.github.io/ovpn/demo/code/");
+  await expect(dialog.getByRole("textbox", { name: "Share access" })).toHaveValue("https://agentram.github.io/xraykeeper/demo/code/");
   await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("button", { name: "mark", exact: true })).toBeVisible();
 
@@ -54,7 +54,7 @@ test("a visitor adds a server and it joins the workspace", async ({ page }) => {
   await dialog.getByLabel("SSH key file", { exact: true }).fill("~/.ssh/id_ed25519");
   await dialog.getByRole("button", { name: "Continue", exact: true }).click();
   await dialog.getByRole("button", { name: "Trust this key and install", exact: true }).click();
-  await expect(dialog.getByRole("heading", { level: 2, name: "OVPN is installed" })).toBeVisible({ timeout: 25_000 });
+  await expect(dialog.getByRole("heading", { level: 2, name: "XrayKeeper is installed" })).toBeVisible({ timeout: 25_000 });
   await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
   await expect(page.getByRole("heading", { name: "Norway oslo", exact: true })).toBeVisible();
 });

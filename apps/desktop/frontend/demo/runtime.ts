@@ -16,7 +16,7 @@ const REALITY = "vless-reality-tcp-vision";
 const TLS = "vless-tcp-tls-selfsni-web";
 const XHTTP = "vless-xhttp-vlessenc";
 // The test code opens a page of the project site that says what a real one does.
-const LINK = "https://agentram.github.io/ovpn/demo/code/";
+const LINK = "https://agentram.github.io/xraykeeper/demo/code/";
 const iso = (ms: number) => new Date(ms).toISOString();
 
 interface Person {
@@ -356,7 +356,7 @@ function apply(request: ActionRequest, plan: Plan): Result {
           checks: [
             ["ssh", "Connected with the saved host key"],
             ["docker", "Docker and Compose are ready"],
-            ["containers", "ovpn-xray and ovpn-agent are running"],
+            ["containers", "xraykeeper-xray and xraykeeper-agent are running"],
             ["xray.api", "The agent reaches the Xray API"],
             ["ports", "443/tcp accepts connections"],
             ["dns", "The domain points to this server"],
@@ -379,11 +379,11 @@ function apply(request: ActionRequest, plan: Plan): Result {
       return { text: `${name} on ${server?.name ?? ""}: connected, HTTP 204, 184 ms` };
     case "server.monitor.status":
       return {
-        text: ["NAME STATUS", ...["prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor", "ovpn-telegram-bot"]
+        text: ["NAME STATUS", ...["prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor", "xraykeeper-telegram-bot"]
           .map((service) => `${service} Up 3 days (healthy)`)].join("\n"),
       };
     case "server.logs":
-      return { text: "ovpn-xray   started, 26.6.27\novpn-agent  collecting usage every 60s\novpn-agent  8 users in sync" };
+      return { text: "xraykeeper-xray   started, 26.6.27\nxraykeeper-agent  collecting usage every 60s\nxraykeeper-agent  8 users in sync" };
     default:
       return { text: `Demo: "${plan.title}" finished. The app shows the real output here.` };
   }

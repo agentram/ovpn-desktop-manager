@@ -15,7 +15,7 @@ cd "$root"
 arch="$(uname -m)"
 [[ "$arch" == x86_64 ]] && arch=amd64
 core="$root/.build/core"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/ovpn-desk-check.XXXXXXXX")"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/xraykeeper-desk-check.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -60,7 +60,7 @@ mkdir "$tmp/source"
 git archive HEAD | tar -xf - -C "$tmp/source"
 gitleaks dir "$tmp/source" --redact=100 --no-banner
 
-step "Prepare the pinned OVPN source"
+step "Prepare the pinned XrayKeeper source"
 python3 scripts/prepare_core.py
 
 step "Packaging regression tests"
@@ -99,11 +99,11 @@ python3 "$core/scripts/package_desktop.py" --target darwin --arch "$arch"
 step "Operator journeys"
 (cd "$core/apps/desktop/frontend" && npx --no-install playwright install chromium)
 version="$(cat "$core/APP_VERSION")"
-go -C "$core" build -o "$tmp/ovpn-worker" ./cmd/ovpn
-go -C "$core" build -o "$tmp/ovpn-fixture" ./tests/e2e/fixture
-OVPN_E2E_WORKER="$tmp/ovpn-worker" OVPN_E2E_FIXTURE="$tmp/ovpn-fixture" \
-  OVPN_DESK_EXPECTED_VERSION="$version" go -C "$core/apps/desktop" test \
-  -ldflags "-X ovpn/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1
+go -C "$core" build -o "$tmp/xraykeeper-worker" ./cmd/xraykeeper
+go -C "$core" build -o "$tmp/xraykeeper-fixture" ./tests/e2e/fixture
+XRAYKEEPER_E2E_WORKER="$tmp/xraykeeper-worker" XRAYKEEPER_E2E_FIXTURE="$tmp/xraykeeper-fixture" \
+  XRAYKEEPER_DESK_EXPECTED_VERSION="$version" go -C "$core/apps/desktop" test \
+  -ldflags "-X xraykeeper/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1
 
 step "Browser demo"
 (cd "$core/apps/desktop/frontend" && npm run build:demo && npm run e2e:demo)

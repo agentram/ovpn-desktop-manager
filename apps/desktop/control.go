@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	operations "ovpn/internal/operations/api"
 	"time"
+	operations "xraykeeper/internal/operations/api"
 )
 
 func (s *DeskService) Catalog(ctx context.Context) ([]operations.Action, error) {

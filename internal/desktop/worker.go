@@ -16,9 +16,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/machine/protocol"
-	"ovpn/internal/version"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/machine/protocol"
+	"xraykeeper/internal/version"
 )
 
 var errWorker = errors.New("WORKER_UNAVAILABLE")

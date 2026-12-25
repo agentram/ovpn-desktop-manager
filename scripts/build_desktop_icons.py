@@ -8,12 +8,12 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parents[1]
-source = root/'apps/desktop/frontend/public/brand/ovpn.svg'
+source = root/'apps/desktop/frontend/public/brand/xraykeeper.svg'
 assets = root/'apps/desktop/assets'
 mark = ET.fromstring(source.read_text()).find('{http://www.w3.org/2000/svg}path')
 if mark is None:
     raise SystemExit('Brand SVG has no path.')
-with tempfile.TemporaryDirectory(prefix='ovpn-icons-') as temporary:
+with tempfile.TemporaryDirectory(prefix='xraykeeper-icons-') as temporary:
     temporary = Path(temporary)
     icon = temporary/'icon.svg'
     icon.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">'
@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix='ovpn-icons-') as temporary:
     subprocess.run(['magick','-background','none',str(icon),'-strip',str(assets/'icon.png')],check=True)
     subprocess.run(['magick',str(assets/'icon.png'),'-strip','-define','icon:auto-resize=256,128,64,48,32,16',str(assets/'icon.ico')],check=True)
     if shutil.which('iconutil'):
-        iconset=temporary/'ovpn.iconset'
+        iconset=temporary/'xraykeeper.iconset'
         iconset.mkdir()
         for size in [16,32,128,256,512]:
             for scale in [1,2]:

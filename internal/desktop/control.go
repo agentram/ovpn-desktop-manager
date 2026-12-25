@@ -2,7 +2,7 @@ package desktop
 
 import (
 	"context"
-	operations "ovpn/internal/operations/api"
+	operations "xraykeeper/internal/operations/api"
 )
 
 func (w *Worker) Catalog(ctx context.Context) ([]operations.Action, error) {

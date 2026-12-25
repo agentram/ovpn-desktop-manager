@@ -5,7 +5,7 @@ import { isPaletteShortcut, paletteResults } from "./palette.ts";
 const items = [
   { id: "view.users", label: "Users", detail: "Go to" },
   { id: "user.add", label: "Add user", detail: "Create a user" },
-  { id: "server.logs", label: "View logs", detail: "Shows recent log entries", keywords: "ovpn server logs" },
+  { id: "server.logs", label: "View logs", detail: "Shows recent log entries", keywords: "xraykeeper server logs" },
   { id: "deploy", label: "Apply server configuration", detail: "Deploys over SSH" },
 ];
 
@@ -16,7 +16,7 @@ test("labels that start with the query come first", () => {
 
 test("ids, details and command keywords also match", () => {
   assert.deepEqual(paletteResults("ssh", items).map((i) => i.id), ["deploy"]);
-  assert.deepEqual(paletteResults("ovpn server", items).map((i) => i.id), ["server.logs"]);
+  assert.deepEqual(paletteResults("xraykeeper server", items).map((i) => i.id), ["server.logs"]);
   assert.deepEqual(paletteResults("nothing", items), []);
 });
 

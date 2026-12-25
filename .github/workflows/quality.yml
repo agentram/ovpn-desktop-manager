@@ -68,17 +68,17 @@ jobs:
           go-version-file: .go-version
           cache-dependency-path: |
             .go-version
-            OVPN_CORE_COMMIT
+            XRAYKEEPER_CORE_COMMIT
             apps/desktop/go.sum
-      - name: Prepare the pinned OVPN source
+      - name: Prepare the pinned XrayKeeper source
         run: python3 scripts/prepare_core.py
       # The worker trusts the fake delivery origin through SSL_CERT_FILE, which Go
       # reads on Linux only, so the create-and-share check runs here and not on macOS.
       - name: Create users through the worker on fake nodes
         run: |
-          go -C .build/core build -o "$RUNNER_TEMP/ovpn-worker" ./cmd/ovpn
-          go -C .build/core build -o "$RUNNER_TEMP/ovpn-fixture" ./tests/e2e/fixture
-          OVPN_E2E_WORKER="$RUNNER_TEMP/ovpn-worker" OVPN_E2E_FIXTURE="$RUNNER_TEMP/ovpn-fixture" \
+          go -C .build/core build -o "$RUNNER_TEMP/xraykeeper-worker" ./cmd/xraykeeper
+          go -C .build/core build -o "$RUNNER_TEMP/xraykeeper-fixture" ./tests/e2e/fixture
+          XRAYKEEPER_E2E_WORKER="$RUNNER_TEMP/xraykeeper-worker" XRAYKEEPER_E2E_FIXTURE="$RUNNER_TEMP/xraykeeper-fixture" \
             go -C .build/core test -count=1 -v -run '^TestCreateAndShareThroughWorker$' ./internal/desktop | tee "$RUNNER_TEMP/create.log"
           grep -q -- '--- PASS: TestCreateAndShareThroughWorker' "$RUNNER_TEMP/create.log"
           go -C .build/core test -count=1 ./internal/desktop/...

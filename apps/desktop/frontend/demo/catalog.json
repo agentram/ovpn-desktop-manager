@@ -401,7 +401,7 @@
   "id": "restart",
   "title": "Restart services",
   "area": "servers",
-  "description": "Restart xray and ovpn-agent via docker compose",
+  "description": "Restart xray and xraykeeper-agent via docker compose",
   "mutation": true,
   "destructive": false,
   "fields": [],
@@ -689,9 +689,9 @@
  },
  {
   "id": "server.cleanup",
-  "title": "Remove OVPN from server",
+  "title": "Remove XrayKeeper from server",
   "area": "servers",
-  "description": "Safely decommission ovpn runtime on server",
+  "description": "Safely decommission xraykeeper runtime on server",
   "mutation": true,
   "destructive": true,
   "fields": [
@@ -741,7 +741,7 @@
    },
    {
     "name": "remove-volumes",
-    "label": "Remove ovpn-related Docker volumes",
+    "label": "Remove xraykeeper-related Docker volumes",
     "type": "bool",
     "default": "true",
     "required": false,
@@ -837,7 +837,7 @@
  },
  {
   "id": "server.init",
-  "title": "Install OVPN",
+  "title": "Install XrayKeeper",
   "area": "servers",
   "description": "Bootstrap docker/compose and deploy stack to remote server",
   "mutation": true,
@@ -921,7 +921,7 @@
    },
    {
     "name": "service",
-    "label": "Service name: xray|ovpn-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|ovpn-telegram-bot (default: all)",
+    "label": "Service name: xray|xraykeeper-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot (default: all)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -1030,7 +1030,7 @@
    },
    {
     "name": "token",
-    "label": "Telegram bot token (or set OVPN_TELEGRAM_BOT_TOKEN / OVPN_TELEGRAM_BOT_TOKEN_FILE)",
+    "label": "Telegram bot token (or set XRAYKEEPER_TELEGRAM_BOT_TOKEN / XRAYKEEPER_TELEGRAM_BOT_TOKEN_FILE)",
     "type": "string",
     "required": false,
     "secret": true,
@@ -1187,7 +1187,7 @@
  },
  {
   "id": "server.remove",
-  "title": "Remove server from OVPN",
+  "title": "Remove server from XrayKeeper",
   "area": "servers",
   "description": "Remove a server from local state without contacting it",
   "mutation": true,
@@ -1628,7 +1628,7 @@
   "id": "subscription.invite",
   "title": "Create setup code",
   "area": "users",
-  "description": "Create a one-time O Tunnel setup code",
+  "description": "Create a one-time XrayKeeper Tunnel setup code",
   "mutation": true,
   "destructive": false,
   "fields": [
@@ -3027,7 +3027,7 @@
    },
    {
     "name": "title",
-    "label": "Client subscription title (default: ovpn, or existing title)",
+    "label": "Client subscription title (default: xraykeeper, or existing title)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -3076,7 +3076,7 @@
   "id": "version",
   "title": "Application version",
   "area": "settings",
-  "description": "Print pinned ovpn version",
+  "description": "Print pinned xraykeeper version",
   "mutation": false,
   "destructive": false,
   "fields": [],

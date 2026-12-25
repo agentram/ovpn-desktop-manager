@@ -259,16 +259,16 @@ test("automatic checks discover eligible assignments without reporting probes as
 
 test("linked design screens expose the main user journey", async ({ page }) => {
   await page.goto("/");
-  const version = process.env.OVPN_DESK_EXPECTED_VERSION ?? "dev";
-  await expect(page.getByText(`OVPN Desk ${version}`, { exact: true }).first()).toBeVisible();
+  const version = process.env.XRAYKEEPER_DESK_EXPECTED_VERSION ?? "dev";
+  await expect(page.getByText(`XrayKeeper Desk ${version}`, { exact: true }).first()).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 1, name: "Access is not being checked" }),
   ).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
   const capture = async (name: string) => {
-    if (process.env.OVPN_DESK_SCREENSHOTS)
+    if (process.env.XRAYKEEPER_DESK_SCREENSHOTS)
       await page.screenshot({
-        path: `${process.env.OVPN_DESK_SCREENSHOTS}/${name}.png`,
+        path: `${process.env.XRAYKEEPER_DESK_SCREENSHOTS}/${name}.png`,
         fullPage: true,
       });
   };
@@ -546,9 +546,9 @@ test("HA topology reviews backend-first application without writing to any serve
   await expect(
     dialog.getByText("Backend status is not available", { exact: true }),
   ).toBeVisible();
-  if (process.env.OVPN_DESK_SCREENSHOTS)
+  if (process.env.XRAYKEEPER_DESK_SCREENSHOTS)
     await page.screenshot({
-      path: `${process.env.OVPN_DESK_SCREENSHOTS}/ha-topology.png`,
+      path: `${process.env.XRAYKEEPER_DESK_SCREENSHOTS}/ha-topology.png`,
       fullPage: true,
     });
   await dialog
@@ -625,9 +625,9 @@ test("translated action menus wrap long labels and remain keyboard accessible", 
           buttons.every((button) => button.scrollWidth <= button.clientWidth),
         ),
     ).toBe(true);
-    if (copy.lang === "ru" && process.env.OVPN_DESK_SCREENSHOTS)
+    if (copy.lang === "ru" && process.env.XRAYKEEPER_DESK_SCREENSHOTS)
       await page.screenshot({
-        path: `${process.env.OVPN_DESK_SCREENSHOTS}/user-menu-ru.png`,
+        path: `${process.env.XRAYKEEPER_DESK_SCREENSHOTS}/user-menu-ru.png`,
         fullPage: true,
       });
     await page.keyboard.press("Escape");
@@ -655,10 +655,10 @@ test("server setup recovers from a rejected SSH key without registering the node
   await dialog.getByRole("button", { name: "Continue", exact: true }).click();
   await dialog.getByRole("button", { name: "Trust this key and install" }).click();
   await expect(dialog.getByRole("alert")).toContainText(/SSH access failed/i, { timeout: 20000 });
-  await expect(dialog.getByRole("button", { name: "Install OVPN", exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Install XrayKeeper", exact: true })).toBeDisabled();
   await dialog.getByLabel("SSH key file", { exact: true }).fill(ssh.identity);
   await dialog.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(dialog.getByRole("button", { name: "Install OVPN", exact: true })).toBeEnabled({ timeout: 20000 });
+  await expect(dialog.getByRole("button", { name: "Install XrayKeeper", exact: true })).toBeEnabled({ timeout: 20000 });
   await expect(dialog.getByRole("alert")).toHaveCount(0);
   expect(registrations).toBe(1);
 
@@ -675,7 +675,7 @@ test("server setup recovers from a rejected SSH key without registering the node
     }
   });
   try {
-    await dialog.getByRole("button", { name: "Install OVPN", exact: true }).click();
+    await dialog.getByRole("button", { name: "Install XrayKeeper", exact: true }).click();
     await dialog.getByRole("button", { name: "Activity", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("navigation").getByRole("button", { name: "Activity" })).toHaveAttribute("aria-current", "page");
@@ -770,11 +770,11 @@ test("opening Activity preserves in-flight progress and shows a failed diagnosti
   await page.goto("/");
   await page.getByRole("region", { name: "Quick actions" }).getByRole("button", { name: "Run server diagnostics" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("ovpn doctor <server> --json=true", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("xraykeeper doctor <server> --json=true", { exact: true })).toBeVisible();
   await dialog.getByText("CLI command and help", { exact: true }).click();
-  await expect(dialog.getByText("ovpn doctor --help", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("xraykeeper doctor --help", { exact: true })).toBeVisible();
   await dialog.getByRole("combobox", { name: "Server", exact: true }).selectOption({ label: target.name });
-  await expect(dialog.getByText("ovpn doctor 'Primary fixture' --json=true", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("xraykeeper doctor 'Primary fixture' --json=true", { exact: true })).toBeVisible();
   await dialog.locator("button[type=submit]").click();
   // A single-step operation still shows where it is: the bar is half full while its command runs.
   await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "0.5");
@@ -912,7 +912,7 @@ test("profile output uses a native table and preserves box drawing at narrow wid
     return dialog;
   };
   const dialog = await openProfileList();
-  await expect(dialog.getByText("ovpn server profile list 'Primary fixture'", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("xraykeeper server profile list 'Primary fixture'", { exact: true })).toBeVisible();
   const table = dialog.getByRole("table", { name: "Configured profiles" });
   await expect(table.getByRole("row").filter({ hasText: "vless-tcp-tls-selfsni-web" })).toContainText("Primary");
   await expect(table.getByRole("columnheader", { name: "Port" })).toBeVisible();
@@ -967,19 +967,19 @@ test("maintenance reviews a local Xray setting and a separate remote deploy with
   await dialog.getByRole("button", { name: "Change desired Xray version", exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "version", exact: true }).fill("26.7.28");
-  await expect(dialog.getByText("ovpn server set-xray-version 'Primary fixture' 26.7.28", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("xraykeeper server set-xray-version 'Primary fixture' 26.7.28", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Separate next operation", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("ovpn deploy 'Primary fixture'", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("xraykeeper deploy 'Primary fixture'", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Review changes", exact: true }).click();
   await expect(dialog.getByText("Back up the local workspace.", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Save desired version", exact: true })).toBeEnabled();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   dialog = await openPrimaryServer(page);
-  await dialog.getByRole("button", { name: "Deploy OVPN release and configuration", exact: true }).click();
+  await dialog.getByRole("button", { name: "Deploy XrayKeeper release and configuration", exact: true }).click();
   dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("ovpn deploy 'Primary fixture'", { exact: true })).toBeVisible();
-  await expect(dialog.getByText(/Matched OVPN worker/)).toBeVisible();
+  await expect(dialog.getByText("xraykeeper deploy 'Primary fixture'", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/Matched XrayKeeper worker/)).toBeVisible();
   await dialog.getByRole("button", { name: "Review changes", exact: true }).click();
   await expect(dialog.getByText("ghcr.io/xtls/xray-core:26.7.28", { exact: true })).toBeVisible();
   await expect(dialog.getByText(/26\.4\.1/)).toHaveCount(0);
@@ -1047,7 +1047,7 @@ test("the overview answers whether access works and maps the setup", async ({ pa
   // The fixture servers have no agent. Diagnose starts the check for that server at once.
   await page.getByRole("button", { name: "Diagnose: Primary fixture", exact: true }).click({ timeout: 45_000 });
   const diagnose = page.getByRole("dialog");
-  await expect(diagnose.getByText("ovpn doctor 'Primary fixture' --json=true", { exact: true })).toBeVisible();
+  await expect(diagnose.getByText("xraykeeper doctor 'Primary fixture' --json=true", { exact: true })).toBeVisible();
   await expect(diagnose.getByText("INVALID_PARAMS", { exact: true })).toBeHidden();
   await expect(diagnose.getByText("Local config sanity", { exact: true })).toBeVisible({ timeout: 45_000 });
 });
@@ -1163,7 +1163,7 @@ test("users are filtered and a new user's access opens right after it is created
 
 test("the overview shows today's usage by connection method from each server's agent", async ({ page }) => {
   // This workspace's servers are fake nodes whose agents report usage per profile.
-  const nodes = process.env.OVPN_E2E_NODES_URL;
+  const nodes = process.env.XRAYKEEPER_E2E_NODES_URL;
   expect(nodes, "TestDeskBrowserJourneys serves the fake-node workspace").toBeTruthy();
   await page.goto(nodes!);
   const usage = page.getByRole("region", { name: "Usage by connection method" });
@@ -1189,7 +1189,7 @@ test("the overview shows today's usage by connection method from each server's a
 
 test("Create and share creates a user on every server and shares its access through the worker", async ({ page }) => {
   // This workspace's servers are fake nodes: the worker runs the whole create there.
-  const nodes = process.env.OVPN_E2E_NODES_URL;
+  const nodes = process.env.XRAYKEEPER_E2E_NODES_URL;
   expect(nodes, "TestDeskBrowserJourneys serves the fake-node workspace").toBeTruthy();
   await page.goto(nodes!);
   await page.getByRole("navigation").getByRole("button", { name: "Users", exact: true }).click();
@@ -1262,7 +1262,7 @@ test("connection methods follow Core rules and open the matching change", async 
   await encrypted.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
   const change = page.getByRole("dialog");
   await expect(change.getByRole("heading", { name: "Enable connection method" })).toBeVisible();
-  await expect(change.getByText(/ovpn server profile enable 'Primary fixture' vless-xhttp-vlessenc/)).toBeVisible();
+  await expect(change.getByText(/xraykeeper server profile enable 'Primary fixture' vless-xhttp-vlessenc/)).toBeVisible();
   await change.getByRole("button", { name: "Cancel", exact: true }).click();
 });
 
@@ -1300,7 +1300,7 @@ test("monitoring is checked on request and keeps Telegram setup out of an HA poo
   const status = [
     "NAME   IMAGE   COMMAND   SERVICE   CREATED   STATUS   PORTS",
     ...["prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor"].map(
-      (service) => `ovpn-${service}   image:v1   "/bin/run"   ${service}   1 hour ago   Up 1 hour   `,
+      (service) => `xraykeeper-${service}   image:v1   "/bin/run"   ${service}   1 hour ago   Up 1 hour   `,
     ),
   ].join("\n");
   await page.route("**/wails/runtime", async (route) => {
@@ -1334,7 +1334,7 @@ test("monitoring is checked on request and keeps Telegram setup out of an HA poo
     }
   });
   await page.goto("/");
-  await page.evaluate(() => localStorage.removeItem("ovpn-desk-monitor:node-1"));
+  await page.evaluate(() => localStorage.removeItem("xraykeeper-desk-monitor:node-1"));
   await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
   await page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Primary fixture", exact: true }) }).click();
   const monitoring = page.getByRole("dialog").getByRole("region", { name: "Monitoring" });
@@ -1458,7 +1458,7 @@ test("the overview summarizes the three newest operations on one line each and l
 test("a slow operation shows its step, elapsed time and log, continues in the background and reports its end", async ({ page, request }) => {
   // This workspace's servers are fake nodes; each of their writes takes a while here.
   test.setTimeout(120_000);
-  const nodes = process.env.OVPN_E2E_NODES_URL;
+  const nodes = process.env.XRAYKEEPER_E2E_NODES_URL;
   expect(nodes, "TestDeskBrowserJourneys serves the fake-node workspace").toBeTruthy();
   try {
     // A user on both servers to delete; it is created before the nodes slow down.
@@ -1557,7 +1557,7 @@ test("the users table fits the window at the default and the smallest width", as
     for (const width of [1280, 1024]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/");
-      await page.evaluate((value) => localStorage.setItem("ovpn-desk.language", value), language);
+      await page.evaluate((value) => localStorage.setItem("xraykeeper-desk.language", value), language);
       await page.reload();
       await page.getByRole("navigation").getByRole("button", { name: copy[language].users, exact: true }).click();
       const table = page.locator(".desk-users-table");
@@ -1573,7 +1573,7 @@ test("the users table fits the window at the default and the smallest width", as
       await expect(table.getByText(copy[language].servers).first()).toBeVisible();
     }
   }
-  await page.evaluate(() => localStorage.removeItem("ovpn-desk.language"));
+  await page.evaluate(() => localStorage.removeItem("xraykeeper-desk.language"));
 });
 
 test("the tables of a server panel fit the panel at the smallest window width", async ({ page }) => {

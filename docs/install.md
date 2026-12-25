@@ -17,14 +17,14 @@ Desk uses the OpenSSH client of your system. macOS and most Linux systems have i
 
 ## Download
 
-The [latest release](https://github.com/agentram/ovpn-desktop-manager/releases/latest) has a package for each system:
+The [latest release](https://github.com/agentram/xraykeeper-desk/releases/latest) has a package for each system:
 
 | System | Package |
 | --- | --- |
-| macOS 13+, Apple silicon | `ovpn-desk-macos-arm64.tar.gz` |
-| macOS 13+, Intel | `ovpn-desk-macos-amd64.tar.gz` |
-| Windows x64 | `ovpn-desk-windows-amd64.zip` |
-| Linux x64 | `ovpn-desk-linux-amd64.tar.gz` |
+| macOS 13+, Apple silicon | `xraykeeper-desk-macos-arm64.tar.gz` |
+| macOS 13+, Intel | `xraykeeper-desk-macos-amd64.tar.gz` |
+| Windows x64 | `xraykeeper-desk-windows-amd64.zip` |
+| Linux x64 | `xraykeeper-desk-linux-amd64.tar.gz` |
 
 ### Check the checksum
 
@@ -34,7 +34,7 @@ Download `SHA256SUMS.txt` to the same folder and run there:
 | --- | --- | --- |
 | macOS | `shasum -a 256 --check --ignore-missing SHA256SUMS.txt` | The file name and `OK` |
 | Linux | `sha256sum --check --ignore-missing SHA256SUMS.txt` | The file name and `OK` |
-| Windows (PowerShell) | `Get-FileHash .\ovpn-desk-windows-amd64.zip` | The same value as in `SHA256SUMS.txt` |
+| Windows (PowerShell) | `Get-FileHash .\xraykeeper-desk-windows-amd64.zip` | The same value as in `SHA256SUMS.txt` |
 
 If the checksum differs, delete the package and download it again.
 
@@ -42,9 +42,9 @@ If the checksum differs, delete the package and download it again.
 
 Your system warns you because the packages are not signed or notarized. Continue only if you trust this repository.
 
-- **macOS:** extract the archive, move `OVPN Desk.app` to **Applications** and open it. macOS blocks it: close the message, open **System Settings → Privacy & Security** and select **Open Anyway**.
-- **Windows:** extract all files and open `ovpn-desk/ovpn-desk.exe`. If Windows shows **Windows protected your PC**, select **More info → Run anyway**. Microsoft WebView2 Runtime is required.
-- **Linux:** extract the archive, install `libgtk-4-1` and `libwebkitgtk-6.0-4` (Ubuntu 24.04), then run `./ovpn-desk/ovpn-desk`.
+- **macOS:** extract the archive, move `XrayKeeper Desk.app` to **Applications** and open it. macOS blocks it: close the message, open **System Settings → Privacy & Security** and select **Open Anyway**.
+- **Windows:** extract all files and open `xraykeeper-desk/xraykeeper-desk.exe`. If Windows shows **Windows protected your PC**, select **More info → Run anyway**. Microsoft WebView2 Runtime is required.
+- **Linux:** extract the archive, install `libgtk-4-1` and `libwebkitgtk-6.0-4` (Ubuntu 24.04), then run `./xraykeeper-desk/xraykeeper-desk`.
 
 ## Build from source
 
@@ -57,36 +57,36 @@ You need Git, Go (the version in [`.go-version`](../.go-version)), Python 3.12+ 
 | Windows | Microsoft WebView2 Runtime |
 
 ```sh
-git clone https://github.com/agentram/ovpn-desktop-manager.git
-cd ovpn-desktop-manager
+git clone https://github.com/agentram/xraykeeper-desk.git
+cd xraykeeper-desk
 python3 scripts/prepare_core.py
 python3 .build/core/scripts/build_desktop.py
 ```
 
-`prepare_core.py` downloads the pinned version of [OVPN Core](https://github.com/agentram/ovpn) into `.build/core`. It stops if you have uncommitted changes.
+`prepare_core.py` downloads the pinned version of [XrayKeeper Core](https://github.com/agentram/xraykeeper) into `.build/core`. It stops if you have uncommitted changes.
 
 The app is in `.build/core/bin/desktop/`. On a Mac:
 
 ```sh
-open ".build/core/bin/desktop/darwin/OVPN Desk.app"
+open ".build/core/bin/desktop/darwin/XrayKeeper Desk.app"
 ```
 
-You can move the app to **Applications**. On Windows and Linux, keep the `ovpn-worker` file next to `ovpn-desk`. Desk cannot work without it.
+You can move the app to **Applications**. On Windows and Linux, keep the `xraykeeper-worker` file next to `xraykeeper-desk`. Desk cannot work without it.
 
 Build Linux on Linux. The Windows app can also be built on a Mac with `--target windows --arch amd64`.
 
 ## Where Desk keeps data
 
-Servers, users and keys are in `~/.ovpn`, the same place that the `ovpn` command uses. **Back up this folder**: without it you cannot manage your servers.
+Servers, users and keys are in `~/.xraykeeper`, the same place that the `xraykeeper` command uses. **Back up this folder**: without it you cannot manage your servers.
 
 To try Desk without touching this folder, start it with another one:
 
 ```sh
-".build/core/bin/desktop/darwin/OVPN Desk.app/Contents/MacOS/ovpn-desk" --data-dir /path/to/folder
+".build/core/bin/desktop/darwin/XrayKeeper Desk.app/Contents/MacOS/xraykeeper-desk" --data-dir /path/to/folder
 ```
 
-The `OVPN_DESK_DATA_DIR` variable does the same. `--data-dir` wins when both are set.
+The `XRAYKEEPER_DESK_DATA_DIR` variable does the same. `--data-dir` wins when both are set.
 
 ## Update
 
-Back up `~/.ovpn`, close Desk, then build or download the new version. If you also use the `ovpn` command, keep it on the Core version that Desk contains. The [changelog](../CHANGELOG.md) names it. An older version may not read data that a newer one has changed.
+Back up `~/.xraykeeper`, close Desk, then build or download the new version. If you also use the `xraykeeper` command, keep it on the Core version that Desk contains. The [changelog](../CHANGELOG.md) names it. An older version may not read data that a newer one has changed.

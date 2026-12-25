@@ -10,7 +10,7 @@ import (
 )
 
 func TestNativeIconsTrackTheSharedBrandSVG(t *testing.T) {
-	source, err := os.ReadFile("frontend/public/brand/ovpn.svg")
+	source, err := os.ReadFile("frontend/public/brand/xraykeeper.svg")
 	if err != nil {
 		t.Fatal(err)
 	}
