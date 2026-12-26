@@ -35,28 +35,54 @@ type DeskService struct {
 	ctx    context.Context
 	cfg    desktop.Config
 	worker *desktop.Worker
+
+	copies *desktop.Copies
+	// copyCtx ends before the worker does, so that a copy in progress can clean up.
+	copyCtx  context.Context
+	stopCopy context.CancelFunc
+}
+
+// newDeskService keeps the settings of copies in settingsDir, outside the workspace.
+func newDeskService(cfg desktop.Config, settingsDir string, keys desktop.Keychain) *DeskService {
+	return &DeskService{cfg: cfg, copies: desktop.NewCopies(cfg, settingsDir, keys)}
 }
 
 func (s *DeskService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	s.ctx = ctx
+	s.copyCtx, s.stopCopy = context.WithCancel(ctx)
+	go s.copies.Watch(s.copyCtx, s.working)
 	return nil
 }
 func (s *DeskService) ServiceShutdown() error {
+	s.stopCopy()
+	s.copies.Wait(context.Background(), copyStopLimit)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.worker != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		_ = s.worker.DeskPause(ctx)
-		_ = s.worker.ObserverAction(ctx, "stop", "")
-		cancel()
-		s.worker.Close()
-	}
+	s.stopWorker()
 	return nil
+}
+
+// stopWorker ends the worker. The caller holds the lock.
+func (s *DeskService) stopWorker() {
+	if s.worker == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	_ = s.worker.DeskPause(ctx)
+	_ = s.worker.ObserverAction(ctx, "stop", "")
+	cancel()
+	s.worker.Close()
+	s.worker = nil
 }
 
 func (s *DeskService) connect() (*desktop.Worker, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.startWorker()
+}
+
+// startWorker returns the worker and starts it when it does not run. The caller holds the lock.
+func (s *DeskService) startWorker() (*desktop.Worker, error) {
 	if s.worker != nil {
 		if s.worker.Alive() {
 			return s.worker, nil
@@ -219,9 +245,9 @@ func main() {
 	if filepath.Ext(executable) == ".exe" {
 		workerName += ".exe"
 	}
-	service := &DeskService{cfg: desktop.Config{Path: filepath.Join(filepath.Dir(executable), workerName), SHA256: workerSHA256, DataDir: *dataDir}}
+	cfg := desktop.Config{Path: filepath.Join(filepath.Dir(executable), workerName), SHA256: workerSHA256, DataDir: *dataDir}
 	if *checkWorker {
-		worker, err := desktop.Launch(context.Background(), service.cfg)
+		worker, err := desktop.Launch(context.Background(), cfg)
 		if err != nil {
 			_, _ = fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -234,12 +260,18 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
+	settings, err := os.UserConfigDir()
+	if err != nil {
+		os.Exit(1)
+	}
+	service := newDeskService(cfg, filepath.Join(settings, "XrayKeeper Desk"), systemKeychain{})
 	app := application.New(application.Options{
 		Name: "XrayKeeper Desk", Icon: icon, Description: "Local Xray fleet management",
 		Services: []application.Service{application.NewService(service)},
 		Assets:   application.AssetOptions{Handler: application.BundledAssetFileServer(frontend), DisableLogging: true},
-		Logger:   slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
-		Mac:      application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		// Below the level of an error the framework logs the arguments of calls, and those can have passwords.
+		Logger: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
+		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
 	app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "XrayKeeper Desk", URL: "/", Width: 1280, Height: 860, MinWidth: 1024, MinHeight: 720, DevToolsEnabled: false})
 	if err := app.Run(); err != nil {

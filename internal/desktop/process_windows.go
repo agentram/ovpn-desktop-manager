@@ -9,6 +9,9 @@ import (
 )
 
 func prepareOwnedProcess(*exec.Cmd) {}
+
+// interruptProcess ends the process: Windows has no signal for a program without a console.
+func interruptProcess(cmd *exec.Cmd) error { return cmd.Process.Kill() }
 func ownProcess(cmd *exec.Cmd) (func(), error) {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {

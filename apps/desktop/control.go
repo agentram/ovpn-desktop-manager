@@ -30,6 +30,7 @@ func (s *DeskService) OperationStart(ctx context.Context, r operations.Start) (o
 	if e != nil {
 		return operations.Job{}, e
 	}
+	s.copies.Wait(ctx, copyStartLimit)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	return w.OperationStart(ctx, r)
@@ -48,6 +49,7 @@ func (s *DeskService) OperationResume(ctx context.Context, id string) (operation
 	if e != nil {
 		return operations.Job{}, e
 	}
+	s.copies.Wait(ctx, copyStartLimit)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	return w.OperationResume(ctx, id)

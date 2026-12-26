@@ -1,0 +1,528 @@
+package desktop
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"xraykeeper/internal/cli"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
+)
+
+const testPassword = "correct horse battery"
+
+// runTestCommand stands for the worker binary: the real command line of Core, or a script. It
+// notes its arguments and its input when the test wants to see them.
+func runTestCommand() int {
+	if log := os.Getenv("XRAYKEEPER_DESKTOP_COMMAND_LOG"); log != "" {
+		input, _ := io.ReadAll(os.Stdin)
+		text := fmt.Sprintf("args=%q\nenv=%q\nstdin=%q\n", os.Args[1:], os.Environ(), input)
+		if os.WriteFile(log, []byte(text), 0o600) != nil {
+			return 1
+		}
+	}
+	switch script := os.Getenv("XRAYKEEPER_DESKTOP_COMMAND"); script {
+	case "":
+		return cli.Execute()
+	case "wait":
+		stop := make(chan os.Signal, 1)
+		signal.Notify(stop, syscall.SIGTERM)
+		_ = os.WriteFile(os.Getenv("XRAYKEEPER_DESKTOP_COMMAND_STATE"), []byte("started"), 0o600)
+		<-stop
+		_ = os.WriteFile(os.Getenv("XRAYKEEPER_DESKTOP_COMMAND_STATE"), []byte("cleaned"), 0o600)
+		return 1
+	case "saved":
+		folder := os.Args[len(os.Args)-1]
+		fmt.Printf("Saved 1 server and 2 users to %s (12.0 KB). The file was read back and checked.\n", filepath.Join(folder, "xraykeeper-00000000-20261226T000000Z.xkcopy"))
+		return 0
+	default:
+		fmt.Fprint(os.Stderr, script)
+		return 1
+	}
+}
+
+// memoryKeys is a keychain for tests. broken stands for a system without one, and deaf for one
+// that takes a password and loses it.
+type memoryKeys struct {
+	saved        map[string]string
+	broken, deaf bool
+}
+
+func (k *memoryKeys) Available() bool { return !k.broken }
+func (k *memoryKeys) Get(account string) (string, error) {
+	if k.broken {
+		return "", errors.New("no keychain")
+	}
+	if secret, ok := k.saved[account]; ok {
+		return secret, nil
+	}
+	return "", ErrNoSecret
+}
+func (k *memoryKeys) Set(account, secret string) error {
+	if k.broken {
+		return errors.New("no keychain")
+	}
+	if k.saved == nil {
+		k.saved = map[string]string{}
+	}
+	if !k.deaf {
+		k.saved[account] = secret
+	}
+	return nil
+}
+func (k *memoryKeys) Delete(account string) error {
+	if k.broken {
+		return errors.New("no keychain")
+	}
+	if _, ok := k.saved[account]; !ok {
+		return ErrNoSecret
+	}
+	delete(k.saved, account)
+	return nil
+}
+
+type copyTest struct {
+	*Copies
+	keys   *memoryKeys
+	folder string
+	clock  time.Time
+}
+
+// newCopyTest has a workspace with one server and one user, and a folder for copies.
+func newCopyTest(t *testing.T) *copyTest {
+	t.Helper()
+	t.Setenv("XRAYKEEPER_DESKTOP_WORKER_TEST", "command")
+	cfg := helperConfig(t)
+	test := &copyTest{keys: &memoryKeys{}, folder: t.TempDir(), clock: time.Now()}
+	test.Copies = NewCopies(cfg, t.TempDir(), test.keys)
+	test.now = func() time.Time { return test.clock }
+	fillWorkspace(t, cfg.DataDir)
+	return test
+}
+
+// elsewhere uses the same worker with another workspace.
+func (c *copyTest) elsewhere(t *testing.T, workspace string) *Copies {
+	cfg := c.cfg
+	cfg.DataDir = workspace
+	return NewCopies(cfg, t.TempDir(), &memoryKeys{})
+}
+
+func fillWorkspace(t *testing.T, dir string) {
+	t.Helper()
+	// Core looks for a secret key in the usual workspace, which must not be the one of the developer.
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
+	store := openStore(t, dir)
+	server := model.Server{
+		Name: "node", Role: model.ServerRoleVPN, Enabled: true, Host: "192.0.2.10", Domain: "node.example.test", XrayVersion: "test", SSHUser: "root", SSHPort: 22,
+		RealityPrivateKey: "private", RealityPublicKey: "public", RealityShortIDs: "abcd",
+		RealityServerName: "example.test", RealityTarget: "example.test:443", PrimaryProfile: model.TransportProfileRealityTCPVision,
+	}
+	if err := store.AddServer(t.Context(), &server); err != nil {
+		t.Fatal(err)
+	}
+	user := model.User{ServerID: server.ID, Username: "alice", Email: "alice@example.test", UUID: "11111111-1111-4111-8111-111111111111", Enabled: true}
+	if err := store.AddUser(t.Context(), &user); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func openStore(t *testing.T, dir string) *local.Store {
+	t.Helper()
+	store, err := local.Open(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	return store
+}
+
+func (c *copyTest) request() CopyRequest {
+	return CopyRequest{Settings: CopySettings{Folder: c.folder, Every: "weekly", Keep: 2}, Password: testPassword, Remember: true}
+}
+
+func (c *copyTest) make(t *testing.T, request CopyRequest) CopyResult {
+	t.Helper()
+	result, err := c.Make(t.Context(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
+
+func (c *copyTest) status(t *testing.T) CopyStatus {
+	t.Helper()
+	status, err := c.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return status
+}
+
+func (c *copyTest) files(t *testing.T) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(c.folder, "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func TestCopyAndRestoreWithTheRealCommands(t *testing.T) {
+	c := newCopyTest(t)
+	if status := c.status(t); status.LastAt != nil || status.Remembered || status.Settings.Every != "off" || status.Settings.Keep != defaultCopiesKept {
+		t.Fatalf("status before the first copy = %+v", status)
+	}
+	result := c.make(t, c.request())
+	if result.Code != "" || result.Servers != 1 || result.Users != 1 || result.Size == "" || result.KeychainFailed {
+		t.Fatalf("copy = %+v", result)
+	}
+	if files := c.files(t); len(files) != 1 || files[0] != result.File {
+		t.Fatalf("files = %q, reported %q", files, result.File)
+	}
+	status := c.status(t)
+	if status.LastAt == nil || status.LastFile != result.File || !status.Remembered || status.Settings.Every != "weekly" || status.Due || status.DeliveryHeld {
+		t.Fatalf("status after the copy = %+v", status)
+	}
+
+	// The same folder now stands for another computer.
+	other := c.elsewhere(t, filepath.Join(t.TempDir(), "workspace"))
+	wrong, err := other.Restore(t.Context(), RestoreRequest{File: result.File, Password: "another password"})
+	if err != nil || wrong.Code != "COPY_PASSWORD_WRONG" {
+		t.Fatalf("restore with a wrong password = %+v, %v", wrong, err)
+	}
+	// Desk makes an empty database at its first start.
+	_ = openStore(t, other.cfg.DataDir).Close()
+	restored, err := other.Restore(t.Context(), RestoreRequest{File: result.File, Password: testPassword})
+	if err != nil || restored.Code != "" || restored.Servers != 1 || restored.Users != 1 || restored.Previous == "" {
+		t.Fatalf("restore = %+v, %v", restored, err)
+	}
+	if len(restored.Todo) == 0 || !strings.Contains(strings.Join(restored.Todo, "\n"), "node: ") {
+		t.Fatalf("what is left to do = %q", restored.Todo)
+	}
+	again, err := other.Restore(t.Context(), RestoreRequest{File: result.File, Password: testPassword})
+	if err != nil || again.Code != "WORKSPACE_NOT_EMPTY" {
+		t.Fatalf("a restore over servers = %+v, %v", again, err)
+	}
+}
+
+func TestPasswordGoesOnlyToTheStandardInput(t *testing.T) {
+	c := newCopyTest(t)
+	log := filepath.Join(t.TempDir(), "log")
+	t.Setenv("XRAYKEEPER_DESKTOP_COMMAND_LOG", log)
+	for name, run := range map[string]func() error{
+		"export": func() error {
+			t.Setenv("XRAYKEEPER_DESKTOP_COMMAND", "saved")
+			result, err := c.Make(t.Context(), c.request())
+			return errors.Join(err, codeError(result.Code))
+		},
+		"import": func() error {
+			t.Setenv("XRAYKEEPER_DESKTOP_COMMAND", "Error: the file is damaged\nNext: Copy it again.\nCode: COPY_DAMAGED\n")
+			file := filepath.Join(t.TempDir(), "a.xkcopy")
+			if err := os.WriteFile(file, nil, 0o600); err != nil {
+				return err
+			}
+			other := c.elsewhere(t, t.TempDir())
+			result, err := other.Restore(t.Context(), RestoreRequest{File: file, Password: testPassword})
+			if result.Code != "COPY_DAMAGED" || result.Detail != "the file is damaged" {
+				return fmt.Errorf("result = %+v", result)
+			}
+			return err
+		},
+	} {
+		if err := run(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		raw, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, input, _ := strings.Cut(string(raw), "\nstdin=")
+		if strings.Contains(before, "correct horse") || input != fmt.Sprintf("%q\n", testPassword+"\n") {
+			t.Fatalf("%s: the command got\n%s", name, raw)
+		}
+		if !strings.Contains(before, `"--password-file" "-"`) {
+			t.Fatalf("%s: the command does not read its input:\n%s", name, before)
+		}
+	}
+	saved, err := os.ReadFile(c.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(saved), "correct horse") {
+		t.Fatalf("the settings have the password: %s", saved)
+	}
+	if info, err := os.Stat(c.path); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Fatalf("settings file: %v, %v", info, err)
+	}
+}
+
+func codeError(code string) error {
+	if code == "" {
+		return nil
+	}
+	return errors.New(code)
+}
+
+func TestCopyRefusesBeforeAnythingStarts(t *testing.T) {
+	c := newCopyTest(t)
+	t.Setenv("XRAYKEEPER_DESKTOP_COMMAND", "must not start")
+	for name, tc := range map[string]struct {
+		change func(*CopyRequest)
+		code   string
+	}{
+		"short password":  {func(r *CopyRequest) { r.Password = "eleven char" }, "COPY_PASSWORD_SHORT"},
+		"two lines":       {func(r *CopyRequest) { r.Password = "first line\nsecond line" }, "COPY_PASSWORD_INVALID"},
+		"no password":     {func(r *CopyRequest) { r.Password = "" }, "COPY_PASSWORD_NEEDED"},
+		"no such folder":  {func(r *CopyRequest) { r.Settings.Folder = filepath.Join(c.folder, "away") }, "COPY_FOLDER_MISSING"},
+		"letters count":   {func(r *CopyRequest) { r.Password = "пароль двенадц"; r.Settings.Folder += "/away" }, "COPY_FOLDER_MISSING"},
+		"folder not full": {func(r *CopyRequest) { r.Settings.Folder = "copies" }, "INVALID_PARAMS"},
+		"unknown period":  {func(r *CopyRequest) { r.Settings.Every = "hourly" }, "INVALID_PARAMS"},
+	} {
+		request := c.request()
+		tc.change(&request)
+		result, err := c.Make(t.Context(), request)
+		if err != nil {
+			result.Code = err.Error()
+		}
+		if result.Code != tc.code || result.Detail != "" {
+			t.Errorf("%s: %+v, want %s", name, result, tc.code)
+		}
+	}
+	if len(c.keys.saved) != 0 || c.status(t).Settings.Folder != "" {
+		t.Fatal("a refused copy changed the settings or the keychain")
+	}
+}
+
+func TestCommandErrorsKeepCodeAndExplanation(t *testing.T) {
+	for text, want := range map[string]CommandError{
+		"Warning: x\nError: the workspace is busy: more\nNext: Wait.\nCode: WORKSPACE_BUSY\n": {"WORKSPACE_BUSY", "the workspace is busy: more"},
+		"Error: write to /x: no space left\n":                                                 {"COMMAND_FAILED", "write to /x: no space left"},
+		"Error: bad flag\nHelp: xraykeeper --help\n":                                          {"COMMAND_FAILED", "bad flag"},
+		"panic: something": {"COMMAND_FAILED", ""},
+	} {
+		if got := commandFailure(text); *got != want {
+			t.Errorf("%q = %+v, want %+v", text, *got, want)
+		}
+	}
+}
+
+func TestKeychainIsOptional(t *testing.T) {
+	c := newCopyTest(t)
+	t.Setenv("XRAYKEEPER_DESKTOP_COMMAND", "saved")
+	for name, keys := range map[string]*memoryKeys{"none": {broken: true}, "loses the password": {deaf: true}} {
+		c.keys, c.Copies.keys = keys, keys
+		result := c.make(t, c.request())
+		if result.Code != "" || !result.KeychainFailed {
+			t.Fatalf("%s: copy = %+v", name, result)
+		}
+		if status := c.status(t); status.Remembered || status.Settings.Every != "off" || status.LastFile == "" {
+			t.Fatalf("%s: status = %+v", name, status)
+		}
+		if err := c.Configure(c.request().Settings); err == nil || err.Error() != "COPY_PASSWORD_NEEDED" {
+			t.Fatalf("%s: automatic copies without a password: %v", name, err)
+		}
+	}
+	c.keys = &memoryKeys{}
+	c.Copies.keys = c.keys
+	c.make(t, c.request())
+	if len(c.keys.saved) != 1 || !c.status(t).Remembered {
+		t.Fatal("the password was not saved")
+	}
+	// A copy with another password that must not be saved also removes the old one: automatic copies
+	// with the old one would surprise.
+	request := c.request()
+	request.Remember = false
+	c.make(t, request)
+	if status := c.status(t); len(c.keys.saved) != 0 || status.Remembered || status.Settings.Every != "off" {
+		t.Fatalf("status = %+v, keychain has %d", status, len(c.keys.saved))
+	}
+	c.make(t, c.request())
+	if err := c.Forget(); err != nil {
+		t.Fatal(err)
+	}
+	if status := c.status(t); len(c.keys.saved) != 0 || status.Remembered || status.Settings.Every != "off" {
+		t.Fatalf("after forgetting: %+v", status)
+	}
+}
+
+func TestAutomaticCopies(t *testing.T) {
+	c := newCopyTest(t)
+	free := func(context.Context) bool { return false }
+	c.automatic(t.Context(), free)
+	if len(c.files(t)) != 0 {
+		t.Fatal("a copy without being asked for")
+	}
+	first := c.make(t, c.request())
+	c.automatic(t.Context(), free)
+	if status := c.status(t); status.LastFile != first.File {
+		t.Fatal("a second copy too early")
+	}
+
+	c.clock = c.clock.Add(8 * 24 * time.Hour)
+	c.automatic(t.Context(), func(context.Context) bool { return true })
+	if status := c.status(t); status.LastFile != first.File || status.Failure != nil {
+		t.Fatalf("a copy during another operation: %+v", status)
+	}
+
+	// The drive is away: one note, and nothing else until it is back.
+	away := c.folder + "-away"
+	if err := os.Rename(c.folder, away); err != nil {
+		t.Fatal(err)
+	}
+	c.automatic(t.Context(), free)
+	noted := c.status(t)
+	if noted.Failure == nil || noted.Failure.Code != "COPY_FOLDER_MISSING" || !noted.FolderMissing {
+		t.Fatalf("missing folder = %+v", noted)
+	}
+	c.clock = c.clock.Add(24 * time.Hour)
+	c.automatic(t.Context(), free)
+	if status := c.status(t); !status.Failure.At.Equal(noted.Failure.At) {
+		t.Fatal("the missing folder was noted again")
+	}
+	if err := os.Rename(away, c.folder); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1100 * time.Millisecond) // the name of a copy has seconds
+	c.automatic(t.Context(), free)
+	if status := c.status(t); status.Failure != nil || status.LastFile == first.File || len(c.files(t)) != 2 {
+		t.Fatalf("after the drive came back: %+v, %q", status, c.files(t))
+	}
+}
+
+func TestAutomaticCopyFailuresWait(t *testing.T) {
+	c := newCopyTest(t)
+	t.Setenv("XRAYKEEPER_DESKTOP_COMMAND", "saved")
+	c.make(t, c.request())
+	log := filepath.Join(t.TempDir(), "log")
+	t.Setenv("XRAYKEEPER_DESKTOP_COMMAND_LOG", log)
+	started := func() bool {
+		t.Helper()
+		_ = os.Remove(log)
+		c.automatic(t.Context(), nil)
+		_, err := os.Stat(log)
+		return err == nil
+	}
+	c.clock = c.clock.Add(8 * 24 * time.Hour)
+
+	t.Setenv("XRAYKEEPER_DESKTOP_COMMAND", "Error: another command works with this workspace\nNext: Wait.\nCode: WORKSPACE_BUSY\n")
+	if !started() || c.status(t).Failure != nil {
+		t.Fatal("a busy workspace is no failure")
+	}
+	if started() {
+		t.Fatal("no pause after a busy workspace")
+	}
+	c.clock = c.clock.Add(copyBusyRetry + time.Second)
+
+	t.Setenv("XRAYKEEPER_DESKTOP_COMMAND", "Error: write to the folder: no space left on device\n")
+	if !started() {
+		t.Fatal("no try after the pause")
+	}
+	if failure := c.status(t).Failure; failure == nil || failure.Code != "COMMAND_FAILED" || !strings.Contains(failure.Detail, "no space left") {
+		t.Fatalf("failure = %+v", failure)
+	}
+	c.clock = c.clock.Add(time.Hour)
+	if started() {
+		t.Fatal("retry after an hour")
+	}
+	c.clock = c.clock.Add(copyRetryAfter)
+	if !started() {
+		t.Fatal("no retry after the pause")
+	}
+
+	// The keychain lost the password: no command starts.
+	c.keys.saved = nil
+	c.clock = c.clock.Add(copyRetryAfter + time.Minute)
+	if started() || c.status(t).Failure.Code != "COPY_PASSWORD_NEEDED" {
+		t.Fatalf("status = %+v", c.status(t))
+	}
+}
+
+func TestStoppedCopyCleansUp(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no signal for this")
+	}
+	c := newCopyTest(t)
+	state := filepath.Join(t.TempDir(), "state")
+	t.Setenv("XRAYKEEPER_DESKTOP_COMMAND", "wait")
+	t.Setenv("XRAYKEEPER_DESKTOP_COMMAND_STATE", state)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan CopyResult, 1)
+	go func() {
+		result, _ := c.Make(ctx, c.request())
+		done <- result
+	}()
+	read := func() string { raw, _ := os.ReadFile(state); return string(raw) }
+	for deadline := time.Now().Add(20 * time.Second); read() != "started"; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the command did not start")
+		}
+	}
+	if status := c.status(t); !status.Running {
+		t.Fatal("the running copy is not reported")
+	}
+	if second := c.make(t, c.request()); second.Code != "COPY_RUNNING" {
+		t.Fatalf("a second copy at the same time = %+v", second)
+	}
+	begin := time.Now()
+	c.Wait(t.Context(), 50*time.Millisecond)
+	if waited := time.Since(begin); waited < 50*time.Millisecond || waited > 5*time.Second {
+		t.Fatalf("waited %s for the copy", waited)
+	}
+	cancel()
+	if result := <-done; result.Code != "INTERRUPTED" || read() != "cleaned" {
+		t.Fatalf("stopped copy = %+v, state %q", result, read())
+	}
+}
+
+func TestWorkspaceStateFollowsTheDoctor(t *testing.T) {
+	dir := t.TempDir()
+	state, err := readWorkspaceState(t.Context(), dir)
+	if err != nil || state.exists || state.copyDue(time.Now()) {
+		t.Fatalf("no workspace = %+v, %v", state, err)
+	}
+	fillWorkspace(t, dir)
+	read := func() workspaceState {
+		t.Helper()
+		state, err := readWorkspaceState(t.Context(), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return state
+	}
+	const day = 24 * time.Hour
+	now := time.Now()
+	if state = read(); state.servers != 1 || state.users != 1 || state.copyDue(now) || !state.copyDue(now.Add(8*day)) {
+		t.Fatalf("new workspace = %+v", state)
+	}
+	store := openStore(t, dir)
+	if err := store.SetLastCopy(t.Context(), now); err != nil {
+		t.Fatal(err)
+	}
+	if state = read(); state.copyDue(now.Add(29*day)) || !state.copyDue(now.Add(31*day)) || state.deliveryHeld {
+		t.Fatalf("after a copy = %+v", state)
+	}
+	if err := store.HoldDelivery(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !read().deliveryHeld {
+		t.Fatal("held subscriptions are not seen")
+	}
+	if err := store.ReleaseDelivery(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if read().deliveryHeld {
+		t.Fatal("the hold stays")
+	}
+}

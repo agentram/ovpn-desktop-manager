@@ -5,4 +5,5 @@ package desktop
 import "os/exec"
 
 func prepareOwnedProcess(*exec.Cmd)            {}
+func interruptProcess(cmd *exec.Cmd) error     { return cmd.Process.Kill() }
 func ownProcess(cmd *exec.Cmd) (func(), error) { return func() { _ = cmd.Process.Kill() }, nil }

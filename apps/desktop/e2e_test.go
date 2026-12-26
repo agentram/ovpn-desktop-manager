@@ -61,7 +61,8 @@ func TestDeskBrowserJourneys(t *testing.T) {
 		t.Fatal(err)
 	}
 	seedAppliedSubscriptionProfiles(t, ctx, dir)
-	service := &DeskService{cfg: desktop.Config{Path: worker, SHA256: fmt.Sprintf("%x", sha256.Sum256(binary)), DataDir: dir}}
+	cfg := desktop.Config{Path: worker, SHA256: fmt.Sprintf("%x", sha256.Sum256(binary)), DataDir: dir}
+	service := newDeskService(cfg, t.TempDir(), &memoryKeychain{})
 	if err := service.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -99,8 +100,9 @@ func TestDeskBrowserJourneys(t *testing.T) {
 
 	// A second workspace whose servers are fake nodes: operations that change servers
 	// run to the end there.
-	nodeService := &DeskService{cfg: service.cfg}
-	nodeService.cfg.DataDir = nodes.Workspace(t, ctx, fixture)
+	nodeCfg := cfg
+	nodeCfg.DataDir = nodes.Workspace(t, ctx, fixture)
+	nodeService := newDeskService(nodeCfg, t.TempDir(), &memoryKeychain{})
 	if err := nodeService.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +233,7 @@ func checkSubscriptionStatus(t *testing.T, ctx context.Context, fixture string, 
 	seedSubscriptionBundle(t, ctx, dir, path, id)
 
 	cfg.DataDir = dir
-	service := &DeskService{cfg: cfg}
+	service := newDeskService(cfg, t.TempDir(), &memoryKeychain{})
 	if err := service.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {
 		t.Fatal(err)
 	}
