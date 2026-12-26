@@ -17,7 +17,7 @@ const DAY = 86_400_000;
 /** Every profile of Core; the page has its own texts for them. */
 const profiles = (enabled: string[]): CoreProfile[] => {
   const row = (name: string, label: string, port: number, network = "tcp", certificate = false) =>
-    ({ name, label, port, network, certificate, description: label, apps: "" });
+    ({ name, label, port, network, certificate, description: label, apps: "", release: [XHTTP_REALITY, XHTTP_TLS, HYSTERIA2].includes(name) ? "2.3.0" : undefined });
   return [
     row(REALITY, "REALITY", 443), row(TLS, "TLS", 443, "tcp", true), row(XHTTP, "Encrypted XHTTP", 13180), row(PLAIN_XHTTP, "Plain XHTTP", 13179),
     row(XHTTP_REALITY, "XHTTP + REALITY", enabled.includes(TLS) ? 8443 : 443), row(XHTTP_TLS, "XHTTP + TLS", 443),
@@ -54,7 +54,7 @@ const vpn = (id: string, name: string, country: string, profiles: string[], extr
 });
 
 let servers: Server[] = [
-  vpn("helsinki", "helsinki", "FI", [TLS, HYSTERIA2], { delivery: true }),
+  vpn("helsinki", "helsinki", "FI", [TLS, HYSTERIA2], { delivery: true, xrayVersion: "26.12.22" }),
   vpn("paris", "paris-entry", "FR", [REALITY], {
     role: "proxy",
     backends: [

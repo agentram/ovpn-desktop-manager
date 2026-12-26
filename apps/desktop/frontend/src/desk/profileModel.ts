@@ -18,6 +18,8 @@ export interface CoreProfile {
   network: string;
   /** It needs a domain with a certificate. */
   certificate: boolean;
+  /** Programs before this release refuse a workspace with the profile. */
+  release?: string;
 }
 
 const PORT_443 = new Set([REALITY, TLS]);

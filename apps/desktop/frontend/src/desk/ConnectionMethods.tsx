@@ -16,8 +16,8 @@ const about: Record<string, [keyof Copy, keyof Copy]> = {
   [TLS]: ["aboutTls", "appsAlmostAll"],
   [ENCRYPTED_XHTTP]: ["aboutEncrypted", "appsXray"],
   [PLAIN_XHTTP]: ["aboutPlain", "appsPlain"],
-  [XHTTP_REALITY]: ["aboutXhttpReality", "appsXray"],
-  [XHTTP_TLS]: ["aboutXhttpTls", "appsXray"],
+  [XHTTP_REALITY]: ["aboutXhttpReality", "appsXrayNew"],
+  [XHTTP_TLS]: ["aboutXhttpTls", "appsXrayNew"],
   [HYSTERIA2]: ["aboutHysteria", "appsHysteria"],
 };
 const nameOf = (profile: CoreProfile) => (about[profile.name] ? profileName(profile.name) : profile.label);

@@ -208,7 +208,7 @@ export function Detail({
         )}
         {/* An old Core compares nothing. */}
         {server && server.deploy !== "never" && catalog.some((action) => action.id === "user.probe" && action.fields.some((field) => field.name === "all-profiles")) && (
-          <ProfileChecks server={server} language={language} panel={panel} onStarted={(job) => job && onStarted?.(job)} />
+          <ProfileChecks server={server} snapshot={snapshot} language={language} panel={panel} onStarted={(job) => job && onStarted?.(job)} />
         )}
         {server && (
           <Monitoring

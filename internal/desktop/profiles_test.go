@@ -31,6 +31,10 @@ func TestProfilesFollowCore(t *testing.T) {
 	if reality := find(profiles, model.TransportProfileRealityTCPVision); reality.Certificate || reality.Network != "tcp" {
 		t.Errorf("REALITY = %+v", reality)
 	}
+	// Only the new profiles close a workspace to older programs.
+	if hysteria, reality := find(profiles, model.TransportProfileHysteria2), profiles[0]; hysteria.Release != model.NewProfilesRelease || reality.Release != "" {
+		t.Errorf("releases = %q and %q", hysteria.Release, reality.Release)
+	}
 	// The port of XHTTP + REALITY depends on the profile that holds 443/tcp.
 	beside := find(Profiles([]string{model.TransportProfileTLSSelfSNIWeb}), model.TransportProfileXHTTPReality)
 	if alone := find(profiles, model.TransportProfileXHTTPReality); alone.Port != 443 || beside.Port != 8443 {

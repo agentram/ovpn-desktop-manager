@@ -13,6 +13,8 @@ type Profile struct {
 	Network string `json:"network"`
 	// Certificate is true when the profile needs a domain with a certificate.
 	Certificate bool `json:"certificate"`
+	// Release is set when older programs refuse a workspace with this profile.
+	Release string `json:"release,omitempty"`
 }
 
 // Profiles returns every profile that Core knows, for a server with the enabled ones. It reads nothing
@@ -25,10 +27,15 @@ func Profiles(enabled []string) []Profile {
 	profiles := make([]Profile, 0, len(names))
 	for _, name := range model.ClientOrderedProfiles(names) {
 		profile, _ := model.LookupTransportProfile(name)
+		only := model.Server{PrimaryProfile: name, EnabledProfiles: name}
+		release := ""
+		if only.UsesNewProfiles() {
+			release = model.NewProfilesRelease
+		}
 		profiles = append(profiles, Profile{
 			Name: name, Label: profile.Label, Description: profile.Description, Apps: profile.Apps,
 			Port: model.TransportProfilePort(enabled, name), Network: profile.Network(),
-			Certificate: model.Server{PrimaryProfile: name, EnabledProfiles: name}.UsesCertificate(),
+			Certificate: only.UsesCertificate(), Release: release,
 		})
 	}
 	return profiles

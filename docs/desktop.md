@@ -67,7 +67,7 @@ To turn a method on or off, or to make it the default:
 3. If the certificate is missing, nothing is changed. Select **Get a TLS certificate**, and Desk comes back to the method.
 4. If the server does not take the change, select **Try again** or **Take the change back**.
 
-Desk names the port to open. Open it in the firewall of the server and in the panel of the provider. Then send people a new link; apps with a subscription get the method by themselves. XrayKeeper Tunnel does not support Hysteria2 yet.
+Desk names the port to open. Open it in the firewall of the server and in the panel of the provider. Then send people a new link; apps with a subscription get the method by themselves. XrayKeeper Tunnel for Android supports XHTTP + REALITY, XHTTP + TLS and Hysteria2 from 0.7.0.
 
 The default method cannot be turned off: make another one the default first. An entry server cannot use Encrypted XHTTP and Hysteria2.
 
@@ -198,7 +198,7 @@ Manage the servers from one computer only. Desk restores a copy only when this c
 
 Each deploy also keeps a copy of the previous server files in `/opt/xraykeeper-backups`.
 
-To restore a server, choose **More actions → Restore backup** and enter the path of the archive on the server, for example `/opt/xraykeeper-backups/<archive>.tgz`. Then restart it and run diagnostics. Restoring from Desk has not been tested on a separate host yet, so keep the [Core recovery guide](https://github.com/agentram/xraykeeper/blob/main/docs/upgrades.md#rollback-runbook) at hand.
+To restore a server, choose **More actions → Restore backup** and enter the path of the archive on the server, for example `/opt/xraykeeper-backups/<archive>.tgz`. Then restart it and run diagnostics. See also the [Core recovery guide](https://github.com/agentram/xraykeeper/blob/main/docs/upgrades.md#rollback-runbook).
 
 If the host is lost, prepare a new one, use **Change server address** and install again. The keys and users come from your computer.
 
@@ -212,7 +212,7 @@ An entry server accepts all clients and sends their traffic to several VPN serve
 
 After you add or remove a pool server, open the entry and select **Apply HA configuration**. Desk updates the servers in the safe order and stops if one of them fails.
 
-Failover from Desk has not been tested on separate hosts yet. See [how HA works](https://github.com/agentram/xraykeeper/blob/main/docs/ha.md).
+See [how HA works](https://github.com/agentram/xraykeeper/blob/main/docs/ha.md).
 
 ## Server monitoring
 
