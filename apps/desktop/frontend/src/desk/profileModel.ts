@@ -120,8 +120,10 @@ export function methodStates(server: Server, servers: Server[], profiles: CorePr
   });
 }
 
-/** The enabled profiles after a change, as Core saves them. */
+/** The enabled profiles after a change, as Core saves them. A change that Core refuses leaves them as they are. */
 export function profilesAfter(enabled: string[], action: MethodAction["action"], profile: string): string[] {
+  const alone = action === "server.profile.disable" ? profile === TLS && enabled.includes(XHTTP_TLS) : profile === XHTTP_TLS && !enabled.includes(TLS);
+  if (alone) return enabled;
   if (action === "server.profile.disable") return enabled.filter((name) => name !== profile);
   const kept = action === "server.profile.enable"
     ? enabled
@@ -167,9 +169,14 @@ export function undoSteps(before: ProfileSet, now: ProfileSet): { action: Method
     steps.push({ action, profile });
     enabled = profilesAfter(enabled, action, profile);
   };
-  if (now.primaryProfile !== before.primaryProfile) step("server.profile.switch", before.primaryProfile);
+  if (now.primaryProfile !== before.primaryProfile) {
+    // XHTTP + TLS works only next to TLS.
+    if (before.primaryProfile === XHTTP_TLS && !enabled.includes(TLS)) step("server.profile.switch", TLS);
+    step("server.profile.switch", before.primaryProfile);
+  }
   for (const name of enabled.filter((name) => !before.profiles.includes(name))) step("server.profile.disable", name);
-  for (const name of before.profiles.filter((name) => !enabled.includes(name))) step("server.profile.enable", name);
+  const missing = before.profiles.filter((name) => !enabled.includes(name));
+  for (const name of missing.sort((a, b) => Number(b === TLS) - Number(a === TLS))) step("server.profile.enable", name);
   return steps;
 }
 

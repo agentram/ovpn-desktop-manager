@@ -136,6 +136,9 @@ test("a change can be taken back to the same profiles", () => {
     [{ profiles: [REALITY, XHTTP_REALITY], primaryProfile: REALITY }, "server.profile.switch", TLS],
     [{ profiles: [TLS, XHTTP_TLS, HYSTERIA2], primaryProfile: TLS }, "server.profile.switch", REALITY],
     [{ profiles: [ENCRYPTED_XHTTP, TLS], primaryProfile: ENCRYPTED_XHTTP }, "server.profile.switch", REALITY],
+    // XHTTP + TLS comes back only next to TLS.
+    [{ profiles: [TLS, XHTTP_TLS], primaryProfile: XHTTP_TLS }, "server.profile.switch", REALITY],
+    [{ profiles: [XHTTP_TLS, TLS, HYSTERIA2], primaryProfile: HYSTERIA2 }, "server.profile.switch", REALITY],
   ] as const;
   for (const [was, action, profile] of cases) {
     const before = { profiles: [...was.profiles], primaryProfile: was.primaryProfile };
@@ -143,6 +146,12 @@ test("a change can be taken back to the same profiles", () => {
     const back = apply(now, undoSteps(before, now));
     assert.deepEqual([[...back.profiles].sort(), back.primaryProfile], [[...before.profiles].sort(), before.primaryProfile], `${action} ${profile}`);
   }
+});
+
+test("a change that Core refuses changes nothing", () => {
+  assert.deepEqual(profilesAfter([REALITY], "server.profile.enable", XHTTP_TLS), [REALITY]);
+  assert.deepEqual(profilesAfter([REALITY], "server.profile.switch", XHTTP_TLS), [REALITY]);
+  assert.deepEqual(profilesAfter([HYSTERIA2, TLS, XHTTP_TLS], "server.profile.disable", TLS), [HYSTERIA2, TLS, XHTTP_TLS]);
 });
 
 const sentences = JSON.parse(readFileSync(new URL("./testdata/core-text.json", import.meta.url), "utf8")) as Record<string, string>;
