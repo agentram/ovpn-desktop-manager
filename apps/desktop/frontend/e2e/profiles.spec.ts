@@ -149,9 +149,9 @@ test("a method is turned off, and a deploy that fails can be taken back", async 
 const failed = (text = ""): Answer => ({ state: "failed", code: "APPLY_UNVERIFIED", text });
 const back = (server: string) => `${server}: the deploy failed; returning to the backup\n${server}: works again as before the deploy\n`;
 
-async function turnOnXhttp(page: Page) {
+async function turnOnXhttp(page: Page, name = "XHTTP + REALITY") {
   const dialog = await openServer(page);
-  await dialog.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
+  await dialog.getByRole("button", { name: `Turn on: ${name}` }).click();
   await dialog.getByRole("button", { name: "Turn on and apply" }).click();
   return dialog;
 }
@@ -167,7 +167,7 @@ test("a pool where only a part of the servers returned gets the former methods a
   await expect(dialog.getByText("Backup fixture works again as before")).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole("button", { name: "Take the change back" }).click();
   await expect(dialog.getByText("The connection methods are as before.", { exact: false })).toBeVisible({ timeout: 30_000 });
-  expect(sent).toEqual(["server.profile.enable vless-xhttp-vlessenc", "server.ha-apply", "server.profile.disable vless-xhttp-vlessenc", "server.ha-apply"]);
+  expect(sent).toEqual(["server.profile.enable vless-xhttp-reality", "server.ha-apply", "server.profile.disable vless-xhttp-reality", "server.ha-apply"]);
 });
 
 test("a server that did not return never counts as unchanged", async ({ page }) => {
@@ -179,7 +179,7 @@ test("a server that did not return never counts as unchanged", async ({ page }) 
   await shot(page, "method-may-differ");
   await dialog.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(dialog.getByText("The connection methods are as before.", { exact: false })).toBeVisible({ timeout: 30_000 });
-  expect(sent).toEqual(["server.profile.enable vless-xhttp-vlessenc", "deploy", "server.profile.disable vless-xhttp-vlessenc", "deploy", "deploy"]);
+  expect(sent).toEqual(["server.profile.enable vless-xhttp-reality", "deploy", "server.profile.disable vless-xhttp-reality", "deploy", "deploy"]);
 });
 
 test("a server that another computer changed is not called unchanged", async ({ page }) => {
@@ -191,7 +191,7 @@ test("a server that another computer changed is not called unchanged", async ({ 
   await expect(dialog.getByText("The change was taken back on this computer.", { exact: false })).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByRole("button", { name: "See what differs" })).toBeVisible();
   await shot(page, "method-outdated");
-  expect(sent).toEqual(["server.profile.enable vless-xhttp-vlessenc", "deploy", "server.profile.disable vless-xhttp-vlessenc"]);
+  expect(sent).toEqual(["server.profile.enable vless-xhttp-reality", "deploy", "server.profile.disable vless-xhttp-reality"]);
 });
 
 test("XHTTP + TLS becomes the default again after a change is taken back", async ({ page }) => {
@@ -206,7 +206,7 @@ test("XHTTP + TLS becomes the default again after a change is taken back", async
     await expect(dialog.getByText(done)).toBeVisible({ timeout: 30_000 });
   };
   const toServer = () => dialog.getByRole("button", { name: "Back to the server" }).click();
-  await change("Use instead of REALITY: TLS", "Make default and apply", "TLS is on, and the server uses it.");
+  await change("Use instead of REALITY: TLS", "Turn on and apply", "TLS is on, and the server uses it.");
   await toServer();
   await change("Turn on: XHTTP + TLS", "Turn on and apply", "XHTTP + TLS is on, and the server uses it.");
   await toServer();
@@ -234,6 +234,7 @@ test("a change that waits is part of the preview, and an unknown state promises 
   await dialog.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
   await expect(dialog.getByText("Links with Hysteria2 stop working.")).toBeVisible();
   await expect(dialog.getByText("REALITY is turned on too: this was saved earlier.")).toBeVisible();
+  await expect(dialog.getByText("keep working", { exact: false })).toHaveCount(0);
   await shot(page, "method-waiting");
 
   known = false;
@@ -249,7 +250,7 @@ test("a closed port stops the change before the deploy", async ({ page }) => {
     "server.profile.enable": [{ text: "port 13180/tcp is closed on the server: run `ufw allow 13180/tcp` there\n" }],
     deploy: [{}],
   });
-  const dialog = await turnOnXhttp(page);
+  const dialog = await turnOnXhttp(page, "Encrypted XHTTP");
   await expect(dialog.getByText("Port 13180/tcp is closed on the server", { exact: false })).toBeVisible();
   await expect(dialog.getByText("ufw allow 13180/tcp")).toBeVisible();
   await shot(page, "method-port-closed");

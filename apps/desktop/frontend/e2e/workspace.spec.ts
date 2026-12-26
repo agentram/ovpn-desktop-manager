@@ -1315,8 +1315,9 @@ test("connection methods follow Core rules and open the matching change", async 
   await encrypted.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
   const change = page.getByRole("dialog");
   await expect(change.getByRole("heading", { name: "Turn on Encrypted XHTTP" })).toBeVisible();
-  await expect(change.getByText("Links that people have keep working.")).toBeVisible();
-  // Nothing was installed on the fixture, so there is nothing to deploy.
+  // Nothing was installed on the fixture, so nobody has a link that works and there is nothing to deploy.
+  await expect(change.getByText("Port 13180/tcp must be open", { exact: false })).toBeVisible();
+  await expect(change.getByText("keep working", { exact: false })).toHaveCount(0);
   await expect(change.getByText("The server is not installed yet", { exact: false })).toBeVisible();
   await expect(change.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   await change.getByRole("button", { name: "Close", exact: true }).last().click();

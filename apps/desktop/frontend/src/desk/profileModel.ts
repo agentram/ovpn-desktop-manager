@@ -119,6 +119,8 @@ export function profilesAfter(enabled: string[], action: MethodAction["action"],
 export interface ProfileEffect {
   /** False when nobody knows what the server runs, so nothing is known about present links either. */
   known: boolean;
+  /** Links with these methods work as before. */
+  keeps: string[];
   /** Links with these methods stop working. */
   stops: string[];
   /** Links with these methods stop working too, because the port changes. */
@@ -136,6 +138,7 @@ export function profileEffect(runs: DeployedProfile[] | null, saved: CoreProfile
   const used = new Set(["443/tcp", ...old.values()]);
   return {
     known: runs !== null,
+    keeps: next.filter((profile) => old.get(profile.name) === portOf(profile)).map((profile) => profile.name),
     stops: [...old.keys()].filter((name) => !will.includes(name)),
     moves: next.flatMap((profile) => {
       const from = old.get(profile.name);

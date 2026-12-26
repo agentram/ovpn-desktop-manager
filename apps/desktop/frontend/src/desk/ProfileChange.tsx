@@ -174,7 +174,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
                 {!effect.known && <li className="danger">{fill(c.effectUnknown, { names: will.map(nameOf).join(", ") })}</li>}
                 {effect.stops.map((id) => <li key={id} className="danger">{fill(c.effectStops, { name: nameOf(id) })}</li>)}
                 {effect.moves.map((move) => <li key={move.name} className="danger">{fill(c.effectMoves, { ...move, name: nameOf(move.name) })}</li>)}
-                {effect.known && server!.deploy !== "never" && <li>{effect.stops.length || effect.moves.length ? c.effectKeeps : c.effectKeepsAll}</li>}
+                {effect.keeps.length > 0 && <li>{effect.stops.length || effect.moves.length ? c.effectKeeps : c.effectKeepsAll}</li>}
                 {effect.known && server!.deploy !== "never" && effect.starts.filter((id) => id !== profile).map((id) => <li key={id}>{fill(c.effectStarts, { name: nameOf(id) })}</li>)}
                 {newDefault && <li>{fill(c.effectDefault, { name: label })}</li>}
                 {(!effect.known || effect.stops.length > 0 || effect.moves.length > 0) && <li>{c.effectSubscriptions}</li>}

@@ -106,10 +106,11 @@ test("the effect is about what the server runs, not about what is saved", () => 
   // REALITY was replaced earlier, but the server still has it.
   const waits = runs({ known: true, primaryProfile: REALITY, profiles: [{ name: REALITY, port: 443, network: "tcp" }, hysteria] });
   assert.deepEqual(profileEffect(waits, core([TLS, XHTTP_TLS]), [TLS, XHTTP_TLS]),
-    { known: true, stops: [REALITY, HYSTERIA2], moves: [], starts: [TLS, XHTTP_TLS], opens: [] });
+    { known: true, keeps: [], stops: [REALITY, HYSTERIA2], moves: [], starts: [TLS, XHTTP_TLS], opens: [] });
   const unknown = runs({ known: false, profiles: [] });
   assert.deepEqual([unknown, runs(undefined), profileEffect(unknown, core([REALITY]), [REALITY]).known], [null, null, false]);
   assert.deepEqual(runs({ known: false, profiles: [] }, "never"), []);
+  assert.deepEqual(profileEffect([hysteria], core([HYSTERIA2, TLS]), [HYSTERIA2, TLS]).keeps, [HYSTERIA2]);
 });
 
 test("a change can be taken back to the same profiles", () => {
