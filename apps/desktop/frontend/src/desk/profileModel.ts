@@ -1,4 +1,5 @@
 import type { DeployedProfile, ProfileReason, Server } from "../api";
+import type { Job } from "./api";
 
 export const REALITY = "vless-reality-tcp-vision";
 export const TLS = "vless-tcp-tls-selfsni-web";
@@ -160,6 +161,16 @@ export interface ProfileSet {
   primaryProfile: string;
 }
 
+/**
+ * What must be saved to take a change back, and nothing else: something else can have changed since,
+ * and an earlier try can have taken a part back already.
+ */
+export function withoutChange(present: ProfileSet, was: ProfileSet, will: ProfileSet): ProfileSet {
+  const kept = present.profiles.filter((name) => was.profiles.includes(name) || !will.profiles.includes(name));
+  const removed = was.profiles.filter((name) => !will.profiles.includes(name) && !kept.includes(name));
+  return { profiles: [...kept, ...removed], primaryProfile: (was.primaryProfile === will.primaryProfile ? present : was).primaryProfile };
+}
+
 /** The local operations that bring the saved profiles back to what they were. */
 export function undoSteps(before: ProfileSet, now: ProfileSet): { action: MethodAction["action"]; profile: string }[] {
   const steps: { action: MethodAction["action"]; profile: string }[] = [];
@@ -177,6 +188,29 @@ export function undoSteps(before: ProfileSet, now: ProfileSet): { action: Method
   const missing = before.profiles.filter((name) => !enabled.includes(name));
   for (const name of missing.sort((a, b) => Number(b === TLS) - Number(a === TLS))) step("server.profile.enable", name);
   return steps;
+}
+
+/**
+ * The servers that may run a change after one more operation, which brought it there or took it back.
+ * Core replaces nothing on a server whose step failed or did not start.
+ */
+export function changedServers(before: string[], steps: Job["steps"], takesBack: boolean, returned: string[], carriers: string[]): string[] {
+  const changed = new Set(before);
+  for (const { target: { name }, state } of steps) {
+    if (["queued", "blocked", "failed", "backing_up"].includes(state)) continue;
+    if (state !== "succeeded") {
+      if (!returned.includes(name)) changed.add(name);
+    } else if (takesBack) changed.delete(name);
+    else if (carriers.includes(name)) changed.add(name);
+  }
+  return [...changed];
+}
+
+/** Whether a release is the same as another one or later: "2.10.0" is later than "2.9.1". */
+export function isRelease(release: string, atLeast: string): boolean {
+  const [a, b] = [release, atLeast].map((text) => text.split(".").map(Number));
+  const i = b.findIndex((part, index) => part !== (a[index] ?? 0));
+  return i < 0 || (a[i] ?? 0) > b[i];
 }
 
 export interface PortNote {

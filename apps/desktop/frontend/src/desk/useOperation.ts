@@ -63,5 +63,18 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
       if (alive.current) setBusy(false);
     }
   }
-  return { run, job, busy, error, setError };
+  /** A question between two operations: the dialog stays busy, and a failure is shown the same way. */
+  async function read<T>(ask: () => Promise<T>): Promise<T | null> {
+    setBusy(true);
+    setError(null);
+    try {
+      return await ask();
+    } catch (failure) {
+      if (alive.current) setError(failure);
+      return null;
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
+  return { run, read, job, busy, error, setError };
 }

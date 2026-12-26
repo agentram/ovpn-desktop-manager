@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   ENCRYPTED_XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS,
-  methodStates, portNotes, profileChecks, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps,
+  changedServers, isBlocked, isRelease, methodStates, portNotes, profileChecks, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps, withoutChange,
 } from "./profileModel.ts";
 import type { CoreProfile, MethodAction } from "./profileModel.ts";
 import type { ProfileOption, ProfileReason, Server } from "../api";
@@ -132,9 +132,41 @@ test("a change can be taken back to the same profiles", () => {
   for (const [was, action, profile] of cases) {
     const before = { profiles: [...was.profiles], primaryProfile: was.primaryProfile };
     const now = { profiles: profilesAfter(before.profiles, action, profile), primaryProfile: action === "server.profile.switch" ? profile : before.primaryProfile };
-    const back = apply(now, undoSteps(before, now));
-    assert.deepEqual([[...back.profiles].sort(), back.primaryProfile], [[...before.profiles].sort(), before.primaryProfile], `${action} ${profile}`);
+    const steps = undoSteps(withoutChange(now, before, now), now);
+    // Also when an earlier try stopped after some of the steps.
+    for (let done = 0; done <= steps.length; done++) {
+      const saved = apply(now, steps.slice(0, done));
+      const back = apply(saved, undoSteps(withoutChange(saved, before, now), saved));
+      assert.deepEqual([[...back.profiles].sort(), back.primaryProfile], [[...before.profiles].sort(), before.primaryProfile], `${action} ${profile} after ${done} steps`);
+    }
   }
+});
+
+test("taking a change back leaves what was changed since then", () => {
+  const was = { profiles: [REALITY], primaryProfile: REALITY };
+  const will = { profiles: [REALITY, XHTTP_REALITY], primaryProfile: REALITY };
+  const saved = { profiles: [REALITY, XHTTP_REALITY, HYSTERIA2], primaryProfile: HYSTERIA2 };
+  assert.deepEqual(undoSteps(withoutChange(saved, was, will), saved), [{ action: "server.profile.disable", profile: XHTTP_REALITY }]);
+  assert.deepEqual(undoSteps(withoutChange(was, was, will), was), []);
+});
+
+test("only servers that a deploy reached may have the change", () => {
+  const step = (name: string, state: string, code?: string) => ({ target: { id: name, name }, state, code });
+  const pool = [step("one", "succeeded"), step("two", "succeeded"), step("entry", "failed", "STATE_OUTDATED"), step("old", "blocked", "DEPENDENCY_FAILED")];
+  // The other server of the pool only got its own saved settings.
+  assert.deepEqual(changedServers([], pool, false, [], ["one", "entry"]), ["one"]);
+  assert.deepEqual(changedServers([], [step("one", "recovery_required")], false, [], ["one"]), ["one"]);
+  assert.deepEqual(changedServers([], [step("one", "recovery_required")], false, ["one"], ["one"]), []);
+  // A server that returned from the second try still has what the first one brought.
+  assert.deepEqual(changedServers(["one"], [step("one", "recovery_required")], true, ["one"], ["one"]), ["one"]);
+  assert.deepEqual(changedServers(["one", "entry"], [step("one", "succeeded"), step("entry", "failed")], true, [], ["one", "entry"]), ["entry"]);
+});
+
+test("releases are compared by their numbers", () => {
+  assert.equal(isRelease("2.3.0", "2.3.0"), true);
+  assert.equal(isRelease("2.10.0", "2.9.1"), true);
+  assert.equal(isRelease("2.3.0", "2.4.0"), false);
+  assert.equal(isRelease("3.0.0", "2.4.1"), true);
 });
 
 // The tests of the host compare the same list with the rules of Core.
@@ -175,4 +207,35 @@ test("checks are sorted from the best method to the one that fails", () => {
   assert.equal(profileChecks("traffic probe passed: HTTP 200"), null);
   assert.equal(profileChecks("null"), null);
   assert.equal(profileChecks(undefined), null);
+});
+
+// The host compares the same file with what Core answers.
+test("the page reads the answers of Core", () => {
+  const { servers, probe } = JSON.parse(readFileSync(new URL("./testdata/core-answers.json", import.meta.url), "utf8")) as { servers: Server[]; probe: object };
+  const [web, old, entry, plain] = servers;
+  const states = (item: Server) => new Map(methodStates(item, core(item.profiles)).map((state) => [state.profile.name, state]));
+  const kinds = (item: Server, name: string) => states(item).get(name)!.actions.map((action) => action.kind);
+
+  assert.deepEqual(runningProfiles(web), [{ name: TLS, port: 443, network: "tcp" }]);
+  assert.equal(runningProfiles(old), null);
+  assert.deepEqual(runningProfiles(entry), []);
+  assert.equal(runningProfiles(plain)!.length, 1);
+  assert.deepEqual(profileEffect(runningProfiles(web), core(web.profiles), web.profiles).starts.sort(), [PLAIN_XHTTP, XHTTP_TLS].sort());
+
+  assert.deepEqual(kinds(web, TLS), []);
+  assert.ok(isBlocked(states(web).get(REALITY)!, "DELIVERY_NEEDS_PROFILE"));
+  assert.deepEqual(kinds(web, PLAIN_XHTTP), ["makePrimary", "disable"]);
+  assert.equal(states(web).get(XHTTP_TLS)!.release, "2.3.0");
+  assert.ok(isBlocked(states(old).get(HYSTERIA2)!, "XRAY_TOO_OLD"));
+  assert.ok(isBlocked(states(old).get(TLS)!, "ENTRY_NEEDS_PROFILE"));
+  assert.ok(isBlocked(states(entry).get(ENCRYPTED_XHTTP)!, "ROLE_UNSUPPORTED"));
+  assert.deepEqual(kinds(plain, TLS), ["replace443"]);
+  assert.deepEqual(states(plain).get(HYSTERIA2)!.notes, ["needsCertificate", "needsPort"]);
+
+  const checks = profileChecks(JSON.stringify(probe))!;
+  assert.deepEqual(checks.map((row) => [row.profile, row.checked, row.success]), [
+    [HYSTERIA2, true, true], [ENCRYPTED_XHTTP, false, false], [TLS, true, false], [PLAIN_XHTTP, true, false], [XHTTP_TLS, true, false],
+  ]);
+  assert.deepEqual([checks[0].label, checks[0].port, checks[0].network, checks[0].ttfb_ms, checks[0].speed_mbps], ["Hysteria2", 443, "udp", 80, 85.2]);
+  assert.equal(checks[2].error_code, "timeout");
 });

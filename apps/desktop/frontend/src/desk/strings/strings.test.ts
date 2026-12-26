@@ -2,6 +2,8 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { actionLabels, codeTexts, copiesCopy, errorMessage, fill, messages, serverCount, serverTasksCopy, operatorCopy, activityCopy, methodsCopy, reasonText, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
 import type { Language } from "./index.ts";
+import { readFileSync } from "node:fs";
+import type { Server } from "../../api";
 
 const languages: Language[] = ["en", "ru", "zh"];
 const catalogs = { messages, ui: uiCopy, operator: operatorCopy, overview: overviewCopy, users: usersCopy, servers: serversCopy, methods: methodsCopy, subscriptions: subscriptionsCopy, monitoring: monitoringCopy, activity: activityCopy, invitation: invitationCopy, copies: copiesCopy, serverTasks: serverTasksCopy };
@@ -69,13 +71,14 @@ test("codes of Core have a text of their own in every language", () => {
 
 test("a reason of Core against a method is said in every language", () => {
   const reason = (code: string, params: Record<string, string>) => ({ code, params, blocks: true, text: "words of Core" });
+  const { servers } = JSON.parse(readFileSync(new URL("../testdata/core-answers.json", import.meta.url), "utf8")) as { servers: Server[] };
+  const answers = servers.flatMap((server) => server.profileOptions!.flatMap(({ enable, disable, makeDefault }) => [...enable, ...disable, ...makeDefault]))
+    // The page says these two with a note and with a button.
+    .filter((item) => !["CERTIFICATE_NEEDED", "PORT_CONFLICT"].includes(item.code));
+  assert.ok(answers.length > 0);
   for (const language of languages) {
-    const texts = [
-      reason("XRAY_TOO_OLD", { needs: "26.12.22", has: "26.6.27" }), reason("PROFILE_REQUIRED", { profile: "vless-tcp-tls-selfsni-web" }),
-      reason("PROFILE_IN_USE", { profile: "vless-xhttp-tls" }), reason("ENTRY_NEEDS_PROFILE", { profile: "vless-reality-tcp-vision", entry: "entry", state: "attached" }),
-      reason("ENTRY_NEEDS_PROFILE", { profile: "vless-reality-tcp-vision", entry: "entry", state: "routed" }), reason("DELIVERY_NEEDS_PROFILE", { profile: "vless-tcp-tls-selfsni-web" }),
-      reason("ROLE_UNSUPPORTED", { role: "proxy" }), reason("DOMAIN_REQUIRED", {}), reason("DEFAULT_PROFILE", {}), reason("LAST_PROFILE", {}),
-    ].map((item) => reasonText(item, language));
+    const texts = [...answers, reason("ENTRY_NEEDS_PROFILE", { profile: "vless-reality-tcp-vision", entry: "entry", state: "routed" })]
+      .map((item) => reasonText(item, language));
     assert.ok(texts.every((text) => text !== "words of Core" && !/[{}]|vless/.test(text)), `${language}: ${texts.join(" | ")}`);
     assert.equal(reasonText(reason("LATER_REASON", {}), language), "words of Core");
   }

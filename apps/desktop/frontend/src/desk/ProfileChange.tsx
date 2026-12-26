@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
+import { backend } from "../api";
+import type { Job } from "./api";
 import { fill, methodsCopy, profileName, reasonText, serversCopy, serverTasksCopy } from "./strings";
 import type { ServerTaskProps } from "./ServerSettings";
 import { asksToCompare, sendsSubscriptions } from "./copyModel";
 import { HeldConfirm } from "./HeldSubscriptions";
 import { OperationNotes } from "./OperationNotes";
-import { PLAIN_XHTTP, isBlocked, methodStates, portNotes, portOf, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps } from "./profileModel";
-import type { MethodAction, PortNote } from "./profileModel";
+import { PLAIN_XHTTP, changedServers, isBlocked, isRelease, methodStates, portNotes, portOf, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps, withoutChange } from "./profileModel";
+import type { MethodAction, PortNote, ProfileSet } from "./profileModel";
 import { cardAction, poolTargets } from "./serversModel";
 import { operationNotes } from "./serverTasksModel";
 import { TaskDialog } from "./TaskDialog";
@@ -13,6 +15,17 @@ import { OperationFailure, useOperation } from "./useOperation";
 import { useProfileLists, useProfiles } from "./useProfiles";
 
 type Step = "review" | "certificate" | "save" | "warned" | "deploy" | "done" | "undo" | "back" | "undone";
+
+/** The methods that are saved for a server now. */
+async function savedProfiles(name: string): Promise<ProfileSet> {
+  for (let cursor = ""; ;) {
+    const page = await backend.servers(cursor);
+    const found = page.items.find((item) => item.name === name);
+    if (found) return found;
+    if (!page.nextCursor) throw new Error("SERVER_NOT_FOUND");
+    cursor = page.nextCursor;
+  }
+}
 
 /**
  * Turns a connection method on or off, or makes it the default: shows what that does to people,
@@ -36,11 +49,11 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const [saved, setSaved] = useState("");
   const [applied, setApplied] = useState("");
   const [compared, setCompared] = useState(false);
-  // A server may have a part of the change although the saved methods are as before.
-  const changed = useRef(false);
-  const outdated = useRef(false);
-  const now = useRef({ profiles: was, primaryProfile: server?.primaryProfile ?? "" });
-  const { run, job, busy, error, setError } = useOperation(panel, onStarted);
+  // Servers may have the change although the saved methods are as before.
+  const changedBefore = useRef<string[]>([]);
+  // A server that was changed from another computer. Core refuses to deploy to it, so it is not among the ones above.
+  const outdatedBefore = useRef("");
+  const { run, read, job, busy, error, setError } = useOperation(panel, onStarted);
 
   const label = profileName(profile) === profile ? state?.profile.label ?? profile : profileName(profile);
   const nameOf = (id: string) => before.profiles?.find((row) => row.name === id && profileName(id) === id)?.label ?? profileName(id);
@@ -52,8 +65,15 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const targets = !apply ? [] : apply.id === "server.ha-apply" ? poolTargets(apply.target, servers) : [apply.target];
   const failed = error !== null && !busy;
   const returned = operationNotes(error instanceof OperationFailure ? error.text : "", true).returned.map((item) => item.server);
-  const unsure = (target: string) => !returned.includes(target) || servers.find((item) => item.name === target)?.deployed?.known === false;
-  const mayHaveChanged = (step === "deploy" || step === "back") && failed && !asksToCompare(error) && targets.some(unsure);
+  const present = servers.find((item) => item.name === name);
+  // What the last deploy did, server by server. Without a job nobody knows whether it began.
+  const deployEnded = (step === "deploy" || step === "back") && failed && !asksToCompare(error);
+  const steps: Job["steps"] = !deployEnded ? [] : job?.steps ?? targets.map((target) => ({ target: { id: "", name: target }, state: "unknown" }));
+  const back = returned.filter((target) => servers.find((item) => item.name === target)?.deployed?.known !== false);
+  const outdated = code === "STATE_OUTDATED" ? job?.steps.find((item) => item.code === code)?.target.name ?? name : outdatedBefore.current;
+  const changed = changedServers(changedBefore.current, steps, step === "back", back, [name, apply?.target ?? ""]).filter((target) => target !== outdated);
+  const undone = step === "undone" || (step === "back" && failed && !changed.length);
+  const differs = changed.length > 0 || present?.deploy === "pending" || present?.deploy === "unknown";
   const mustCompare = deploys !== null && (asksToCompare(error) || (held !== "no" && sendsSubscriptions(deploys, targets, servers)));
   const effect = server && action && after.current ? profileEffect(runningProfiles(server), after.profiles![0], will) : null;
   // The same deploy brings the saved methods to the other servers of the pool.
@@ -63,24 +83,42 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const newDefault = action && action.action === "server.profile.switch" && !state!.primary;
   const looksForCertificate = state?.notes.includes("needsCertificate");
   const missingCertificate = step === "certificate" && code.startsWith("CERTIFICATE_");
-  // Once one server has a new profile, there is no way back for the workspace already.
-  const release = !state || state.enabled || servers.some((item) => item.profileOptions?.some((option) => option.needsRelease && item.profiles.includes(option.name))) ? undefined : state.release;
+  // The workspace needs the release already when one server has a method of it or of a later one.
+  const needed = state?.enabled ? undefined : state?.release;
+  const release = needed && servers.some((item) => item.profileOptions?.some((option) =>
+    option.needsRelease && item.profiles.includes(option.name) && isRelease(option.needsRelease, needed))) ? undefined : needed;
+  const startsPlain = [effect, ...otherEffects.map((other) => other.effect)].some((item) => item?.starts.includes(PLAIN_XHTTP));
+  const turnsOnPlain = startsPlain || (profile === PLAIN_XHTTP && !!state && !state.enabled);
   const warnings = profileWarnings(saved);
   const notes = portNotes(saved);
   const closed = notes.filter((note) => note.state === "closed");
 
-  async function deploy(back = false) {
+  async function deploy() {
     if (!deploys || !apply) {
-      setStep(back ? "undone" : "done");
+      setStep("done");
       return;
     }
-    changed.current ||= mayHaveChanged;
-    setStep(back ? "back" : "deploy");
+    changedBefore.current = changed;
+    setStep("deploy");
     const result = await run({ action: deploys, values: {}, arguments: [apply.target] }, compared);
     if (!result) return;
-    changed.current = false;
     setApplied(result.text ?? "");
-    setStep(back ? "undone" : "done");
+    setStep("done");
+  }
+  /** Brings the former methods to the servers that may have the change. */
+  async function deployBack() {
+    changedBefore.current = changed;
+    outdatedBefore.current = outdated;
+    setStep("back");
+    // Core refuses the whole pool because of one outdated server, but it deploys a server behind the entry alone.
+    const alone = outdated && !changed.includes(apply!.target);
+    for (const request of !changed.length ? [] : alone ? changed.map((target) => ({ action: "deploy", target })) : [{ action: deploys!, target: apply!.target }]) {
+      const result = await run({ action: request.action, values: {}, arguments: [request.target] }, compared);
+      if (!result) return;
+      changedBefore.current = alone ? changedBefore.current.filter((target) => target !== request.target) : [];
+      setApplied(result.text ?? "");
+    }
+    setStep("undone");
   }
   async function change() {
     if (!action) return;
@@ -92,31 +130,27 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
     setStep("save");
     const result = await run({ action: action.action, values: {}, arguments: [name, profile] });
     if (!result) return;
-    now.current = { profiles: will, primaryProfile: action.action === "server.profile.switch" ? profile : now.current.primaryProfile };
     setSaved(result.text ?? "");
     if (profileWarnings(result.text).length || portNotes(result.text).some((note) => note.state === "closed")) setStep("warned");
     else await deploy();
   }
   async function undo() {
-    changed.current ||= mayHaveChanged;
-    outdated.current ||= step === "deploy" && code === "STATE_OUTDATED";
+    changedBefore.current = changed;
+    outdatedBefore.current = outdated;
     setStep("undo");
-    for (const next of undoSteps({ profiles: was, primaryProfile: server!.primaryProfile }, now.current)) {
+    const saved = await read(() => savedProfiles(name));
+    if (!saved) return;
+    const old = { profiles: was, primaryProfile: server!.primaryProfile };
+    const primaryProfile = action!.action === "server.profile.switch" ? profile : old.primaryProfile;
+    for (const next of undoSteps(withoutChange(saved, old, { profiles: will, primaryProfile }), saved))
       if (!(await run({ action: next.action, values: {}, arguments: [name, next.profile] }))) return;
-      now.current = {
-        profiles: profilesAfter(now.current.profiles, next.action, next.profile),
-        primaryProfile: next.action === "server.profile.switch" ? next.profile : now.current.primaryProfile,
-      };
-    }
-    // Core refuses to deploy to a server that was changed from another computer.
-    if (changed.current && !outdated.current) await deploy(true);
-    else setStep("undone");
+    await deployBack();
   }
 
   const title = fill(wanted === "server.profile.disable" ? c.titleDisable : action?.kind === "makePrimary" ? c.titlePrimary : c.titleEnable, { name: label });
   const blocked = mustCompare && !compared;
   const toServer = <button type="button" className="button primary" onClick={() => onNext("server.show", name)}>{c.toMethods}</button>;
-  const differs = <button type="button" className="button primary" onClick={() => onNext("server.take-over", name)}>{tasks.seeDifference}</button>;
+  const difference = <button type="button" className="button primary" onClick={() => onNext("server.take-over", outdated)}>{tasks.seeDifference}</button>;
   const undoButton = <button type="button" className="button" onClick={() => void undo()}>{c.undo}</button>;
   const portNote = ({ port, state: known }: PortNote) => {
     const owner = nameOf(after.profiles?.[0].find((row) => will.includes(row.name) && portOf(row) === port)?.name ?? profile);
@@ -139,16 +173,22 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
       onClose={onClose}
       actions={
         busy ? null
-        : step === "undone" && outdated.current ? differs
-        : step === "done" || step === "undone" ? (
+        : undone && outdated ? difference
+        : step === "done" || undone ? (
           step === "done" && waits ? <button type="button" className="button primary" onClick={() => onNext("deploy", name)}>{tasks.applyNext}</button> : toServer
         )
         : missingCertificate ? <button type="button" className="button primary" onClick={() => onNext("server.certificate", name, profile)}>{tasks.certificateOffer}</button>
-        : code === "STATE_OUTDATED" ? <>{step === "deploy" && undoButton}{differs}</>
+        : code === "STATE_OUTDATED" && step !== "back" && step !== "undo" ? <>{step === "deploy" && undoButton}{difference}</>
         : step === "warned" ? <>{undoButton}<button type="button" className="button primary" disabled={blocked} onClick={() => void deploy()}>{deploys ? c.apply : tasks.applyNext}</button></>
         : step === "deploy" && failed ? <>{undoButton}<button type="button" className="button primary" disabled={blocked} onClick={() => void deploy()}>{c.tryAgain}</button></>
-        : step === "back" ? <button type="button" className="button primary" disabled={blocked} onClick={() => void deploy(true)}>{c.apply}</button>
-        : step === "undo" && failed ? <button type="button" className="button primary" onClick={() => void undo()}>{c.tryAgain}</button>
+        : step === "back" ? <button type="button" className="button primary" disabled={blocked} onClick={() => void deployBack()}>{c.apply}</button>
+        : step === "undo" && failed ? (
+          <>
+            <button type="button" className="button" onClick={() => onNext("server.show", name)}>{c.toMethods}</button>
+            {differs && (outdated ? difference : <button type="button" className="button" onClick={() => onNext("deploy", name)}>{c.apply}</button>)}
+            <button type="button" className="button primary" onClick={() => void undo()}>{c.tryAgain}</button>
+          </>
+        )
         : action ? (
           <button type="button" className="button primary" disabled={blocked || !effect || !othersSaved.current} onClick={() => {
             setError(null);
@@ -177,9 +217,10 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
                 {effect.keeps.length > 0 && <li>{effect.stops.length || effect.moves.length ? c.effectKeeps : c.effectKeepsAll}</li>}
                 {effect.known && server!.deploy !== "never" && effect.starts.filter((id) => id !== profile).map((id) => <li key={id}>{fill(c.effectStarts, { name: nameOf(id) })}</li>)}
                 {newDefault && <li>{fill(c.effectDefault, { name: label })}</li>}
-                {(!effect.known || effect.stops.length > 0 || effect.moves.length > 0) && <li>{c.effectSubscriptions}</li>}
+                {(!effect.known || effect.stops.length > 0 || effect.moves.length > 0) && <li>{turnsOnPlain ? c.effectStoppedLinks : c.effectSubscriptions}</li>}
                 {effect.opens.map((port) => <li key={port}>{fill(c.effectOpens, { port })}</li>)}
-                {!state!.enabled && !effect.stops.length && <li>{fill(profile === PLAIN_XHTTP ? c.effectNewLinkPlain : c.effectNewLink, { name: label })}</li>}
+                {!state!.enabled && !effect.stops.length && profile !== PLAIN_XHTTP && <li>{fill(c.effectNewLink, { name: label })}</li>}
+                {turnsOnPlain && <li>{fill(c.effectNewLinkPlain, { name: nameOf(PLAIN_XHTTP) })}</li>}
               </ul>
               {release && <p className="desk-alert warn">{fill(c.noWayBack, { name: label, release })}</p>}
               {state!.notes.filter((note) => note !== "needsPort").map((note) => <p key={note} className="desk-method-note">{c[note]}</p>)}
@@ -208,7 +249,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
           </div>
           {closed.map(portNote)}
         </>
-      ) : (step === "deploy" || step === "back") && failed ? (
+      ) : (step === "deploy" || step === "back") && failed && !undone ? (
         <>
           <OperationNotes
             result={{ text: error instanceof OperationFailure ? error.text : "" }}
@@ -216,14 +257,18 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
             language={language}
             onDeploy={(target) => onNext("deploy", target)}
           />
-          <p className="desk-alert warn" role="status">{step === "back" ? c.mayDiffer : code === "STATE_OUTDATED" ? c.outdated : c.deployFailed}</p>
+          <p className="desk-alert warn" role="status">
+            {step === "back" ? fill(c.mayDiffer, { names: changed.join(", ") })
+              : outdated ? [fill(c.outdated, { name: outdated }), changed.length && fill(c.changeStays, { names: changed.join(", ") })].filter(Boolean).join(" ")
+              : c.deployFailed}
+          </p>
         </>
       ) : step === "undo" && failed ? (
-        <p className="desk-alert warn" role="status">{c.undoFailed}</p>
-      ) : step === "undone" ? (
+        <p className="desk-alert warn" role="status">{differs && !outdated ? `${c.undoFailed} ${c.undoDiffers}` : c.undoFailed}</p>
+      ) : undone ? (
         <>
           <OperationNotes result={{ text: applied }} failed={false} language={language} onDeploy={(target) => onNext("deploy", target)} />
-          <p className={`desk-alert ${outdated.current ? "warn" : "ok"}`} role="status">{outdated.current ? c.undoneOutdated : c.undone}</p>
+          <p className={`desk-alert ${outdated ? "warn" : "ok"}`} role="status">{outdated ? fill(c.undoneOutdated, { name: outdated }) : c.undone}</p>
         </>
       ) : step === "done" ? (
         <>
@@ -237,7 +282,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
       ) : (
         <>
           <p><strong>{{ certificate: c.stepCertificate, save: c.stepSave, deploy: c.stepDeploy, undo: c.stepUndo, back: c.stepBack }[step]}</strong></p>
-          {step === "back" || (step === "undo" && changed.current) ? <p>{c.keepOpenBack}</p> : step !== "undo" && deploys && <p>{c.keepOpen}</p>}
+          {step === "back" || (step === "undo" && changed.length > 0) ? <p>{c.keepOpenBack}</p> : step !== "undo" && deploys && <p>{c.keepOpen}</p>}
         </>
       )}
       {mustCompare && !busy && ["review", "warned", "deploy", "back"].includes(step) && (
