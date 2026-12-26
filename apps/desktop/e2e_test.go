@@ -122,6 +122,21 @@ func TestDeskBrowserJourneys(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	// Containers that do not start: a deploy fails, and so does the return to the backup.
+	nodeMux.HandleFunc("POST /fixture/broken", func(w http.ResponseWriter, r *http.Request) {
+		if err := nodes.SetBroken(r.URL.Query().Get("on") == "true"); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	nodeMux.HandleFunc("POST /fixture/restart", func(w http.ResponseWriter, _ *http.Request) {
+		if err := errors.Join(nodeService.ServiceShutdown(), nodeService.ServiceStartup(ctx, application.ServiceOptions{})); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	nodeMux.Handle("POST /wails/runtime", deskRuntime(nodeService))
 	nodeServer := httptest.NewServer(nodeMux)
 	defer nodeServer.Close()

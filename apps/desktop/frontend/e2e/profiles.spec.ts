@@ -9,6 +9,8 @@ interface Answer {
   state?: string;
   code?: string;
   text?: string;
+  /** Server by server for a pool; without it the operation has one step. */
+  steps?: [name: string, state: string, code?: string][];
 }
 
 async function shot(page: Page, name: string) {
@@ -48,8 +50,8 @@ async function answers(page: Page, prepared: Record<string, Answer[]>, servers =
       case "main.DeskService.OperationStart": {
         const found = plans.get(call.args[0].planId);
         if (!found) return route.fallback();
-        const { plan, answer: { state = "succeeded", code, text = "" } } = found;
-        const job: Job = { id: plan.id, planId: plan.id, action: plan.action, title: plan.title, state, code, cancellable: state === "running", startedAt: at, finishedAt: state === "running" ? undefined : at, steps: [{ target: plan.targets[0], state, code }] };
+        const { plan, answer: { state = "succeeded", code, text = "", steps = [[plan.targets[0].name, code === "APPLY_UNVERIFIED" ? "recovery_required" : state, code]] } } = found;
+        const job: Job = { id: plan.id, planId: plan.id, action: plan.action, title: plan.title, state, code, cancellable: state === "running", startedAt: at, finishedAt: state === "running" ? undefined : at, steps: steps.map(([name, state, code]) => ({ target: { id: name, name }, state, code })) };
         jobs.set(job.id, { job, text });
         return route.fulfill({ json: job });
       }
@@ -73,8 +75,8 @@ async function answers(page: Page, prepared: Record<string, Answer[]>, servers =
   return sent;
 }
 
-async function openServer(page: Page) {
-  await page.goto("/");
+async function openServer(page: Page, url = "/") {
+  await page.goto(url);
   await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
   await page.getByRole("button", { name: /Backup fixture/ }).first().click();
   return page.getByRole("dialog");
@@ -149,22 +151,26 @@ test("a method is turned off, and a deploy that fails can be taken back", async 
 const failed = (text = ""): Answer => ({ state: "failed", code: "APPLY_UNVERIFIED", text });
 const back = (server: string) => `${server}: the deploy failed; returning to the backup\n${server}: works again as before the deploy\n`;
 
-async function turnOnXhttp(page: Page, name = "XHTTP + REALITY") {
-  const dialog = await openServer(page);
+async function turnOnXhttp(page: Page, name = "XHTTP + REALITY", url = "/") {
+  const dialog = await openServer(page, url);
   await dialog.getByRole("button", { name: `Turn on: ${name}` }).click();
   await dialog.getByRole("button", { name: "Turn on and apply" }).click();
   return dialog;
 }
 
+const pooled = (items: Server[]): Server[] => [...items, {
+  ...items[0], id: "entry", name: "Entry fixture", role: "proxy", profiles: [REALITY], primaryProfile: REALITY,
+  backends: items.map((item) => ({ serverId: item.id, enabled: true, priority: 1 })),
+}];
+
 test("a pool where only a part of the servers returned gets the former methods again", async ({ page }) => {
   const sent = await answers(page, {
-    "server.ha-apply": [failed(back("Backup fixture")), {}],
-  }, (items) => [...items, {
-    ...items[0], id: "entry", name: "Entry fixture", role: "proxy", profiles: [REALITY], primaryProfile: REALITY,
-    backends: items.map((item) => ({ serverId: item.id, enabled: true, priority: 1 })),
-  }]);
+    "server.ha-apply": [{ ...failed(back("Primary fixture")), steps: [
+      ["Backup fixture", "succeeded"], ["Primary fixture", "recovery_required", "APPLY_UNVERIFIED"], ["Entry fixture", "blocked", "DEPENDENCY_FAILED"],
+    ] }, {}],
+  }, pooled);
   const dialog = await turnOnXhttp(page);
-  await expect(dialog.getByText("Backup fixture works again as before")).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByText("Primary fixture works again as before")).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole("button", { name: "Take the change back" }).click();
   await expect(dialog.getByText("The connection methods are as before.", { exact: false })).toBeVisible({ timeout: 30_000 });
   expect(sent).toEqual(["server.profile.enable vless-xhttp-reality", "server.ha-apply", "server.profile.disable vless-xhttp-reality", "server.ha-apply"]);
@@ -174,12 +180,101 @@ test("a server that did not return never counts as unchanged", async ({ page }) 
   const sent = await answers(page, { deploy: [failed(), failed(), {}] });
   const dialog = await turnOnXhttp(page);
   await dialog.getByRole("button", { name: "Take the change back" }).click({ timeout: 30_000 });
-  await expect(dialog.getByText("The change was taken back only on this computer.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByText("It can still be on Backup fixture", { exact: false })).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByText("as before.", { exact: false })).toHaveCount(0);
   await shot(page, "method-may-differ");
   await dialog.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(dialog.getByText("The connection methods are as before.", { exact: false })).toBeVisible({ timeout: 30_000 });
   expect(sent).toEqual(["server.profile.enable vless-xhttp-reality", "deploy", "server.profile.disable vless-xhttp-reality", "deploy", "deploy"]);
+});
+
+test("a deploy that failed without a return stays visible until the server is applied", async ({ page, request }) => {
+  // The real worker answers here: the containers of the fake nodes do not start.
+  test.setTimeout(120_000);
+  const nodes = process.env.XRAYKEEPER_E2E_NODES_URL!;
+  const post = async (path: string) => expect((await request.post(`${nodes}/fixture/${path}`)).status()).toBe(204);
+  const note = "Desk does not know whether the server uses the saved settings.";
+  const servers = async (tab: Page) => {
+    await tab.goto(nodes);
+    await tab.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+    return tab.getByRole("article").filter({ hasText: "Backup fixture" });
+  };
+  try {
+    await post("broken?on=true");
+    const dialog = await turnOnXhttp(page, "XHTTP + REALITY", nodes);
+    await expect(dialog.getByText("the server did not take it", { exact: false })).toBeVisible({ timeout: 45_000 });
+    const other = await page.context().newPage();
+    await expect((await servers(other)).getByText(note, { exact: false })).toBeVisible();
+    await other.close();
+    await dialog.getByRole("button", { name: "Take the change back" }).click();
+    await expect(dialog.getByText("It can still be on Backup fixture", { exact: false })).toBeVisible({ timeout: 45_000 });
+    await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+
+    await post("restart");
+    const card = await servers(page);
+    await expect(card.getByText(note, { exact: false })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Apply: Backup fixture" })).toBeVisible();
+    await shot(page, "server-unknown");
+    await card.getByRole("button", { name: /Backup fixture/ }).first().click();
+    await expect(dialog.getByText("Desk does not know which methods the server uses now.", { exact: false })).toBeVisible();
+    await expect(dialog.getByRole("listitem", { name: "XHTTP + REALITY" }).getByText("Off", { exact: true })).toBeVisible();
+
+    await post("broken?on=false");
+    await dialog.getByRole("button", { name: "Turn on: XHTTP + REALITY" }).click();
+    await dialog.getByRole("button", { name: "Turn on and apply" }).click();
+    await expect(dialog.getByText("XHTTP + REALITY is on, and the server uses it.")).toBeVisible({ timeout: 45_000 });
+    await dialog.getByRole("button", { name: "Back to the server" }).click();
+    await expect(dialog.getByText("Desk does not know which methods", { exact: false })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Turn off: XHTTP + REALITY" }).click();
+    await dialog.getByRole("button", { name: "Turn off and apply" }).click();
+    await expect(dialog.getByText("XHTTP + REALITY is off.")).toBeVisible({ timeout: 45_000 });
+  } finally {
+    await post("broken?on=false");
+  }
+});
+
+test("a server behind an outdated entry gets the former methods alone", async ({ page }) => {
+  const sent = await answers(page, {
+    "server.ha-apply": [{ state: "partial", code: "STATE_OUTDATED", steps: [
+      ["Primary fixture", "succeeded"], ["Backup fixture", "succeeded"], ["Entry fixture", "failed", "STATE_OUTDATED"],
+    ] }],
+    deploy: [failed(), {}],
+    "server.take-over": [{}],
+  }, pooled);
+  const dialog = await turnOnXhttp(page);
+  await expect(dialog.getByText("Entry fixture was changed from another computer", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByText("The change can be on Backup fixture already.", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Take the change back" }).click();
+  await expect(dialog.getByText("It can still be on Backup fixture", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(dialog.getByText("Entry fixture was changed from another computer", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByText("The change was taken back on this computer.", { exact: false })).toBeVisible();
+  await shot(page, "method-outdated-entry");
+  await dialog.getByRole("button", { name: "See what differs" }).click();
+  await expect(dialog.getByText("Entry fixture").first()).toBeVisible();
+  await expect.poll(() => sent).toEqual([
+    "server.profile.enable vless-xhttp-reality", "server.ha-apply", "server.profile.disable vless-xhttp-reality", "deploy", "deploy", "server.take-over",
+  ]);
+});
+
+test("a change that cannot be taken back has a way out", async ({ page }) => {
+  const sent = await answers(page, {
+    deploy: [failed()], "server.profile.disable": [{ state: "failed", code: "WORKSPACE_BUSY" }],
+  });
+  const dialog = await turnOnXhttp(page);
+  await dialog.getByRole("button", { name: "Take the change back" }).click({ timeout: 30_000 });
+  await expect(dialog.getByText("The server may use other methods than Desk shows for it now.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeVisible();
+  await shot(page, "method-undo-refused");
+  await page.unroute("**/wails/runtime");
+  await answers(page, { deploy: [{}] });
+  sent.length = 0;
+  await dialog.getByRole("button", { name: "Back to the server" }).click();
+  await expect(dialog.getByRole("listitem", { name: "XHTTP + REALITY" }).getByText("On", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Turn off: XHTTP + REALITY" }).click();
+  await dialog.getByRole("button", { name: "Turn off and apply" }).click();
+  await expect(dialog.getByText("XHTTP + REALITY is off.")).toBeVisible({ timeout: 30_000 });
 });
 
 test("a server that another computer changed is not called unchanged", async ({ page }) => {
@@ -243,6 +338,18 @@ test("a change that waits is part of the preview, and an unknown state promises 
   await dialog.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
   await expect(dialog.getByText("links with any other method stop working", { exact: false })).toBeVisible();
   await expect(dialog.getByText("keep working", { exact: false })).toHaveCount(0);
+});
+
+test("plain XHTTP needs a link of its own, and a later release is named although an earlier one is needed already", async ({ page }) => {
+  await answers(page, {}, (items) => items.map((item) => ({
+    ...item, deployed: { known: false, profiles: [] },
+    profileOptions: item.profileOptions!.map((option) => ({ ...option, needsRelease: option.name === "vless-xhttp-plain" ? "2.10.0" : "2.9.0" })),
+  })));
+  const dialog = await openServer(page);
+  await dialog.getByRole("button", { name: "Turn on: Plain XHTTP" }).click();
+  await expect(dialog.getByText("Subscriptions do not offer it", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Apps with a subscription get", { exact: false })).toHaveCount(0);
+  await expect(dialog.getByText("XrayKeeper before 2.10.0", { exact: false })).toBeVisible();
 });
 
 test("a closed port stops the change before the deploy", async ({ page }) => {

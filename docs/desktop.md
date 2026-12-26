@@ -66,11 +66,11 @@ To turn a method on or off, or to make it the default:
 2. Confirm. Desk looks for the certificate when the method needs one, saves the change and applies it to the server. Connections can break for a moment.
 3. If the certificate is missing, nothing is changed. Select **Get a TLS certificate**, and Desk comes back to the method.
 4. If the server reports that its firewall blocks the port, Desk stops before the deploy. Open the port, then select **Apply**.
-5. If the server does not take the change, select **Try again** or **Take the change back**. Desk applies the former methods again, unless every server has returned to them already.
+5. If the server does not take the change, select **Try again** or **Take the change back**. Desk applies the former methods again, unless every server has returned to them already. In a pool Desk names a server that was changed from another computer, and applies the former methods to the servers behind the entry without it.
 
 XHTTP + REALITY, XHTTP + TLS and Hysteria2 are new. After you turn on one of them, XrayKeeper before 2.3.0 and older versions of Desk cannot open the workspace, also when you turn it off later. Hysteria2 also needs Xray 26.12.22 or later: Desk offers to update the server.
 
-Desk names the port to open. Open it in the firewall of the server and in the panel of the provider. Then send people a new link; apps with a subscription get the method by themselves. XrayKeeper Tunnel for Android supports XHTTP + REALITY, XHTTP + TLS and Hysteria2 from 0.7.0.
+Desk names the port to open. Open it in the firewall of the server and in the panel of the provider. Then send people a new link; apps with a subscription get the method by themselves. Plain XHTTP is not part of subscriptions, so it always needs a link of its own. XrayKeeper Tunnel for Android supports XHTTP + REALITY, XHTTP + TLS and Hysteria2 from 0.7.0.
 
 The default method cannot be turned off: make another one the default first. An entry server cannot use Encrypted XHTTP and Hysteria2.
 
@@ -87,7 +87,7 @@ Open a server:
 - **Deploy settings** shows the settings of the Telegram bot, the security profile, diagnostics, ports and images. A change reaches the server with the next deploy. Desk does not accept secrets here, because operations are kept in a history. It shows the command for a terminal instead.
 - **More actions** has logs, restart, SSH settings, country, backup and removal.
 
-If a deploy does not work, the server returns to its backup by itself. The panel then says that the server works as before, and which changes wait for the next deploy.
+If a deploy does not work, the server returns to its backup by itself. The panel then says that the server works as before, and which changes wait for the next deploy. If the return does not work either, Desk does not know what the server uses. The server then keeps a warning and the **Apply** button until a deploy succeeds.
 
 Sometimes the server cannot take access away again from people whom you removed after that backup. Desk then shows a red box. Deploy the server at once: until a deploy succeeds, their access is open.
 
