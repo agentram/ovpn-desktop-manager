@@ -707,6 +707,69 @@
   ]
  },
  {
+  "id": "server.certificate",
+  "title": "Get TLS certificate",
+  "area": "servers",
+  "description": "Get a TLS certificate for the domain of a server and keep it valid",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "accept-terms",
+    "label": "Agree to the terms of the certificate authority (Let's Encrypt: https://letsencrypt.org/repository/)",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "directory",
+    "label": "ACME directory URL of another authority (default: Let's Encrypt)",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "directory-ca",
+    "label": "PEM file with the root certificate of a private authority",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "ignore-dns",
+    "label": "Try although this computer sees another address for the domain",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "replace",
+    "label": "Get a new certificate with a new key now, also in place of one that XrayKeeper did not get",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "server.cleanup",
   "title": "Remove XrayKeeper from server",
   "area": "servers",
@@ -987,7 +1050,7 @@
    },
    {
     "name": "service",
-    "label": "Service name: xray|xraykeeper-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot (default: all)",
+    "label": "Service name: xray|xraykeeper-agent|xraykeeper-certificate|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot (default: all)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -1571,6 +1634,35 @@
   ]
  },
  {
+  "id": "server.set-settings",
+  "title": "Change deploy settings",
+  "area": "servers",
+  "description": "Save settings of the next deploy: Telegram bot, security profile, diagnostics, images",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "from-terminal",
+    "label": "Save every setting whose variable is set in this terminal",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "server.set-ssh",
   "title": "Update SSH access",
   "area": "servers",
@@ -1651,6 +1743,25 @@
   ]
  },
  {
+  "id": "server.settings",
+  "title": "Deploy settings",
+  "area": "servers",
+  "description": "Show the settings of the next deploy: Telegram bot, security profile, diagnostics, images",
+  "mutation": false,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "server.status",
   "title": "Check services",
   "area": "servers",
@@ -1685,6 +1796,34 @@
     "required": false,
     "secret": false,
     "advanced": false
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.take-over",
+  "title": "Go on from this computer",
+  "area": "servers",
+  "description": "Go on from this computer after the server was changed from another one",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "confirm",
+    "label": "Name of the server, to confirm",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
    }
   ],
   "arguments": [
@@ -1799,6 +1938,16 @@
     "advanced": false
    }
   ],
+  "arguments": []
+ },
+ {
+  "id": "subscription.info",
+  "title": "Support contact and announcement",
+  "area": "users",
+  "description": "Show the support contact and the announcement of managed subscriptions",
+  "mutation": false,
+  "destructive": false,
+  "fields": [],
   "arguments": []
  },
  {
@@ -1950,6 +2099,14 @@
     "advanced": true
    },
    {
+    "name": "public-url",
+    "label": "HTTPS address that users open, such as https://sub.example.net; the subscription page shows it",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "tls-cert",
     "label": "TLS certificate chain file",
     "type": "string",
@@ -1960,6 +2117,41 @@
    {
     "name": "tls-key",
     "label": "TLS private key file",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "subscription.set-info",
+  "title": "Change support contact and announcement",
+  "area": "users",
+  "description": "Tell users of managed subscriptions whom to ask and what is planned",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "announce",
+    "label": "One line of news for users, at most 200 characters",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "support-url",
+    "label": "HTTPS address where users get help, such as https://t.me/example",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "web-page-url",
+    "label": "HTTPS address of your web page for users",
     "type": "string",
     "required": false,
     "secret": false,

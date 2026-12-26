@@ -1,4 +1,8 @@
 import { useRef, useState } from "react";
+import { asksToCompare, sendsSubscriptions } from "./copyModel";
+import type { Held } from "./copyModel";
+import { HeldConfirm } from "./HeldSubscriptions";
+import { OperationNotes } from "./OperationNotes";
 import type { Server, Observation, ObservationJob } from "../api";
 import { desk } from "./api";
 import type { Job, Result } from "./api";
@@ -20,6 +24,8 @@ export function Activity({
   toolJobs,
   nodes,
   reads,
+  held,
+  onDeployServer,
   onRefresh,
   onCreate,
 }: {
@@ -30,6 +36,9 @@ export function Activity({
   nodes: Server[];
   /** Catalog actions that change nothing. */
   reads: Set<string>;
+  /** Subscriptions wait after a restore, and going on with an operation can send them. */
+  held: Held;
+  onDeployServer: (server: string) => void;
   onRefresh: () => void;
   /** Opens the create panel again, for a user create that created nobody. */
   onCreate?: (action: string) => void;
@@ -51,6 +60,23 @@ export function Activity({
   const [error, setError] = useState("");
   const [output, setOutput] = useState<{ id: string; result?: Result; failed?: boolean }>();
   const resultDialog = useRef<HTMLDialogElement>(null);
+  // The operation that waits until the person has compared the list of users.
+  const [asking, setAsking] = useState("");
+  const [compared, setCompared] = useState(false);
+  function resume(job: Job, confirmed = false) {
+    setError("");
+    setCompared(false);
+    setAsking("");
+    const targets = job.steps.map((step) => step.target.name);
+    if (!confirmed && held !== "no" && sendsSubscriptions(job.action, targets, nodes)) {
+      setAsking(job.id);
+      return;
+    }
+    desk.resume(job.id, confirmed).then(onRefresh).catch((failure) => {
+      if (asksToCompare(failure)) setAsking(job.id);
+      else setError(t.operationError);
+    });
+  }
   async function openResult(id: string) {
     setOutput({ id });
     resultDialog.current?.showModal();
@@ -61,12 +87,23 @@ export function Activity({
       setOutput((current) => current?.id === id ? { id, failed: true } : current);
     }
   }
+  const askingJob = jobs.find((job) => job.id === asking);
   const resultJob = jobs.find((job) => job.id === output?.id);
   if (!jobs.length && !history.length && !toolJobs.length)
     return <Empty title={t.activity} body={t.noActivity} />;
   return (
     <section className="panel">
       {error && <p role="alert">{error}</p>}
+      {askingJob && (
+        <div className="desk-resume-held" role="group" aria-label={actionName(askingJob.action, askingJob.title, language)}>
+          <strong>{actionName(askingJob.action, askingJob.title, language)}</strong>
+          <HeldConfirm language={language} unknown={held === "unknown"} compared={compared} onCompared={setCompared} />
+          <div>
+            <button className="button" onClick={() => setAsking("")}>{t.cancel}</button>
+            <button className="button primary" disabled={!compared} onClick={() => resume(askingJob, true)}>{t.resume}</button>
+          </div>
+        </div>
+      )}
       {jobs.length > 0 && (
         <div className="desk-filters" role="group" aria-label={a.filters}>
           {filters.map((key) => (
@@ -167,12 +204,7 @@ export function Activity({
                   {!dismissed.has(job.id) && followUp(job) === "resume" && (
                     <button
                       className="text-button"
-                      onClick={() =>
-                        void desk
-                          .resume(job.id)
-                          .then(onRefresh)
-                          .catch(() => setError(t.operationError))
-                      }
+                      onClick={() => resume(job)}
                     >
                       {t.resume}
                     </button>
@@ -209,6 +241,14 @@ export function Activity({
           {resultJob && (
             <>
               <JobProgress job={resultJob} language={language} />
+              {!reads.has(resultJob.action) && (
+                <OperationNotes
+                  result={output?.result}
+                  failed={resultJob.state !== "succeeded"}
+                  language={language}
+                  onDeploy={onDeployServer}
+                />
+              )}
               {output?.failed || (output?.result && !output.result.text && !output.result.data) ? (
                 <p>{operator.fetchResultError}</p>
               ) : output?.result ? (

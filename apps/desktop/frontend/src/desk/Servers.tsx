@@ -1,7 +1,7 @@
 import type { Server } from "../api";
 import type { Snapshot } from "./api";
 import type { Language } from "./strings";
-import { fill, messages, operatorCopy, profileName, serversCopy, uiCopy } from "./strings";
+import { copiesCopy, fill, messages, operatorCopy, profileName, serversCopy, uiCopy } from "./strings";
 import { bytes } from "./model";
 import { cardAction, groupServers } from "./serversModel";
 import type { ServerCard } from "./serversModel";
@@ -16,6 +16,7 @@ export function Servers({
   canChoose,
   onOpen,
   onAdd,
+  onRestore,
   onChoose,
 }: {
   language: Language;
@@ -24,6 +25,8 @@ export function Servers({
   canChoose: (id: string) => boolean;
   onOpen: (server: Server) => void;
   onAdd: () => void;
+  /** Offered while there are no servers and no users. */
+  onRestore?: () => void;
   onChoose: (id: string, values: Record<string, string>, args: string[]) => void;
 }) {
   const t = messages(language);
@@ -36,6 +39,8 @@ export function Servers({
         body={t.emptyServers}
         action={t.addServer}
         onAction={onAdd}
+        other={copiesCopy(language).restore}
+        onOther={onRestore}
       />
     );
   const { pools, standalone } = groupServers(servers, snapshot);

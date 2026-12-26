@@ -4,6 +4,7 @@ import type { Job, Snapshot } from "./api";
 import type { Language } from "./strings";
 import {
   actionName,
+  copiesCopy,
   fill,
   messages,
   operationLabel,
@@ -20,12 +21,24 @@ import type { AttentionItem, ProfileUsageSummary, TopologyNode } from "./overvie
 
 type Copy = ReturnType<typeof overviewCopy>;
 
+/** Something about the whole workspace that needs the person. */
+export interface Notice {
+  id: string;
+  tone: string;
+  title: string;
+  text: string;
+  label: string;
+  run: () => void;
+}
+
 export function Overview({
   language,
   snapshot,
   servers,
   users,
   jobs,
+  notices,
+  onRestore,
   monitor,
   quickActions,
   canChoose,
@@ -39,6 +52,9 @@ export function Overview({
   servers: Server[];
   users: User[];
   jobs: Job[];
+  notices: Notice[];
+  /** Offered while there are no servers and no users. */
+  onRestore?: () => void;
   monitor: ReactNode;
   quickActions: ReactNode;
   canChoose: (id: string) => boolean;
@@ -49,6 +65,7 @@ export function Overview({
 }) {
   const t = messages(language);
   const o = overviewCopy(language);
+  const c = copiesCopy(language);
   const status = { ...t, ...uiCopy(language), ...operatorCopy(language) } as Record<string, string>;
   const result = verdict(servers, users, snapshot);
   const fact = facts(users, snapshot);
@@ -77,6 +94,13 @@ export function Overview({
           <div>
             <h1 id="desk-verdict-title">{o[result.key]}</h1>
             <p>{detail}</p>
+            {!servers.length && canChoose("server.add") && (
+              <div className="desk-first-step">
+                <button className="button primary" onClick={() => onChoose("server.add", {})}>＋ {t.addServer}</button>
+                {onRestore && <button className="button" onClick={onRestore}>{c.restore}</button>}
+                {onRestore && <small>{c.restoreHint}</small>}
+              </div>
+            )}
           </div>
         </div>
         <dl className="desk-verdict-facts">
@@ -151,8 +175,20 @@ export function Overview({
               {o.allUsers}
             </button>
           </div>
-          {items.length ? (
+          {items.length || notices.length ? (
             <ul className="desk-attention-list">
+              {notices.map((notice) => (
+                <li key={notice.id}>
+                  <span className={`status-dot ${notice.tone}`} aria-hidden="true" />
+                  <span>
+                    <strong>{notice.title}</strong>
+                    <small>{notice.text}</small>
+                  </span>
+                  <button className="button" onClick={notice.run} aria-label={`${notice.label}: ${notice.title}`}>
+                    {notice.label}
+                  </button>
+                </li>
+              ))}
               {items.slice(0, ATTENTION_SHOWN).map((item) => (
                 <AttentionRow
                   key={item.id}

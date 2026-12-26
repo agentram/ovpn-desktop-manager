@@ -1,6 +1,6 @@
 import type { Server } from "../api";
 import type { Language } from "./strings";
-import { fill, serversCopy, subscriptionsCopy } from "./strings";
+import { fill, serversCopy, serverTasksCopy, subscriptionsCopy } from "./strings";
 import { Flag } from "./primitives";
 import { applyFor, deliveryCandidates, publishToggle, subscriptionSetup } from "./subscriptionModel";
 
@@ -21,6 +21,7 @@ export function Subscriptions({
 }) {
   const c = subscriptionsCopy(language);
   const sc = serversCopy(language);
+  const info = serverTasksCopy(language);
   const setup = subscriptionSetup(servers);
   const delivery = setup.delivery;
   const apply = delivery ? applyFor(delivery, servers) : null;
@@ -49,6 +50,11 @@ export function Subscriptions({
           </button>
         )}
       </header>
+      {delivery && canChoose("subscription.set-info") && (
+        <button className="text-button desk-subscriptions-info" onClick={() => onChoose("subscription.set-info", {}, [])}>
+          {info.infoTitle}
+        </button>
+      )}
       <details open={setup.mode === "starting" || setup.mode === "unconfirmed"}>
         <summary>{setup.mode === "off" ? c.setUp : c.manage}</summary>
         {setup.mode === "off" && (

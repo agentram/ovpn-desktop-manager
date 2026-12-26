@@ -181,4 +181,4 @@ jobs:
           version="$(cat APP_VERSION)"
           XRAYKEEPER_E2E_WORKER="$RUNNER_TEMP/xraykeeper-worker" XRAYKEEPER_E2E_FIXTURE="$RUNNER_TEMP/xraykeeper-fixture" \
             XRAYKEEPER_DESK_EXPECTED_VERSION="$version" go -C apps/desktop test -v \
-            -ldflags "-X xraykeeper/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1
+            -ldflags "-X xraykeeper/desktop.deskVersion=$version" -run '^(TestDeskBrowserJourneys|TestRestoreStopsAndStartsTheWorker|TestHostKeepsHeldSubscriptions)$' -count=1

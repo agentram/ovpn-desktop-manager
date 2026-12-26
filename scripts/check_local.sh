@@ -103,7 +103,7 @@ go -C "$core" build -o "$tmp/xraykeeper-worker" ./cmd/xraykeeper
 go -C "$core" build -o "$tmp/xraykeeper-fixture" ./tests/e2e/fixture
 XRAYKEEPER_E2E_WORKER="$tmp/xraykeeper-worker" XRAYKEEPER_E2E_FIXTURE="$tmp/xraykeeper-fixture" \
   XRAYKEEPER_DESK_EXPECTED_VERSION="$version" go -C "$core/apps/desktop" test \
-  -ldflags "-X xraykeeper/desktop.deskVersion=$version" -run '^TestDeskBrowserJourneys$' -count=1
+  -ldflags "-X xraykeeper/desktop.deskVersion=$version" -run '^(TestDeskBrowserJourneys|TestRestoreStopsAndStartsTheWorker|TestHostKeepsHeldSubscriptions)$' -count=1
 
 step "Browser demo"
 (cd "$core/apps/desktop/frontend" && npm run build:demo && npm run e2e:demo)

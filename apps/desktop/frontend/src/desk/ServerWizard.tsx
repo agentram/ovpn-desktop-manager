@@ -6,7 +6,11 @@ import { desk } from "./api";
 import { diagnosticChecks } from "./operator";
 import type { ActionRequest, Job, Result } from "./api";
 import type { Language } from "./strings";
+import { asksToCompare, sendsSubscriptions } from "./copyModel";
+import type { Held } from "./copyModel";
+import { HeldConfirm } from "./HeldSubscriptions";
 import { requestKey } from "./model";
+import { OperationNotes } from "./OperationNotes";
 import { JobProgress } from "./OperationStatus";
 import { usePanelJobs } from "./usePanelJobs";
 import type { PanelHost } from "./panelJobs";
@@ -21,6 +25,8 @@ export function ServerWizard({
   onStarted,
   onFirstPerson,
   hasUsers,
+  held,
+  onDeployServer,
   panel,
 }: {
   language: Language;
@@ -32,6 +38,9 @@ export function ServerWizard({
   /** Opens the panel that creates a person and shows the QR code. */
   onFirstPerson: () => void;
   hasUsers: boolean;
+  /** Subscriptions wait after a restore, and the apply of a pool can send them. */
+  held: Held;
+  onDeployServer: (server: string) => void;
   panel?: PanelHost;
 }) {
   const t = messages(language);
@@ -69,6 +78,15 @@ export function ServerWizard({
   // What the check of the server found, when it stops the installation.
   const [report, setReport] = useState<Result | null>(null);
   const problems = report ? diagnosticChecks(report).filter((check) => check.status === "fail" || check.status === "warn") : [];
+  // What an installation step that failed warns about.
+  const [failed, setFailed] = useState<Result | null>(null);
+  // What the steps that succeeded reported, until the wizard is closed: the last page shows it too.
+  const [reported, setReported] = useState<string[]>([]);
+  const [unread, setUnread] = useState(false);
+  const [compared, setCompared] = useState(false);
+  const [hostAsks, setHostAsks] = useState(false);
+  const mustCompare = hostAsks || (held !== "no" && installPlan(role, name, backends, pool).some((request) =>
+    sendsSubscriptions(request.action, [...request.arguments, ...backends, ...(pool ? poolTargets(pool, servers) : [])], servers)));
   const [registeredPort, setRegisteredPort] = useState("");
   const [reviewedPort, setReviewedPort] = useState("");
   const [sshVerified, setSSHVerified] = useState(false);
@@ -86,7 +104,7 @@ export function ServerWizard({
   const shown = usePanelJobs(panel);
   async function run(input: ActionRequest): Promise<Result> {
     const plan = await desk.plan(input);
-    const started = await desk.start(plan, requestKey());
+    const started = await desk.start(plan, requestKey(), compared);
     if (alive.current) setJob(started);
     shown.started(started);
     onStarted(started);
@@ -100,17 +118,24 @@ export function ServerWizard({
         shown.ended(current.id);
         onChanged();
         if (current.state !== "succeeded") {
-          if (input.action === "server.test") {
-            const found = await desk.result(current.id).catch(() => null);
-            if (alive.current) setReport(found);
-          }
+          const found = await desk.result(current.id).catch(() => null);
+          if (alive.current) (input.action === "server.test" ? setReport : setFailed)(found);
           throw new Error(
             current.steps.find((s) => s.code)?.code ||
               current.code ||
               "APPLY_UNVERIFIED",
           );
         }
-        return desk.result(current.id);
+        const found = await desk.result(current.id).catch(() => null);
+        if (!found) {
+          if (input.action === "server.inspect") throw new Error("OPERATION_RESULT_UNAVAILABLE");
+          // The step has succeeded and is not repeated, but the person hears that a warning can be missing.
+          if (alive.current && input.action !== "server.test") setUnread(true);
+          return {};
+        }
+        const lines = input.action === "server.test" ? [] : (found.text ?? "").split("\n");
+        if (alive.current) setReported((old) => [...new Set([...old, ...lines])]);
+        return found;
       }
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
@@ -120,9 +145,14 @@ export function ServerWizard({
     setBusy(true);
     setError(null);
     setReport(null);
+    setFailed(null);
     try {
       await work();
     } catch (e) {
+      if (alive.current && asksToCompare(e)) {
+        setHostAsks(true);
+        setCompared(false);
+      }
       if (alive.current) setError(e);
     } finally {
       if (alive.current) setBusy(false);
@@ -281,6 +311,11 @@ export function ServerWizard({
           </details>
         </div>
       )}
+      {failed && <div className="desk-form"><OperationNotes result={failed} failed language={language} onDeploy={onDeployServer} /></div>}
+      <div className="desk-form">
+        <OperationNotes result={{ text: reported.join("\n") }} failed={false} language={language} onDeploy={onDeployServer} />
+        {unread && <p className="desk-alert warn" role="status">{sc.resultUnread}</p>}
+      </div>
       {problems.length > 0 && (
         <section className="desk-form" aria-label={sc.fixFirst}>
           <h3>{sc.fixFirst}</h3>
@@ -557,6 +592,9 @@ export function ServerWizard({
             <p>{t.serverReadyHint}</p>
           </div>
         )}
+        {(step === 1 || step === 2) && mustCompare && !busy && (
+          <HeldConfirm language={language} unknown={held === "unknown"} compared={compared} onCompared={setCompared} />
+        )}
         {busy && (
           <div role="status" aria-live="polite">
             {job ? <JobProgress job={job} language={language} /> : <progress aria-label={t.preparing} />}
@@ -591,7 +629,7 @@ export function ServerWizard({
         {step === 1 && (
           <button
             className="button primary"
-            disabled={busy || (login === "password" && !password)}
+            disabled={busy || (mustCompare && !compared) || (login === "password" && !password)}
             onClick={() => void trustAndInstall()}
           >
             {sc.trustInstall}
@@ -600,7 +638,7 @@ export function ServerWizard({
         {step === 2 && (
           <button
             className="button primary"
-            disabled={busy || !sshVerified}
+            disabled={busy || (mustCompare && !compared) || !sshVerified}
             onClick={() => void install()}
           >
             {t.installServer}

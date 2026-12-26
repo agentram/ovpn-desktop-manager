@@ -1,6 +1,6 @@
 import type { Server } from "../api";
 import type { Language } from "./strings";
-import { fill, methodsCopy, profileName, serversCopy } from "./strings";
+import { fill, methodsCopy, profileName, serversCopy, serverTasksCopy } from "./strings";
 import { ENCRYPTED_XHTTP, PLAIN_XHTTP, REALITY, TLS, methodStates } from "./profileModel";
 import type { MethodAction } from "./profileModel";
 import { cardAction } from "./serversModel";
@@ -37,6 +37,8 @@ export function ConnectionMethods({
         : action.kind === "makePrimary"
           ? c.makePrimary
           : fill(c.replace443, { name: profileName(action.replaces) });
+  const certificate = (profile: string) =>
+    profile === TLS && server.role !== "proxy" && canChoose("server.certificate");
   return (
     <section className="desk-methods" aria-labelledby="desk-methods-title">
       <div className="desk-section-heading">
@@ -84,8 +86,13 @@ export function ConnectionMethods({
                   {c[note]}
                 </p>
               ))}
-            {state.actions.some((action) => canChoose(action.action)) && (
+            {(state.actions.some((action) => canChoose(action.action)) || certificate(state.profile)) && (
               <div className="desk-method-actions">
+                {certificate(state.profile) && (
+                  <button className="button" onClick={() => onChoose("server.certificate", { server: server.name })}>
+                    {serverTasksCopy(language).certificateOffer}
+                  </button>
+                )}
                 {state.actions
                   .filter((action) => canChoose(action.action))
                   .map((action) => (

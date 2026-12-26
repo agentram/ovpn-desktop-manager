@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.16.0
+
+Embeds Core 2.2.0. Update Desk and the command line on every computer together, then deploy each server again.
+
+- **Copy of the workspace.** Desk writes one encrypted file with your servers, users, keys and subscriptions to
+  a folder that you choose, with one click or by itself every day, week or month while it is open. The password
+  can be saved only in the keychain of the system. Overview reminds you when there is no recent copy (#14).
+- **Restore a workspace** on the first screen brings a copy to a new computer and lists what is left to do.
+  Subscriptions wait until you have compared the list of users, and a deploy that would send them asks for it
+  too. Desk does not close during a restore (#14).
+- Subscriptions can show a support contact, your web page and an announcement.
+- When a server was changed from another computer, Desk explains it and shows who would lose or get access
+  before you go on.
+- Deploy settings and the TLS certificate of a server are in Desk. Secrets are still set in the terminal.
+- A deploy that did not work says that the server is back on its backup and which changes wait. A red box warns
+  when removed people can have access again.
+- Desk shows every warning and note of an operation, also from the steps of the server wizard.
+- A workspace that was restored from a copy does not open in Desk 0.15.0 and earlier.
+
 ## 0.15.0
 
 - OVPN Desk is now XrayKeeper Desk, with a new icon. It opens the workspace `~/.xraykeeper`; [move from OVPN](https://github.com/agentram/xraykeeper/blob/main/docs/upgrades.md) once before you start it. Language and theme start with their defaults (#16).

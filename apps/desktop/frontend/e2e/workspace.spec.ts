@@ -411,7 +411,7 @@ test("subscription Resume clears old errors and shows the result of the latest a
         await route.fulfill({ json: job?.state === "succeeded" ? { content: result } : {} });
         return;
       case "main.DeskService.OperationResume":
-        expect(call.args).toEqual([plan.id]);
+        expect(call.args).toEqual([plan.id, false]);
         resumes++;
         if (resumes === 1) {
           await route.fulfill({ status: 400, json: { kind: "RuntimeError", message: "WORKSPACE_BUSY" } });
@@ -872,7 +872,7 @@ test("failed VPN connection output is readable and a retry replaces it", async (
         await route.fulfill({ json: job });
         return;
       case "main.DeskService.OperationResume":
-        expect(call.args).toEqual([plan.id]);
+        expect(call.args).toEqual([plan.id, false]);
         if (!job) throw new Error("Expected an earlier connection check");
         job = {
           ...job,
@@ -1298,7 +1298,8 @@ test("connection methods follow Core rules and open the matching change", async 
   const tls = methods.getByRole("listitem", { name: "TLS" });
   await expect(tls.getByText("Default", { exact: true })).toBeVisible();
   await expect(tls.getByText("Make another method the default to turn this one off.")).toBeVisible();
-  await expect(tls.getByRole("button")).toHaveCount(0);
+  // Nothing to turn off here: the only button gets a certificate.
+  await expect(tls.getByRole("button")).toHaveText(["Get a TLS certificate"]);
   // The fixture keeps REALITY on next to the TLS default (the 443 replacement
   // rule is covered by unit tests); it can become the default but is never
   // offered as a second enable.

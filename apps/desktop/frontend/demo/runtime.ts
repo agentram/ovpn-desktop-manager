@@ -1,7 +1,7 @@
 import catalogData from "./catalog.json";
 import qr from "./qr.png";
 import type { Server, User } from "../src/api";
-import type { Action, ActionRequest, Job, Plan, ProgressEvent, Result, Route, ServerLive, UserLive } from "../src/desk/api";
+import type { Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Route, ServerLive, UserLive } from "../src/desk/api";
 
 // Stands in for the worker in the browser demo. It answers the calls Desk makes with
 // made-up servers and users, keeps the changes in memory and forgets them on reload.
@@ -18,6 +18,11 @@ const XHTTP = "vless-xhttp-vlessenc";
 // The test code opens a page of the project site that says what a real one does.
 const LINK = "https://agentram.github.io/xraykeeper/demo/code/";
 const iso = (ms: number) => new Date(ms).toISOString();
+
+// Settings that this demo saved per server, and the contact for people with a subscription.
+const saved: Record<string, Record<string, string>> = { frankfurt: { TELEGRAM_BOT_TOKEN: "set", TELEGRAM_OWNER_USER_ID: "100200300" } };
+const waiting: Record<string, string[]> = {};
+let info = { support_url: "https://t.me/example", profile_page_url: "", announce: "Sunday 03:00 UTC: short maintenance" };
 
 interface Person {
   username: string;
@@ -343,9 +348,38 @@ function apply(request: ActionRequest, plan: Plan): Result {
     case "server.set-country":
       if (server) servers = servers.map((row) => row === server ? { ...row, country: /^[a-z]{2}$/i.test(profile) ? profile.toUpperCase() : "" } : row);
       return { text: "country saved" };
+    case "server.settings": {
+      const rows = Object.entries(saved[server?.id ?? ""] ?? {}).map(([key, value]) => `  XRAYKEEPER_${key}=${value}`);
+      const pending = waiting[server?.id ?? ""] ?? [];
+      return {
+        text: [`settings of ${server?.name}:`, ...rows, rows.length ? "  everything else has its default value" : "  all have their default values",
+          ...(pending.length ? [`changed after the last deploy: ${pending.map((key) => `XRAYKEEPER_${key}`).join(", ")}; apply with \`xraykeeper deploy ${server?.name}\``] : [])].join("\n"),
+      };
+    }
+    case "server.set-settings": {
+      if (!server) return { text: "" };
+      const values = (saved[server.id] ??= {});
+      for (const [key, value] of request.arguments.slice(1).map((item) => item.split("="))) {
+        if (value) values[key] = value;
+        else delete values[key];
+        waiting[server.id] = [...new Set([...(waiting[server.id] ?? []), key])];
+      }
+      servers = servers.map((row) => row === server ? { ...row, deploy: "pending" } : row);
+      return { text: `saved; apply with \`xraykeeper deploy ${server.name}\`` };
+    }
+    case "server.take-over":
+      return { text: `${server?.name} accepts changes from this computer already` };
+    case "server.certificate":
+      return { text: `${server?.name} has a certificate for ${server?.name}.example.com, valid until ${iso(Date.now() + 71 * DAY).slice(0, 10)}. The server renews it from ${iso(Date.now() + 41 * DAY).slice(0, 10)}.` };
+    case "subscription.info":
+      return { data: info, text: "" };
+    case "subscription.set-info":
+      info = { support_url: values["support-url"] ?? "", profile_page_url: values["web-page-url"] ?? "", announce: values.announce ?? "" };
+      return { data: info, text: "Apps show it after they refresh the subscription." };
     case "deploy":
     case "server.init":
     case "server.ha-apply":
+      for (const target of plan.targets) delete waiting[target.id];
       servers = servers.map((row) => plan.targets.some((target) => target.id === row.id)
         ? { ...row, deploy: "current", lastDeployAt: iso(Date.now()), subscription: "published" }
         : row);
@@ -389,6 +423,23 @@ function apply(request: ActionRequest, plan: Plan): Result {
   }
 }
 
+// Copies of the workspace: made at once, and never written anywhere.
+const copy: CopyStatus = {
+  settings: { folder: "/Volumes/Backup/XrayKeeper", every: "weekly", keep: 10, withKeys: false },
+  remembered: true, folderMissing: false, running: false, due: false, deliveryHeld: false,
+  lastUnknown: false, settingsUnreadable: false, oldPassword: false, restoring: false,
+  lastAt: iso(Date.now() - 2.2 * DAY), lastFileAt: iso(Date.now() - 2.2 * DAY),
+};
+const copyFile = (at: number) =>
+  `${copy.settings.folder}/xraykeeper-7c1f20-${iso(at).slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}.xkcopy`;
+copy.lastFile = copyFile(Date.parse(copy.lastAt!));
+
+function makeCopy(input: { settings: CopyStatus["settings"]; password: string; remember: boolean }): CopyResult {
+  Object.assign(copy, { settings: input.settings, remembered: input.remember || (copy.remembered && !input.password) });
+  Object.assign(copy, { lastAt: iso(Date.now()), lastFileAt: iso(Date.now()), lastFile: copyFile(Date.now()), due: false });
+  return { file: copy.lastFile, size: "184 KB", servers: servers.length, users: people.length, missing: [], warnings: [], keychainFailed: false, oldPassword: false };
+}
+
 const observer = () => ({
   running: true, owner: "desk", sessionId: "demo", policies: [], tools: [{ engine: "xray", version: "26.6.27", configured: true }],
   jobs: [], latest: [], history: [], retainedSamples: 0, historyLimit: 5000,
@@ -427,9 +478,18 @@ function answer(method: string, args: any[]): unknown {
       return job(run);
     }
     case "OperationResult": return results.get(args[0]) ?? { text: "Demo: this operation finished before the page opened." };
+    case "CopyStatus": return copy;
+    case "CopyKeychain": return true;
+    case "CopyConfigure": copy.settings = args[0]; return null;
+    case "CopyForget": copy.remembered = false; copy.settings.every = "off"; return null;
+    case "CopyMake": return makeCopy(args[0]);
+    case "CopyChooseFolder": return "/Volumes/Backup/XrayKeeper";
     default: return null;
   }
 }
+
+/** The demo restores nothing, so nothing keeps it from closing. */
+export const Events = { On: (_name: string, _callback: () => void) => () => {} };
 
 export const Call = {
   async ByName(name: string, ...args: unknown[]) {

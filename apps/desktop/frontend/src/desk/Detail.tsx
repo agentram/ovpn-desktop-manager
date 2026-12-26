@@ -119,7 +119,7 @@ export function Detail({
   const primary = user
     ? ["user.link", "user.probe"]
     : server?.role === "proxy" ? ["doctor", "server.ha-apply"] : ["doctor"];
-  const maintenance = server?.role === "proxy" ? ["deploy"] : server ? ["deploy", "server.set-xray-version"] : [];
+  const maintenance = server?.role === "proxy" ? ["deploy", "server.settings"] : server ? ["deploy", "server.set-xray-version", "server.settings"] : [];
   const advancedActions = contextualActions(catalog, user, server).filter(
     (action) => !primary.includes(action.id) && !maintenance.includes(action.id),
   );

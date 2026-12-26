@@ -37,6 +37,9 @@ func TestMain(m *testing.M) {
 		os.Exit(code)
 	}
 	if helper := os.Getenv("XRAYKEEPER_DESKTOP_WORKER_TEST"); helper != "" {
+		if helper == "command" {
+			os.Exit(runTestCommand())
+		}
 		if helper == "child" {
 			listener, err := net.Listen("tcp", "127.0.0.1:0")
 			if err != nil || os.WriteFile(os.Getenv("XRAYKEEPER_DESKTOP_CHILD_STATE"), []byte(listener.Addr().String()), 0o600) != nil {
