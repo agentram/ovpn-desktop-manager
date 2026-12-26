@@ -4,7 +4,7 @@ import type { Server, User } from "../api";
 import { desk } from "./api";
 import type { Job } from "./api";
 import { ServerWizard } from "./ServerWizard";
-import { activityCopy, uiCopy, operatorCopy, actionName, errorMessage, messages, subscriptionsCopy, usersCopy } from "./strings";
+import { activityCopy, copiesCopy, fill, uiCopy, operatorCopy, actionName, errorMessage, messages, subscriptionsCopy, usersCopy } from "./strings";
 import { Subscriptions } from "./Subscriptions";
 import { shareMode } from "./subscriptionModel";
 import { actionValues, diagnosticCode } from "./operator";
@@ -19,10 +19,16 @@ import type { Selection } from "./ActionDialog";
 import { Activity } from "./Activity";
 import { Detail } from "./Detail";
 import { Overview } from "./Overview";
+import type { Notice } from "./Overview";
 import { shareDefaults } from "./usersModel";
 import { Servers } from "./Servers";
 import { Users } from "./Users";
 import { useWorkspace } from "./useWorkspace";
+import { CopyDialog } from "./CopyDialog";
+import { copyAge, copyNotice } from "./copyModel";
+import { HeldSubscriptions } from "./HeldSubscriptions";
+import { RestoreDialog } from "./RestoreDialog";
+import { useCopies } from "./useCopies";
 import { CommandPalette } from "./CommandPalette";
 import type { Screen } from "./CommandPalette";
 import { Icon } from "./Icons";
@@ -49,6 +55,8 @@ export function App() {
   const [serverWizard, setServerWizard] = useState(false);
   const [settings, setSettings] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [detail, setDetail] = useState<{ user?: User; server?: Server } | null>(
@@ -61,6 +69,10 @@ export function App() {
     refresh, refreshJobs, refreshSnapshot, refreshHistory, refreshAll,
     retry, onJobChange,
   } = useWorkspace();
+  const { status: copyStatus, refresh: refreshCopies } = useCopies(
+    `${servers.length}/${jobs.filter((job) => job.finishedAt).map((job) => job.id + job.finishedAt).join()}`,
+  );
+  const held = copyStatus?.deliveryHeld === true;
   // Operations an open panel shows: their end is reported there, not as a notification.
   const panelJobs = useRef(new PanelJobs());
   const panelHost = useMemo<PanelHost>(() => ({
@@ -115,9 +127,7 @@ export function App() {
       return;
     }
     const action = catalog.find((action) => action.id === id);
-    if (!action) return;
-    setDetail(null);
-    setSelection({ action, values: actionValues(action, values), arguments: args });
+    if (action) onAction({ action, values, arguments: args });
   }
   async function configure(enabled: boolean) {
     setError(null);
@@ -141,11 +151,42 @@ export function App() {
       setError(error);
     }
   }
-  function onAction(value: Selection) {
+  function openCopies() {
+    setSettings(false);
+    setDetail(null);
+    setSelection(null);
+    setCopyOpen(true);
+  }
+  function onAction(value: Selection, compared = false) {
     setDetail(null);
     setSettings(false);
+    // After a restore the person first compares the list of users; the button is there.
+    if (held && value.action.id === "subscription.sync" && !compared) {
+      setSelection(null);
+      setView("users");
+      return;
+    }
     setSelection({ ...value, values: actionValues(value.action, value.values) });
   }
+  const cc = copiesCopy(language);
+  const canRestore = copyStatus !== null && !servers.length && !users.length;
+  const syncAction = catalog.find((action) => action.id === "subscription.sync");
+  const notice = copyNotice(copyStatus, servers.length);
+  const notices: Notice[] = [
+    ...(held ? [{ id: "held", tone: "warn", title: cc.heldTitle, text: cc.heldShort, label: cc.heldOpen, run: () => setView("users") }] : []),
+    ...(notice ? [{
+      id: "copy",
+      tone: "warn",
+      title: notice === "never" ? cc.noticeNever
+        : notice === "old" ? fill(cc.noticeOld, { age: copyAge(copyStatus!.lastAt, language) })
+        : notice === "folderAway" ? cc.noticeFolderAway : cc.noticeFailed,
+      text: notice === "never" ? cc.noticeNeverDetail
+        : notice === "old" ? cc.noticeOldDetail
+        : notice === "folderAway" ? cc.folderMissingAuto : cc.failedNext,
+      label: notice === "never" || notice === "old" ? cc.noticeOpen : cc.noticeLook,
+      run: openCopies,
+    }] : []),
+  ];
   const visibleSnapshot = "telemetry" in readErrors ? { ...snapshot, running: false } : snapshot;
   const isQuickActionAvailable = (id: string) =>
     catalog.some((action) => action.id === id) &&
@@ -305,6 +346,8 @@ export function App() {
               users={users}
               snapshot={visibleSnapshot}
               jobs={jobs}
+              notices={notices}
+              onRestore={canRestore ? () => setRestoreOpen(true) : undefined}
               monitor={monitorBanner}
               quickActions={
                 <QuickActions language={language} isAvailable={isQuickActionAvailable} onChoose={choose} />
@@ -317,6 +360,9 @@ export function App() {
             />
           ) : view === "users" ? (
             <>
+              {held && syncAction && (
+                <HeldSubscriptions language={language} onSend={() => onAction({ action: syncAction }, true)} />
+              )}
               <Subscriptions
                 servers={servers}
                 language={language}
@@ -340,6 +386,7 @@ export function App() {
               canChoose={(id) => catalog.some((action) => action.id === id)}
               onChoose={(id, values, args) => choose(id, values, args)}
               onOpen={(server) => setDetail({ server })}
+              onRestore={canRestore ? () => setRestoreOpen(true) : undefined}
               onAdd={() =>
                 choose("server.add", { "ssh-user": "root", "ssh-identity": "" })
               }
@@ -403,6 +450,7 @@ export function App() {
           jobs={jobs}
           updatesUnavailable={"jobs" in readErrors}
           workerVersion={workerVersion}
+          held={held}
           onReviewDeploy={(server) => choose("deploy", {}, [server])}
           onClose={() => {
             setSelection(null);
@@ -423,8 +471,13 @@ export function App() {
         open={palette}
         actions={catalog}
         language={language}
+        copies={copyStatus !== null}
         onClose={() => setPalette(false)}
         onScreen={(screen: Screen) => {
+          if (screen === "copies") {
+            openCopies();
+            return;
+          }
           if (screen === "settings") {
             setSelection(null);
             setDetail(null);
@@ -448,6 +501,28 @@ export function App() {
           onClose={() => setDetail(null)}
           onStarted={onJobChange}
           panel={panelHost}
+        />
+      )}
+      {copyOpen && copyStatus && (
+        <CopyDialog
+          status={copyStatus}
+          language={language}
+          onClose={() => setCopyOpen(false)}
+          onChanged={refreshCopies}
+        />
+      )}
+      {restoreOpen && (
+        <RestoreDialog
+          language={language}
+          onClose={() => setRestoreOpen(false)}
+          onRestored={() => {
+            refreshAll();
+            void refreshCopies();
+          }}
+          onUsers={() => {
+            setRestoreOpen(false);
+            setView("users");
+          }}
         />
       )}
       <OperationToasts
@@ -496,6 +571,17 @@ export function App() {
               <option value="light">{t.light}</option>
             </select>
           </label>
+          {copyStatus && servers.length > 0 && (
+            <section>
+              <h3>{cc.title}</h3>
+              <p>
+                {copyStatus.lastAt
+                  ? `${cc.last}: ${copyAge(copyStatus.lastAt, language)}`
+                  : cc.never}
+              </p>
+              <button className="button" onClick={openCopies}>{cc.noticeLook}: {cc.title}</button>
+            </section>
+          )}
           <section>
             <h3>{t.tools}</h3>
             <p>{t.toolHint}</p>

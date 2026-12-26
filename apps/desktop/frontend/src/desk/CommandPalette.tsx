@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Action } from "./api";
-import { actionDescription, actionName, messages, uiCopy } from "./strings";
+import { actionDescription, actionName, copiesCopy, messages, uiCopy } from "./strings";
 import type { Language } from "./strings";
 import { commandHelp } from "./operator";
 import { paletteResults } from "./palette";
 import type { PaletteItem } from "./palette";
 import { Icon } from "./Icons";
 
-export type Screen = "overview" | "users" | "servers" | "activity" | "settings";
-const screens: Screen[] = ["overview", "users", "servers", "activity", "settings"];
+export type Screen = "overview" | "users" | "servers" | "activity" | "settings" | "copies";
+const screens: Exclude<Screen, "copies">[] = ["overview", "users", "servers", "activity", "settings"];
 
 type Entry = PaletteItem & { icon: string; run: () => void };
 
@@ -16,6 +16,7 @@ export function CommandPalette({
   open,
   actions,
   language,
+  copies,
   onClose,
   onScreen,
   onAction,
@@ -23,6 +24,8 @@ export function CommandPalette({
   open: boolean;
   actions: Action[];
   language: Language;
+  /** Desk can make copies of the workspace. */
+  copies: boolean;
   onClose: () => void;
   onScreen: (screen: Screen) => void;
   onAction: (action: Action) => void;
@@ -51,6 +54,14 @@ export function CommandPalette({
       icon: screen,
       run: () => onScreen(screen),
     })),
+    ...(copies ? [{
+      id: "screen.copies",
+      label: copiesCopy(language).title,
+      detail: t.goTo,
+      keywords: "workspace export backup password",
+      icon: "settings",
+      run: () => onScreen("copies"),
+    }] : []),
     ...actions.map((action) => ({
       id: action.id,
       label: actionName(action.id, action.title, language),

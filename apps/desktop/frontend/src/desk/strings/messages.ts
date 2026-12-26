@@ -1,3 +1,4 @@
+import { codeTexts } from "./codes.ts";
 import { uiCopy } from "./ui.ts";
 import { operatorCopy } from "./operator.ts";
 import { actionLabels } from "./actions.ts";
@@ -622,9 +623,9 @@ const coreErrors: Record<string, Record<Language, string>> = {
     zh: "登录成功，但无法安装 SSH 密钥。请重试，或在服务商面板中添加您的密钥。",
   },
   SERVER_IN_USE: {
-    en: "Another workspace installed XrayKeeper on this server, and nothing was changed on it. Manage it from the computer that installed it. If this computer has no servers of its own, you can copy the folder ~/.xraykeeper from there instead.",
-    ru: "XrayKeeper на этот сервер установлен с другого компьютера, поэтому на нём ничего не изменено. Управляйте сервером оттуда. Если на этом компьютере нет своих серверов, можно скопировать с того компьютера папку ~/.xraykeeper.",
-    zh: "该服务器上的 XrayKeeper 由另一个工作区安装，未做任何更改。请在安装它的电脑上管理。如果本机没有自己的服务器，也可以从那台电脑复制 ~/.xraykeeper 文件夹。",
+    en: "Another workspace installed XrayKeeper on this server, and nothing was changed on it. Manage it from the computer that installed it. If this computer has no servers of its own, make a copy of the workspace there and restore it here.",
+    ru: "XrayKeeper на этот сервер установлен с другого компьютера, поэтому на нём ничего не изменено. Управляйте сервером оттуда. Если на этом компьютере нет своих серверов, сделайте на том компьютере копию рабочих данных и восстановите её здесь.",
+    zh: "该服务器上的 XrayKeeper 由另一个工作区安装，未做任何更改。请在安装它的电脑上管理。如果本机没有自己的服务器，请在那台电脑上创建工作区副本，然后在此恢复。",
   },
   SSH_HOST_KEY_UNKNOWN: {
     en: "The server key is not confirmed yet. Open Update SSH access, compare the fingerprint with the provider's console and confirm it.",
@@ -655,7 +656,7 @@ export function errorMessage(error: unknown, language: Language): string {
   if (text.includes("HA_BACKENDS_REQUIRED")) return uiCopy(language).noBackends;
   if (text.includes("HA_BACKENDS_INCOMPATIBLE"))
     return uiCopy(language).backendChoiceHint;
-  for (const [code, texts] of Object.entries(coreErrors))
+  for (const [code, texts] of Object.entries({ ...coreErrors, ...codeTexts }))
     if (text.includes(code)) return texts[language];
   if (text.includes("SSH_HOST_UNREACHABLE")) return t.nodeUnavailable;
   if (text.includes("SSH_ACCESS_FAILED")) return t.sshAccessFailed;

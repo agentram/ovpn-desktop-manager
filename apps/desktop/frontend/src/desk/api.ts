@@ -178,6 +178,62 @@ export interface AccessRequest {
   /** The host key that the operator compared. */
   fingerprint: string;
 }
+/** How Desk makes encrypted copies of the workspace. */
+export interface CopySettings {
+  folder: string;
+  every: "off" | "daily" | "weekly" | "monthly";
+  keep: number;
+  withKeys: boolean;
+}
+export interface CopyStatus {
+  settings: CopySettings;
+  /** The password is in the keychain of the system. */
+  remembered: boolean;
+  /** The chosen folder is not there now, for example a drive that is not connected. */
+  folderMissing: boolean;
+  running: boolean;
+  /** The last copy by anybody, also from the terminal; lastFile is the last file of Desk. */
+  lastAt?: string;
+  lastFile?: string;
+  lastFileAt?: string;
+  due: boolean;
+  /** The last automatic copy did not work. */
+  failure?: { code: string; detail?: string; at: string };
+  /** Subscriptions wait until the person compared the list of users after a restore. */
+  deliveryHeld: boolean;
+}
+export interface CopyResult {
+  code?: string;
+  detail?: string;
+  file?: string;
+  size?: string;
+  servers: number;
+  users: number;
+  missing: string[] | null;
+  warnings: string[] | null;
+  keychainFailed: boolean;
+}
+export interface RestoreResult {
+  code?: string;
+  detail?: string;
+  servers: number;
+  users: number;
+  todo: string[] | null;
+  previous?: string;
+  deliveryHeld: boolean;
+}
+export const copies = {
+  status: () => invoke<CopyStatus>("CopyStatus"),
+  keychain: () => invoke<boolean>("CopyKeychain"),
+  configure: (settings: CopySettings) => invoke<void>("CopyConfigure", settings),
+  /** The password goes to the worker once. Without one Desk takes it from the keychain. */
+  make: (settings: CopySettings, password = "", remember = false) =>
+    invoke<CopyResult>("CopyMake", { settings, password, remember }),
+  forget: () => invoke<void>("CopyForget"),
+  chooseFolder: (title: string) => invoke<string>("CopyChooseFolder", title),
+  chooseFile: (title: string) => invoke<string>("CopyChooseFile", title),
+  restore: (file: string, password: string) => invoke<RestoreResult>("WorkspaceRestore", { file, password }),
+};
 export const desk = {
   installAccess: (request: AccessRequest) => invoke<{ identity: string }>("InstallAccess", request),
   catalog: () => invoke<Action[]>("Catalog"),

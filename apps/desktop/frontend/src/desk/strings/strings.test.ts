@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { actionLabels, errorMessage, fill, messages, serverCount, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
+import { actionLabels, codeTexts, copiesCopy, errorMessage, fill, messages, serverCount, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
 import type { Language } from "./index.ts";
 
 const languages: Language[] = ["en", "ru", "zh"];
-const catalogs = { messages, ui: uiCopy, operator: operatorCopy, overview: overviewCopy, users: usersCopy, servers: serversCopy, methods: methodsCopy, subscriptions: subscriptionsCopy, monitoring: monitoringCopy, activity: activityCopy, invitation: invitationCopy };
+const catalogs = { messages, ui: uiCopy, operator: operatorCopy, overview: overviewCopy, users: usersCopy, servers: serversCopy, methods: methodsCopy, subscriptions: subscriptionsCopy, monitoring: monitoringCopy, activity: activityCopy, invitation: invitationCopy, copies: copiesCopy };
 
 for (const [name, catalog] of Object.entries(catalogs)) {
   test(`${name} strings exist in every supported language`, () => {
@@ -42,9 +42,11 @@ test("placeholders are filled and unknown ones stay visible", () => {
   assert.equal(fill("{missing}", {}), "{missing}");
   for (const language of languages) {
     const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-    const en = overviewCopy("en") as Record<string, string>;
-    for (const [key, value] of Object.entries(overviewCopy(language)))
-      assert.deepEqual(placeholders(value), placeholders(en[key]), `${language}.${key}`);
+    for (const [name, catalog] of Object.entries({ overview: overviewCopy, copies: copiesCopy })) {
+      const en = catalog("en") as Record<string, string>;
+      for (const [key, value] of Object.entries(catalog(language)))
+        assert.deepEqual(placeholders(value), placeholders(en[key]), `${language}.${name}.${key}`);
+    }
   }
 });
 
@@ -57,7 +59,7 @@ test("server counts use the plural form of each language", () => {
 });
 
 test("codes of Core have a text of their own in every language", () => {
-  const codes = ["SSH_HOST_UNREACHABLE", "SSH_HOST_KEY_CHANGED", "SSH_HOST_KEY_UNKNOWN", "SSH_ACCESS_FAILED", "SSH_PASSWORD_REFUSED", "SSH_PASSWORD_CHANGE_REQUIRED", "SSH_KEY_INSTALL_FAILED", "SERVER_IN_USE", "SSH_SUDO_REQUIRED", "SERVER_NOT_FOUND", "USER_NOT_FOUND", "SERVER_NOT_READY", "SUBSCRIPTION_USER_NOT_FOUND"];
+  const codes = ["SSH_HOST_UNREACHABLE", "SSH_HOST_KEY_CHANGED", "SSH_HOST_KEY_UNKNOWN", "SSH_ACCESS_FAILED", "SSH_PASSWORD_REFUSED", "SSH_PASSWORD_CHANGE_REQUIRED", "SSH_KEY_INSTALL_FAILED", "SERVER_IN_USE", "SSH_SUDO_REQUIRED", "SERVER_NOT_FOUND", "USER_NOT_FOUND", "SERVER_NOT_READY", "SUBSCRIPTION_USER_NOT_FOUND", ...Object.keys(codeTexts)];
   for (const language of languages) {
     const texts = codes.map((code) => errorMessage(new Error(code), language));
     assert.ok(!texts.includes(messages(language).operationError), language);

@@ -1,7 +1,7 @@
 import { usePanelJobs } from "./usePanelJobs";
 import type { PanelHost } from "./panelJobs";
 import { useEffect, useRef, useState } from "react";
-import { uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy, invitationCopy } from "./strings";
+import { uiCopy, copiesCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy, invitationCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
 import type { Server, User } from "../api";
@@ -33,6 +33,7 @@ export function ActionDialog({
   onCheck,
   updatesUnavailable,
   workerVersion,
+  held = false,
   onReviewDeploy,
   log,
   panel,
@@ -51,6 +52,8 @@ export function ActionDialog({
   onCheck?: (username: string, server: string, profile: string) => void;
   updatesUnavailable: boolean;
   workerVersion: string;
+  /** Subscriptions wait after a restore; a deploy of their server sends them too. */
+  held?: boolean;
   onReviewDeploy: (server: string) => void;
   /** The progress Desk observed for a job, by job id. */
   log?: (id: string) => LogEntry[] | undefined;
@@ -115,6 +118,8 @@ export function ActionDialog({
   const preview = commandPreview(action, previewValues, args);
   const stages = maintenanceStages(action.id, language);
   const separateDeploy = requiresSeparateDeploy(action.id);
+  const sendsHeld = held && ["deploy", "server.init", "server.ha-apply", "update.apply"].includes(action.id) &&
+    servers.some((server) => server.delivery && (plan ? plan.targets.some((target) => target.name === server.name) : server === selectedServer));
   const u = usersCopy(language);
   const creating = ["user.add", "user.subscription.create"].includes(action.id);
   const terminal = job && !activeOperation(job);
@@ -657,6 +662,7 @@ export function ActionDialog({
         <>
           <div className="desk-form">
             {action.id !== "server.set-xray-version" && <p>{t.reviewHint}</p>}
+            {sendsHeld && <p className="desk-alert warn">{copiesCopy(language).heldDeploy}</p>}
             {plan.stopOnFailure && <p>{uiCopy(language).haApplyHint}</p>}
             {["user.add", "user.subscription.create"].includes(action.id) && !Number(values["quota-bytes"]) && (
               <p>

@@ -1,7 +1,7 @@
 import catalogData from "./catalog.json";
 import qr from "./qr.png";
 import type { Server, User } from "../src/api";
-import type { Action, ActionRequest, Job, Plan, ProgressEvent, Result, Route, ServerLive, UserLive } from "../src/desk/api";
+import type { Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Route, ServerLive, UserLive } from "../src/desk/api";
 
 // Stands in for the worker in the browser demo. It answers the calls Desk makes with
 // made-up servers and users, keeps the changes in memory and forgets them on reload.
@@ -389,6 +389,22 @@ function apply(request: ActionRequest, plan: Plan): Result {
   }
 }
 
+// Copies of the workspace: made at once, and never written anywhere.
+const copy: CopyStatus = {
+  settings: { folder: "/Volumes/Backup/XrayKeeper", every: "weekly", keep: 10, withKeys: false },
+  remembered: true, folderMissing: false, running: false, due: false, deliveryHeld: false,
+  lastAt: iso(Date.now() - 2.2 * DAY), lastFileAt: iso(Date.now() - 2.2 * DAY),
+};
+const copyFile = (at: number) =>
+  `${copy.settings.folder}/xraykeeper-7c1f20-${iso(at).slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}.xkcopy`;
+copy.lastFile = copyFile(Date.parse(copy.lastAt!));
+
+function makeCopy(input: { settings: CopyStatus["settings"]; password: string; remember: boolean }): CopyResult {
+  Object.assign(copy, { settings: input.settings, remembered: input.remember || (copy.remembered && !input.password) });
+  Object.assign(copy, { lastAt: iso(Date.now()), lastFileAt: iso(Date.now()), lastFile: copyFile(Date.now()), due: false });
+  return { file: copy.lastFile, size: "184 KB", servers: servers.length, users: people.length, missing: [], warnings: [], keychainFailed: false };
+}
+
 const observer = () => ({
   running: true, owner: "desk", sessionId: "demo", policies: [], tools: [{ engine: "xray", version: "26.6.27", configured: true }],
   jobs: [], latest: [], history: [], retainedSamples: 0, historyLimit: 5000,
@@ -427,6 +443,12 @@ function answer(method: string, args: any[]): unknown {
       return job(run);
     }
     case "OperationResult": return results.get(args[0]) ?? { text: "Demo: this operation finished before the page opened." };
+    case "CopyStatus": return copy;
+    case "CopyKeychain": return true;
+    case "CopyConfigure": copy.settings = args[0]; return null;
+    case "CopyForget": copy.remembered = false; copy.settings.every = "off"; return null;
+    case "CopyMake": return makeCopy(args[0]);
+    case "CopyChooseFolder": return "/Volumes/Backup/XrayKeeper";
     default: return null;
   }
 }

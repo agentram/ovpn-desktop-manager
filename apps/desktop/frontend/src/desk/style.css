@@ -2467,3 +2467,133 @@ progress[data-level="warn"] {
   color: var(--secondary);
   font-size: 12px;
 }
+
+/* Copies of the workspace */
+.desk-alert.warn {
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
+}
+.desk-alert.ok {
+  border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line));
+}
+.desk-copy .desk-alert,
+.desk-dialog .desk-form > .desk-alert {
+  margin-bottom: 0;
+}
+.desk-alert ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.desk-alert p + p,
+.desk-alert p + details {
+  margin-top: 6px;
+}
+.desk-form small {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.desk-form small.desk-field-problem {
+  color: var(--danger);
+}
+.desk-check-hint {
+  display: block;
+  margin: 5px 0 0 26px;
+}
+.desk-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: end;
+}
+.desk-path small {
+  grid-column: 1 / -1;
+}
+.desk-copy-state {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+}
+.desk-copy-state > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+}
+.desk-copy-state dt {
+  color: var(--secondary);
+}
+.desk-copy-state dd {
+  margin: 0;
+}
+.desk-copy-state code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.desk-copy-now {
+  align-self: flex-start;
+}
+.desk-copy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.desk-copy-todo {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.desk-first-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+.desk-first-step small {
+  flex-basis: 100%;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.desk-held {
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+}
+.desk-held h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 16px;
+}
+.desk-held > p {
+  margin: 6px 0 14px;
+  max-width: 80ch;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.desk-held > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.desk-held .desk-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+}
+@media (max-width: 540px) {
+  .desk-copy-state > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

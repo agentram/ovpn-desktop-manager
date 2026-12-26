@@ -33,11 +33,16 @@ export function Empty({
   body,
   action,
   onAction,
+  other,
+  onOther,
 }: {
   title: string;
   body: string;
   action?: string;
   onAction?: () => void;
+  /** A second way on, less prominent. */
+  other?: string;
+  onOther?: () => void;
 }) {
   return (
     <section className="panel desk-empty">
@@ -49,6 +54,7 @@ export function Empty({
           {action}
         </button>
       )}
+      {onOther && <button className="button" onClick={onOther}>{other}</button>}
     </section>
   );
 }
