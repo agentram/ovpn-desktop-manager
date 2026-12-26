@@ -48,7 +48,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const mustCompare = deploys !== null && (asksToCompare(error) || (held !== "no" && sendsSubscriptions(deploys, targets, servers)));
   const effect = action && before.profiles && after.profiles ? profileEffect(before.profiles, was, after.profiles, will) : null;
   const newDefault = action && action.action === "server.profile.switch" && !state!.primary;
-  const looksForCertificate = state?.notes.includes("needsCertificate") && server?.role !== "proxy";
+  const looksForCertificate = state?.notes.includes("needsCertificate");
   const missingCertificate = step === "certificate" && code.startsWith("CERTIFICATE_");
   const warnings = profileWarnings(saved);
   const notes = portNotes(saved);

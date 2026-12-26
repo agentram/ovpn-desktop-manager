@@ -36,14 +36,14 @@ export function ServerCertificate({ language, servers, server: chosen, profile: 
     // A connection method waits for this certificate.
     if (waiting) onNext("server.profile.enable", name, waiting);
     else if (next === "switch") onNext("server.profile.switch", name, TLS);
-    else if (next) onNext({ init: "server.init", deploy: "deploy", restart: "restart" }[next], name);
+    else if (next) onNext({ init: server?.role === "proxy" ? "server.ha-apply" : "server.init", deploy: "deploy", restart: "restart" }[next], name);
   }
   return (
     <TaskDialog
       title={c.certificateTitle}
       language={language}
       server={name}
-      servers={chosen ? undefined : servers.filter((item) => item.role !== "proxy")}
+      servers={chosen ? undefined : servers}
       onServer={(value) => {
         setName(value);
         setResult(null);

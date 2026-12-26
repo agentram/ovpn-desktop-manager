@@ -24,6 +24,7 @@ export function ProfileChecks({ server, language, panel, onStarted }: {
   const [unread, setUnread] = useState(false);
   const [person, setPerson] = useState("");
   const [checks, setChecks] = useState<ProfileCheck[] | null>(null);
+  const [stopped, setStopped] = useState(false);
   const { run, job, busy, error } = useOperation(panel, onStarted);
   useEffect(() => {
     let alive = true;
@@ -46,6 +47,7 @@ export function ProfileChecks({ server, language, panel, onStarted }: {
   }, [server.id]);
   async function check() {
     setChecks(null);
+    setStopped(false);
     // One method that does not work fails the operation, and then only its text has the report.
     const result = await run({ action: "user.probe", values: { server: server.name, username: person, "all-profiles": "true", json: "true" }, arguments: [] });
     if (result) setChecks(profileChecks(result.text));
@@ -66,7 +68,11 @@ export function ProfileChecks({ server, language, panel, onStarted }: {
             </select>
           </label>
           {busy ? (
-            <button type="button" className="button" disabled={!job} onClick={() => job && void desk.cancel(job.id).catch(() => {})}>{c.checkStop}</button>
+            <button type="button" className="button" disabled={!job || stopped} onClick={() => {
+              if (!job) return;
+              setStopped(true);
+              void desk.cancel(job.id).catch(() => setStopped(false));
+            }}>{c.checkStop}</button>
           ) : (
             <button type="button" className="button" onClick={() => void check()}>{c.checkRun}</button>
           )}
@@ -77,7 +83,7 @@ export function ProfileChecks({ server, language, panel, onStarted }: {
         {busy && job && <OperationProgress job={job} entries={undefined} language={language} />}
         {!busy && shown && <ProfileCheckTable checks={shown} language={language} />}
         {!busy && error !== null && !shown && (
-          <p className="desk-alert warn">{job?.state === "cancelled" ? c.checkStopped : errorMessage(error, language)}</p>
+          <p className="desk-alert warn">{stopped ? c.checkStopped : errorMessage(error, language)}</p>
         )}
       </div>
     </section>

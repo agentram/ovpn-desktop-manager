@@ -51,7 +51,7 @@ async function answers(page: Page, prepared: Record<string, Answer[]>) {
       case "main.DeskService.OperationCancel": {
         const found = jobs.get(call.args[0]);
         if (!found) return route.fallback();
-        found.job = { ...found.job, state: "cancelled", finishedAt: at, steps: found.job.steps.map((step) => ({ ...step, state: "cancelled" })) };
+        found.job = { ...found.job, state: "failed", code: "APPLY_UNVERIFIED", finishedAt: at, steps: found.job.steps.map((step) => ({ ...step, state: "recovery_required", code: "APPLY_UNVERIFIED" })) };
         return route.fulfill({ json: null });
       }
       case "main.DeskService.OperationList": {

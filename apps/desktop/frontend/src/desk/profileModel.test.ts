@@ -98,6 +98,7 @@ test("Hysteria2 names the certificate and the port that are missing", () => {
   // The certificate of the TLS profile serves both.
   assert.deepEqual(byProfile(server({ primaryProfile: TLS, profiles: [TLS] }))[HYSTERIA2].notes, ["needsPort"]);
   assert.deepEqual(byProfile(server({ role: "proxy" }))[HYSTERIA2].blocked, ["notOnEntry"]);
+  assert.deepEqual(byProfile(server({ role: "proxy" }))[TLS].notes, ["needsCertificate"]);
 });
 
 test("XHTTP + TLS lives next to TLS", () => {

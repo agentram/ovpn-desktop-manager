@@ -57,7 +57,7 @@ export function ConnectionMethods({
   /** The dialog that brings what is missing, or that renews what is there. */
   function help(state: MethodState): [string, string] | null {
     if (state.blocked.includes("needsDomain")) return ["server.set-domain", c.setDomain];
-    if (server.role !== "proxy" && (state.notes.includes("needsCertificate") || state === certified))
+    if (state.notes.includes("needsCertificate") || state === certified)
       return ["server.certificate", serverTasksCopy(language).certificateOffer];
     return null;
   }
