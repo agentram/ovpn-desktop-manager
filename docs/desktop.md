@@ -62,16 +62,19 @@ Open a server to see its **Connection methods**. Several can be on at once: when
 
 To turn a method on or off, or to make it the default:
 
-1. Select **Turn on**, **Turn off** or **Make default**. Desk shows which links keep working and which stop. TLS and REALITY share a port, so one takes the place of the other.
+1. Select **Turn on**, **Turn off** or **Make default**. Desk compares the saved methods with the ones that the server runs and shows which links stop, which ports must be open and what else the deploy brings. Changes that were saved earlier are part of it. TLS and REALITY share a port, so one takes the place of the other.
 2. Confirm. Desk looks for the certificate when the method needs one, saves the change and applies it to the server. Connections can break for a moment.
 3. If the certificate is missing, nothing is changed. Select **Get a TLS certificate**, and Desk comes back to the method.
-4. If the server does not take the change, select **Try again** or **Take the change back**.
+4. If the server reports that its firewall blocks the port, Desk stops before the deploy. Open the port, then select **Apply**.
+5. If the server does not take the change, select **Try again** or **Take the change back**. Desk applies the former methods again, unless every server has returned to them already.
+
+XHTTP + REALITY, XHTTP + TLS and Hysteria2 are new. After you turn on one of them, XrayKeeper before 2.3.0 and older versions of Desk cannot open the workspace, also when you turn it off later. Hysteria2 also needs Xray 26.12.22 or later: Desk offers to update the server.
 
 Desk names the port to open. Open it in the firewall of the server and in the panel of the provider. Then send people a new link; apps with a subscription get the method by themselves. XrayKeeper Tunnel for Android supports XHTTP + REALITY, XHTTP + TLS and Hysteria2 from 0.7.0.
 
 The default method cannot be turned off: make another one the default first. An entry server cannot use Encrypted XHTTP and Hysteria2.
 
-**Which method works best from here?** checks all methods that are on, one after another, as the person you choose. It shows which work, the delay and the speed, the best first. It uses about 10 MB of this person's traffic for each method. The result is for the network of your computer.
+**Which method works best from here?** checks all methods that are on, one after another, as the person you choose, and shows how much quota this person has left. It shows which work, the delay and the speed, the best first. It uses about 10 MB of this person's traffic for each method. The result is for the network of your computer.
 
 **Get a TLS certificate** asks Let's Encrypt for a free certificate. You must accept the terms of Let's Encrypt first, and the domain becomes visible in public lists of certificates. The domain must lead to the server. The server renews the certificate by itself and needs port 80 for it.
 

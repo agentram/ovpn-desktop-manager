@@ -1,3 +1,6 @@
+import type { ProfileReason } from "../../api";
+import { profileName } from "./messages.ts";
+import { fill } from "./overview.ts";
 import type { Language } from "./messages.ts";
 const en = {
   title: "Connection methods",
@@ -10,6 +13,7 @@ const en = {
   makePrimary: "Make default",
   replace443: "Use instead of {name}",
   pending: "Saved changes are not applied yet.",
+  unknownRuns: "Desk does not know which methods the server uses now. Apply the saved ones to be sure.",
   apply: "Apply",
   applyVia: "Apply via {name}",
   unreadable: "Desk could not read the list of connection methods.",
@@ -17,6 +21,7 @@ const en = {
   apps: "Apps: {apps}",
   traffic: "Traffic: {today} today, {total} in total",
   setDomain: "Set the domain",
+  updateServer: "Update the server",
 
   aboutReality: "Start here. It looks like a visit to a large site and needs no domain.",
   aboutTls: "When REALITY is blocked. It uses your own domain with a certificate and takes the place of REALITY.",
@@ -32,12 +37,15 @@ const en = {
   appsHysteria: "XrayKeeper Tunnel for Android from 0.7.0 and those on Xray, sing-box or Mihomo",
 
   needsDomain: "Needs a domain for this server.",
-  needsTLS: "Works only together with TLS. Turn on TLS first.",
+  needsXray: "Needs Xray {needs} or later. This server uses {has}.",
+  needsMethod: "Works only together with {profile}. Turn on {profile} first.",
   notOnEntry: "An entry server cannot use this method.",
-  poolBackendKeepsReality: "Servers in an HA pool keep REALITY on port 443.",
-  deliveryNeedsTLS: "Subscriptions are delivered from this server over TLS.",
-  xhttpNeedsTLS: "XHTTP + TLS needs this method. Turn that one off first.",
+  poolKeeps: "Servers in an HA pool keep {profile} on port 443.",
+  entryStillUses: "{entry} still sends its traffic here over {profile}. Apply {entry} first.",
+  deliveryNeeds: "Subscriptions are delivered from this server over {profile}.",
+  usedBy: "{profile} needs this method. Turn {profile} off first.",
   primaryCannotBeDisabled: "Make another method the default to turn this one off.",
+  lastMethod: "This is the only method of the server.",
   needsCertificate: "Needs a certificate on the server. Desk looks for it before it turns the method on.",
   needsPort: "Needs port {port} open in the firewall of the server and of its provider.",
   noTransportEncryption: "The method itself does not encrypt: HTTPS sites stay protected, the user ID does not.",
@@ -50,6 +58,10 @@ const en = {
   effectKeepsAll: "Links that people have keep working.",
   effectStops: "Links with {name} stop working.",
   effectMoves: "{name} moves from port {from} to {to}, so links with it stop working.",
+  effectUnknown: "Desk does not know which methods the server uses now. After this it uses only {names}, and links with any other method stop working.",
+  effectStarts: "{name} is turned on too: this was saved earlier.",
+  effectOther: "On {server} too, saved changes are applied.",
+  effectTurnsOn: "{name} is turned on.",
   effectDefault: "New links use {name}.",
   effectSubscriptions: "Apps with a subscription get the change when they refresh it. Other people need a new link.",
   effectNewLink: "To use {name}, a person needs a new link. Apps with a subscription get it by themselves.",
@@ -85,7 +97,6 @@ const en = {
   doneSaved: "The change is saved.",
   undone: "The change was taken back. The connection methods are as before.",
   mayDiffer: "The change was taken back only on this computer. The server may still have it, so apply the former methods.",
-  leaveBack: "The server may still have the change, and this window is the easiest way to remove it. Close it once more to leave anyway.",
   undoneOutdated: "The change was taken back on this computer. The server was changed from another computer, so its connection methods can differ from the ones in Desk.",
   portClosed: "Port {port} is closed on the server, so {name} does not work yet. Run this on the server:",
   portPanel: "If the provider has a firewall in its panel, open port {port} there too.",
@@ -133,6 +144,7 @@ const ru: typeof en = {
   makePrimary: "Сделать основным",
   replace443: "Использовать вместо {name}",
   pending: "Сохранённые изменения ещё не применены.",
+  unknownRuns: "Desk не знает, какие способы сейчас на сервере. Чтобы не гадать, примените сохранённые.",
   apply: "Применить",
   applyVia: "Применить через {name}",
   unreadable: "Не удалось прочитать список способов подключения.",
@@ -140,6 +152,7 @@ const ru: typeof en = {
   apps: "Приложения: {apps}",
   traffic: "Трафик: {today} сегодня, {total} всего",
   setDomain: "Указать домен",
+  updateServer: "Обновить сервер",
 
   aboutReality: "Начните с него. Выглядит как посещение крупного сайта, домен не нужен.",
   aboutTls: "Если REALITY блокируют. Использует ваш домен с сертификатом и занимает место REALITY.",
@@ -155,12 +168,15 @@ const ru: typeof en = {
   appsHysteria: "XrayKeeper Tunnel для Android с версии 0.7.0 и другие на Xray, sing-box или Mihomo",
 
   needsDomain: "Нужен домен для этого сервера.",
-  needsTLS: "Работает только вместе с TLS. Сначала включите TLS.",
+  needsXray: "Нужен Xray {needs} или новее. На этом сервере {has}.",
+  needsMethod: "Работает только вместе с {profile}. Сначала включите {profile}.",
   notOnEntry: "На входном сервере этот способ не работает.",
-  poolBackendKeepsReality: "Серверы в пуле HA держат REALITY на порту 443.",
-  deliveryNeedsTLS: "С этого сервера по TLS отдаются подписки.",
-  xhttpNeedsTLS: "Этот способ нужен для XHTTP + TLS. Сначала выключите его.",
+  poolKeeps: "Серверы в пуле HA держат {profile} на порту 443.",
+  entryStillUses: "{entry} ещё отправляет сюда трафик через {profile}. Сначала примените {entry}.",
+  deliveryNeeds: "С этого сервера по {profile} отдаются подписки.",
+  usedBy: "Этот способ нужен для {profile}. Сначала выключите {profile}.",
   primaryCannotBeDisabled: "Чтобы выключить, сделайте основным другой способ.",
+  lastMethod: "Это единственный способ на сервере.",
   needsCertificate: "Нужен сертификат на сервере. Desk проверит его перед включением.",
   needsPort: "Порт {port} должен быть открыт в файрволе сервера и провайдера.",
   noTransportEncryption: "Сам способ не шифрует: сайты по HTTPS защищены, а идентификатор пользователя — нет.",
@@ -173,6 +189,10 @@ const ru: typeof en = {
   effectKeepsAll: "Ссылки, которые есть у людей, продолжат работать.",
   effectStops: "Ссылки с {name} перестанут работать.",
   effectMoves: "{name} переходит с порта {from} на {to}, поэтому ссылки с ним перестанут работать.",
+  effectUnknown: "Desk не знает, какие способы сейчас на сервере. После этого останутся только {names}, а ссылки с другими способами перестанут работать.",
+  effectStarts: "{name} тоже включится: это сохранили раньше.",
+  effectOther: "На {server} тоже применятся сохранённые изменения.",
+  effectTurnsOn: "{name} включится.",
   effectDefault: "Новые ссылки будут с {name}.",
   effectSubscriptions: "Приложения с подпиской получат изменение, когда обновят её. Остальным нужна новая ссылка.",
   effectNewLink: "Чтобы пользоваться {name}, человеку нужна новая ссылка. Приложения с подпиской получат её сами.",
@@ -208,7 +228,6 @@ const ru: typeof en = {
   doneSaved: "Изменение сохранено.",
   undone: "Всё возвращено. Способы подключения такие же, как были.",
   mayDiffer: "Изменение отменено только на этом компьютере. На сервере оно могло остаться, поэтому примените прежние способы.",
-  leaveBack: "На сервере может оставаться изменение, и проще всего убрать его в этом окне. Чтобы всё равно выйти, закройте окно ещё раз.",
   undoneOutdated: "Изменение отменено на этом компьютере. Сервер меняли с другого компьютера, поэтому способы подключения на нём могут отличаться от тех, что в Desk.",
   portClosed: "Порт {port} закрыт на сервере, поэтому {name} пока не работает. Выполните на сервере:",
   portPanel: "Если у провайдера есть файрвол в панели, откройте порт {port} и там.",
@@ -256,6 +275,7 @@ const zh: typeof en = {
   makePrimary: "设为默认",
   replace443: "替换 {name}",
   pending: "已保存的更改尚未应用。",
+  unknownRuns: "Desk 不知道服务器当前使用哪些方式。请应用已保存的方式以确保一致。",
   apply: "应用",
   applyVia: "通过 {name} 应用",
   unreadable: "Desk 无法读取连接方式列表。",
@@ -263,6 +283,7 @@ const zh: typeof en = {
   apps: "应用：{apps}",
   traffic: "流量：今天 {today}，总计 {total}",
   setDomain: "设置域名",
+  updateServer: "更新服务器",
 
   aboutReality: "从这里开始。看起来像访问大型网站，无需域名。",
   aboutTls: "REALITY 被封锁时使用。需要自己的域名和证书，并取代 REALITY。",
@@ -278,12 +299,15 @@ const zh: typeof en = {
   appsHysteria: "Android 版 XrayKeeper Tunnel 0.7.0 及以上，以及基于 Xray、sing-box 或 Mihomo 的应用",
 
   needsDomain: "此服务器需要域名。",
-  needsTLS: "只能与 TLS 一起使用。请先开启 TLS。",
+  needsXray: "需要 Xray {needs} 或更高版本。此服务器使用 {has}。",
+  needsMethod: "只能与 {profile} 一起使用。请先开启 {profile}。",
   notOnEntry: "入口服务器不能使用此方式。",
-  poolBackendKeepsReality: "HA 池中的服务器在 443 端口保持 REALITY。",
-  deliveryNeedsTLS: "此服务器通过 TLS 分发订阅。",
-  xhttpNeedsTLS: "XHTTP + TLS 需要此方式。请先关闭 XHTTP + TLS。",
+  poolKeeps: "HA 池中的服务器在 443 端口保持 {profile}。",
+  entryStillUses: "{entry} 仍通过 {profile} 将流量发送到此处。请先应用 {entry}。",
+  deliveryNeeds: "此服务器通过 {profile} 分发订阅。",
+  usedBy: "{profile} 需要此方式。请先关闭 {profile}。",
   primaryCannotBeDisabled: "先将其他方式设为默认，才能关闭此方式。",
+  lastMethod: "这是服务器唯一的方式。",
   needsCertificate: "服务器上需要证书。Desk 会在开启前检查。",
   needsPort: "需要在服务器和提供商的防火墙中开放端口 {port}。",
   noTransportEncryption: "此方式本身不加密：HTTPS 网站仍受保护，但用户 ID 不受保护。",
@@ -296,6 +320,10 @@ const zh: typeof en = {
   effectKeepsAll: "用户已有的链接继续有效。",
   effectStops: "使用 {name} 的链接将停止工作。",
   effectMoves: "{name} 从端口 {from} 移到 {to}，因此使用它的链接将停止工作。",
+  effectUnknown: "Desk 不知道服务器当前使用哪些方式。之后它只使用 {names}，使用其他方式的链接将停止工作。",
+  effectStarts: "{name} 也会开启：这是之前保存的更改。",
+  effectOther: "{server} 上已保存的更改也会应用。",
+  effectTurnsOn: "{name} 将开启。",
   effectDefault: "新链接使用 {name}。",
   effectSubscriptions: "使用订阅的应用在刷新后获得更改。其他用户需要新链接。",
   effectNewLink: "要使用 {name}，用户需要新链接。使用订阅的应用会自动获得。",
@@ -331,7 +359,6 @@ const zh: typeof en = {
   doneSaved: "更改已保存。",
   undone: "更改已撤销。连接方式与之前相同。",
   mayDiffer: "更改仅在此计算机上撤销。服务器上可能仍有此更改，请应用原来的方式。",
-  leaveBack: "服务器上可能仍有此更改，在此窗口中撤销最简单。如仍要离开，请再次关闭。",
   undoneOutdated: "更改已在此计算机上撤销。服务器曾从另一台计算机更改，因此其连接方式可能与 Desk 中的不同。",
   portClosed: "服务器上的端口 {port} 已关闭，因此 {name} 还不能工作。请在服务器上运行：",
   portPanel: "如果提供商的面板中有防火墙，也请在那里开放端口 {port}。",
@@ -371,4 +398,21 @@ const zh: typeof en = {
 const copy = { en, ru, zh };
 export function methodsCopy(language: Language) {
   return copy[language] ?? en;
+}
+
+const reasons: Record<string, keyof typeof en> = {
+  XRAY_TOO_OLD: "needsXray",
+  ROLE_UNSUPPORTED: "notOnEntry",
+  PROFILE_REQUIRED: "needsMethod",
+  PROFILE_IN_USE: "usedBy",
+  DOMAIN_REQUIRED: "needsDomain",
+  DEFAULT_PROFILE: "primaryCannotBeDisabled",
+  LAST_PROFILE: "lastMethod",
+  DELIVERY_NEEDS_PROFILE: "deliveryNeeds",
+};
+/** Why Core does not allow a change. A reason that is not here keeps the words of Core. */
+export function reasonText(reason: ProfileReason, language: Language): string {
+  const { profile = "", ...params } = reason.params ?? {};
+  const key = reason.code === "ENTRY_NEEDS_PROFILE" ? (params.state === "routed" ? "entryStillUses" : "poolKeeps") : reasons[reason.code];
+  return key ? fill(methodsCopy(language)[key], { ...params, profile: profileName(profile) }) : reason.text;
 }

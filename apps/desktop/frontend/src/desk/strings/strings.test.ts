@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { actionLabels, codeTexts, copiesCopy, errorMessage, fill, messages, serverCount, serverTasksCopy, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
+import { actionLabels, codeTexts, copiesCopy, errorMessage, fill, messages, serverCount, serverTasksCopy, operatorCopy, activityCopy, methodsCopy, reasonText, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
 import type { Language } from "./index.ts";
 
 const languages: Language[] = ["en", "ru", "zh"];
@@ -64,6 +64,20 @@ test("codes of Core have a text of their own in every language", () => {
     const texts = codes.map((code) => errorMessage(new Error(code), language));
     assert.ok(!texts.includes(messages(language).operationError), language);
     assert.equal(new Set(texts).size, codes.length, language);
+  }
+});
+
+test("a reason of Core against a method is said in every language", () => {
+  const reason = (code: string, params: Record<string, string>) => ({ code, params, blocks: true, text: "words of Core" });
+  for (const language of languages) {
+    const texts = [
+      reason("XRAY_TOO_OLD", { needs: "26.12.22", has: "26.6.27" }), reason("PROFILE_REQUIRED", { profile: "vless-tcp-tls-selfsni-web" }),
+      reason("PROFILE_IN_USE", { profile: "vless-xhttp-tls" }), reason("ENTRY_NEEDS_PROFILE", { profile: "vless-reality-tcp-vision", entry: "entry", state: "attached" }),
+      reason("ENTRY_NEEDS_PROFILE", { profile: "vless-reality-tcp-vision", entry: "entry", state: "routed" }), reason("DELIVERY_NEEDS_PROFILE", { profile: "vless-tcp-tls-selfsni-web" }),
+      reason("ROLE_UNSUPPORTED", { role: "proxy" }), reason("DOMAIN_REQUIRED", {}), reason("DEFAULT_PROFILE", {}), reason("LAST_PROFILE", {}),
+    ].map((item) => reasonText(item, language));
+    assert.ok(texts.every((text) => text !== "words of Core" && !/[{}]|vless/.test(text)), `${language}: ${texts.join(" | ")}`);
+    assert.equal(reasonText(reason("LATER_REASON", {}), language), "words of Core");
   }
 });
 

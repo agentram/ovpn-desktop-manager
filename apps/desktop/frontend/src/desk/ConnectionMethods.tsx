@@ -1,10 +1,10 @@
 import type { Server } from "../api";
 import type { Snapshot } from "./api";
 import type { Language } from "./strings";
-import { fill, methodsCopy, profileName, serversCopy, serverTasksCopy } from "./strings";
+import { fill, methodsCopy, profileName, reasonText, serversCopy, serverTasksCopy } from "./strings";
 import { bytes } from "./model";
 import { profileUsage } from "./overviewModel";
-import { ENCRYPTED_XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS, methodStates, portOf } from "./profileModel";
+import { ENCRYPTED_XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS, isBlocked, methodStates, portOf, runningProfiles } from "./profileModel";
 import type { CoreProfile, MethodAction, MethodState } from "./profileModel";
 import { cardAction } from "./serversModel";
 import { useProfiles } from "./useProfiles";
@@ -41,9 +41,11 @@ export function ConnectionMethods({
   const sc = serversCopy(language);
   const { profiles, failed } = useProfiles(server.profiles);
   // What people use now comes first.
-  const states = methodStates(server, servers, profiles ?? [])
+  const states = methodStates(server, profiles ?? [])
     .sort((a, b) => Number(b.primary) - Number(a.primary) || Number(b.enabled) - Number(a.enabled));
-  const apply = cardAction(server, servers);
+  // Without a way to know what the server runs, only a deploy makes it sure.
+  const unknown = runningProfiles(server) === null;
+  const apply = cardAction(unknown ? { ...server, deploy: "pending" } : server, servers);
   const usage = profileUsage([server], snapshot)?.rows ?? [];
   const label = (action: MethodAction) =>
     action.kind === "enable"
@@ -56,7 +58,8 @@ export function ConnectionMethods({
   const certified = states.find((state) => state.enabled && state.profile.certificate);
   /** The dialog that brings what is missing, or that renews what is there. */
   function help(state: MethodState): [string, string] | null {
-    if (state.blocked.includes("needsDomain")) return ["server.set-domain", c.setDomain];
+    if (isBlocked(state, "XRAY_TOO_OLD")) return ["update.apply", c.updateServer];
+    if (isBlocked(state, "DOMAIN_REQUIRED")) return ["server.set-domain", c.setDomain];
     if (state.notes.includes("needsCertificate") || state === certified)
       return ["server.certificate", serverTasksCopy(language).certificateOffer];
     return null;
@@ -67,9 +70,9 @@ export function ConnectionMethods({
         <h3 id="desk-methods-title">{c.title}</h3>
         <small>{c.hint}</small>
       </div>
-      {server.deploy === "pending" && (
+      {(unknown || server.deploy === "pending") && (
         <div className="desk-alert desk-methods-pending" role="status">
-          <p>{c.pending}</p>
+          <p>{unknown ? c.unknownRuns : c.pending}</p>
           {apply?.id && canChoose(apply.id) && (
             <button className="button primary" onClick={() => onChoose(apply.id!, { server: apply.target })}>
               {apply.via?.kind === "through"
@@ -107,8 +110,8 @@ export function ConnectionMethods({
                 <p>{fill(c.traffic, { today: bytes(used.today), total: bytes(used.total) })}</p>
               )}
               {state.blocked.map((reason) => (
-                <p key={reason} className="desk-method-blocked">
-                  {c[reason]}
+                <p key={reason.code} className="desk-method-blocked">
+                  {reasonText(reason, language)}
                 </p>
               ))}
               {state.notes.map((note) => (

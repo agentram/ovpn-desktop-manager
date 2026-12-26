@@ -1,4 +1,4 @@
-import type { Server } from "../api";
+import type { DeployedProfile, ProfileReason, Server } from "../api";
 
 export const REALITY = "vless-reality-tcp-vision";
 export const TLS = "vless-tcp-tls-selfsni-web";
@@ -18,23 +18,9 @@ export interface CoreProfile {
   network: string;
   /** It needs a domain with a certificate. */
   certificate: boolean;
-  /** Programs before this release refuse a workspace with the profile. */
-  release?: string;
 }
 
 const PORT_443 = new Set([REALITY, TLS]);
-/** Core refuses these on an HA entry server. */
-const NOT_ON_ENTRY = new Set([HYSTERIA2, ENCRYPTED_XHTTP]);
-
-/** Why an action is not offered. Shown next to the method. */
-export type MethodBlock =
-  | "needsDomain"
-  | "needsTLS"
-  | "notOnEntry"
-  | "poolBackendKeepsReality"
-  | "deliveryNeedsTLS"
-  | "xhttpNeedsTLS"
-  | "primaryCannotBeDisabled";
 
 /** What else a method needs, or what a person should know before turning it on. */
 export type MethodNote = "needsCertificate" | "needsPort" | "noTransportEncryption";
@@ -50,12 +36,15 @@ export interface MethodState {
   enabled: boolean;
   primary: boolean;
   actions: MethodAction[];
-  blocked: MethodBlock[];
+  /** Why an action is not offered. Shown next to the method. */
+  blocked: ProfileReason[];
   notes: MethodNote[];
+  /** Programs before this release refuse a workspace with the method. */
+  release?: string;
 }
 
 /** The public port as people write it for a firewall: "443/udp". */
-export const portOf = (profile: CoreProfile) => `${profile.port}/${profile.network}`;
+export const portOf = (profile: { port: number; network: string }) => `${profile.port}/${profile.network}`;
 
 /** Whether a server is an enabled backend of an HA entry server. */
 export function isPoolBackend(server: Server, servers: Server[]): boolean {
@@ -66,57 +55,50 @@ export function isPoolBackend(server: Server, servers: Server[]): boolean {
   );
 }
 
-/**
- * What the operator may do with each connection method of a server, following
- * Core's rules: REALITY and TLS share port 443 and replace each other; the
- * primary method cannot be disabled; some methods need a domain with a
- * certificate; HA backends keep REALITY; a subscription delivery server keeps TLS.
- */
-export function methodStates(server: Server, servers: Server[], profiles: CoreProfile[]): MethodState[] {
-  const enabled = new Set(server.profiles);
-  const backend = server.role !== "proxy" && isPoolBackend(server, servers);
-  const on = profiles.filter((profile) => enabled.has(profile.name));
+/** Core lets TLS go from a server that delivers subscriptions, but then it refuses the next deploy. */
+const blocks = (reason: ProfileReason) => reason.blocks || reason.code === "DELIVERY_NEEDS_PROFILE";
+export const isBlocked = (state: MethodState, code: string) => state.blocked.some((reason) => reason.code === code);
+
+/** What the operator may do with each connection method of a server, by the rules of Core. */
+export function methodStates(server: Server, profiles: CoreProfile[]): MethodState[] {
+  const on = new Set(server.profiles);
   // Port 443/tcp is open on every server.
-  const open = new Set(["443/tcp", ...on.map(portOf)]);
+  const open = new Set(["443/tcp", ...profiles.filter((profile) => on.has(profile.name)).map(portOf)]);
   return profiles.map((profile) => {
     const { name } = profile;
+    const option = server.profileOptions?.find((item) => item.name === name);
+    const { enable = [], disable = [], makeDefault = [] } = option ?? {};
     const state: MethodState = {
       profile,
-      enabled: enabled.has(name),
+      enabled: on.has(name),
       primary: name === server.primaryProfile,
       actions: [],
       blocked: [],
-      notes: [],
+      notes: name === PLAIN_XHTTP ? ["noTransportEncryption"] : [],
+      release: option?.needsRelease,
     };
-    if (name === PLAIN_XHTTP) state.notes.push("noTransportEncryption");
-    if (!state.enabled) {
-      const conflict = PORT_443.has(name)
-        ? [...enabled].find((other) => other !== name && PORT_443.has(other))
-        : undefined;
-      if (server.role === "proxy" && NOT_ON_ENTRY.has(name)) state.blocked.push("notOnEntry");
-      else if (name === XHTTP_TLS && !enabled.has(TLS)) state.blocked.push("needsTLS");
-      else if (profile.certificate && server.hasDomain === false) state.blocked.push("needsDomain");
-      if (name === TLS && backend) state.blocked.push("poolBackendKeepsReality");
-      if (conflict === TLS && server.delivery) state.blocked.push("deliveryNeedsTLS");
-      if (!state.blocked.length) {
-        if (profile.certificate && !on.some((other) => other.certificate)) state.notes.push("needsCertificate");
-        if (!open.has(portOf(profile))) state.notes.push("needsPort");
-        state.actions.push(
-          conflict
-            ? { kind: "replace443", action: "server.profile.switch", replaces: conflict }
-            : { kind: "enable", action: "server.profile.enable" },
-        );
-      }
+    const offer = (action: MethodAction, reasons: ProfileReason[]) => {
+      const against = reasons.filter(blocks);
+      if (!against.length) state.actions.push(action);
+      state.blocked.push(...against.filter((reason) => !isBlocked(state, reason.code)));
+      return !against.length;
+    };
+    if (state.enabled) {
+      if (!state.primary) offer({ kind: "makePrimary", action: "server.profile.switch" }, makeDefault);
+      // The default method is also the last one when there is no other.
+      offer({ kind: "disable", action: "server.profile.disable" },
+        state.primary ? disable.filter((reason) => reason.code !== "LAST_PROFILE") : disable);
       return state;
     }
-    if (!state.primary) {
-      state.actions.push({ kind: "makePrimary", action: "server.profile.switch" });
-      if (name === TLS && server.delivery) state.blocked.push("deliveryNeedsTLS");
-      else if (name === TLS && enabled.has(XHTTP_TLS)) state.blocked.push("xhttpNeedsTLS");
-      else if (name === REALITY && backend) state.blocked.push("poolBackendKeepsReality");
-      else state.actions.push({ kind: "disable", action: "server.profile.disable" });
-    } else {
-      state.blocked.push("primaryCannotBeDisabled");
+    // The method takes the place of the one on its port.
+    const taken = enable.find((reason) => reason.code === "PORT_CONFLICT")?.params?.profile;
+    const reasons = taken ? makeDefault : enable;
+    const offered = taken
+      ? offer({ kind: "replace443", action: "server.profile.switch", replaces: taken }, reasons)
+      : offer({ kind: "enable", action: "server.profile.enable" }, reasons);
+    if (offered) {
+      if (reasons.some((reason) => reason.code === "CERTIFICATE_NEEDED")) state.notes.push("needsCertificate");
+      if (!open.has(portOf(profile))) state.notes.push("needsPort");
     }
     return state;
   });
@@ -135,27 +117,39 @@ export function profilesAfter(enabled: string[], action: MethodAction["action"],
 }
 
 export interface ProfileEffect {
+  /** False when nobody knows what the server runs, so nothing is known about present links either. */
+  known: boolean;
   /** Links with these methods stop working. */
   stops: string[];
   /** Links with these methods stop working too, because the port changes. */
   moves: { name: string; from: string; to: string }[];
+  /** The server gets these methods. */
+  starts: string[];
   /** Ports that must be open in the firewalls. */
   opens: string[];
 }
 
-/** What a change does to people. The two lists are the profiles of Core before and after it. */
-export function profileEffect(before: CoreProfile[], was: string[], after: CoreProfile[], will: string[]): ProfileEffect {
-  const old = new Map(before.filter((profile) => was.includes(profile.name)).map((profile) => [profile.name, portOf(profile)]));
-  const next = after.filter((profile) => will.includes(profile.name));
+/** What a deploy does to people: from the profiles that the server runs to the ones that are saved for it. */
+export function profileEffect(runs: DeployedProfile[] | null, saved: CoreProfile[], will: string[]): ProfileEffect {
+  const old = new Map((runs ?? []).map((profile) => [profile.name, portOf(profile)]));
+  const next = saved.filter((profile) => will.includes(profile.name));
   const used = new Set(["443/tcp", ...old.values()]);
   return {
+    known: runs !== null,
     stops: [...old.keys()].filter((name) => !will.includes(name)),
     moves: next.flatMap((profile) => {
       const from = old.get(profile.name);
       return from && from !== portOf(profile) ? [{ name: profile.name, from, to: portOf(profile) }] : [];
     }),
+    starts: next.map((profile) => profile.name).filter((name) => !old.has(name)),
     opens: [...new Set(next.map(portOf))].filter((port) => !used.has(port)),
   };
+}
+
+/** The profiles that a server runs; null when they are not known. */
+export function runningProfiles(server: Server): DeployedProfile[] | null {
+  if (server.deploy === "never") return [];
+  return server.deployed?.known ? server.deployed.profiles : null;
 }
 
 export interface ProfileSet {

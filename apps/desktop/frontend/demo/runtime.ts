@@ -1,6 +1,6 @@
 import catalogData from "./catalog.json";
 import qr from "./qr.png";
-import type { Server, User } from "../src/api";
+import type { ProfileOption, ProfileReason, Server, User } from "../src/api";
 import { ENCRYPTED_XHTTP as XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS, profilesAfter } from "../src/desk/profileModel";
 import type { CoreProfile, MethodAction } from "../src/desk/profileModel";
 import type { Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Route, ServerLive, UserLive } from "../src/desk/api";
@@ -12,12 +12,13 @@ declare const __DESK_VERSION__: string;
 declare const __CORE_VERSION__: string;
 
 const catalog = catalogData as Action[];
+const NEW_XRAY = "26.12.22";
 const GB = 1024 ** 3;
 const DAY = 86_400_000;
 /** Every profile of Core; the page has its own texts for them. */
 const profiles = (enabled: string[]): CoreProfile[] => {
   const row = (name: string, label: string, port: number, network = "tcp", certificate = false) =>
-    ({ name, label, port, network, certificate, description: label, apps: "", release: [XHTTP_REALITY, XHTTP_TLS, HYSTERIA2].includes(name) ? "2.3.0" : undefined });
+    ({ name, label, port, network, certificate, description: label, apps: "" });
   return [
     row(REALITY, "REALITY", 443), row(TLS, "TLS", 443, "tcp", true), row(XHTTP, "Encrypted XHTTP", 13180), row(PLAIN_XHTTP, "Plain XHTTP", 13179),
     row(XHTTP_REALITY, "XHTTP + REALITY", enabled.includes(TLS) ? 8443 : 443), row(XHTTP_TLS, "XHTTP + TLS", 443),
@@ -48,13 +49,49 @@ const countries: Record<string, string> = {
   london: "GB", madrid: "ES", milan: "IT", oslo: "NO", stockholm: "SE", tokyo: "JP", vienna: "AT", warsaw: "PL", zurich: "CH",
 };
 const countryOf = (name = "") => countries[name.toLowerCase().split(/[^a-z]/)[0]] ?? "SE";
+const deployed = (enabled: string[]) => ({
+  known: true, primaryProfile: enabled[0],
+  profiles: profiles(enabled).filter((row) => enabled.includes(row.name)).map(({ name, port, network }) => ({ name, port, network })),
+});
+/** The rules of Core, as far as the servers of this demo need them. */
+function options(server: Server): ProfileOption[] {
+  const on = (name: string) => server.profiles.includes(name);
+  const inPool = servers.some((entry) => entry.backends?.some((link) => link.serverId === server.id));
+  const reason = (code: string, params?: Record<string, string>, blocks = true): ProfileReason => ({ code, params, blocks, text: code });
+  const when = (yes: boolean, ...found: ProfileReason[]) => (yes ? found : []);
+  return profiles(server.profiles).map(({ name, certificate }) => {
+    const turnOn = on(name) ? [] : [
+      ...when(server.role === "proxy" && [XHTTP, HYSTERIA2].includes(name), reason("ROLE_UNSUPPORTED")),
+      ...when(name === HYSTERIA2 && server.xrayVersion !== NEW_XRAY, reason("XRAY_TOO_OLD", { needs: NEW_XRAY, has: server.xrayVersion })),
+      ...when(name === XHTTP_TLS && !on(TLS), reason("PROFILE_REQUIRED", { profile: TLS })),
+      ...when(certificate && !on(TLS) && !on(HYSTERIA2), reason("CERTIFICATE_NEEDED", undefined, false)),
+    ];
+    const other = name === TLS ? REALITY : TLS;
+    const taken = !on(name) && [REALITY, TLS].includes(name) && on(other);
+    const lost = (profile: string) => [
+      ...when(inPool && profile === REALITY, reason("ENTRY_NEEDS_PROFILE", { profile: REALITY, state: "attached" })),
+      ...when(!!server.delivery && profile === TLS, reason("DELIVERY_NEEDS_PROFILE", { profile: TLS }, false)),
+    ];
+    return {
+      name,
+      needsRelease: [XHTTP_REALITY, XHTTP_TLS, HYSTERIA2].includes(name) ? "2.3.0" : undefined,
+      enable: [...when(taken, reason("PORT_CONFLICT", { port: "443/tcp", profile: other })), ...turnOn],
+      makeDefault: [...turnOn, ...(taken ? lost(other) : [])],
+      disable: !on(name) ? [] : [
+        ...when(name === server.primaryProfile, reason("DEFAULT_PROFILE")),
+        ...when(name === TLS && on(XHTTP_TLS), reason("PROFILE_IN_USE", { profile: XHTTP_TLS })),
+        ...lost(name),
+      ],
+    };
+  });
+}
 const vpn = (id: string, name: string, country: string, profiles: string[], extra: Partial<Server> = {}): Server => ({
   id, name, country, role: "vpn", enabled: true, primaryProfile: profiles[0], profiles, xrayVersion: "26.6.27",
-  runtime: "not_checked", hasDomain: true, delivery: false, subscription: "published", deploy: "current", ...extra,
+  runtime: "not_checked", hasDomain: true, delivery: false, subscription: "published", deploy: "current", deployed: deployed(profiles), ...extra,
 });
 
 let servers: Server[] = [
-  vpn("helsinki", "helsinki", "FI", [TLS, HYSTERIA2], { delivery: true, xrayVersion: "26.12.22" }),
+  vpn("helsinki", "helsinki", "FI", [TLS, HYSTERIA2], { delivery: true, xrayVersion: NEW_XRAY }),
   vpn("paris", "paris-entry", "FR", [REALITY], {
     role: "proxy",
     backends: [
@@ -390,7 +427,7 @@ function apply(request: ActionRequest, plan: Plan): Result {
     case "server.ha-apply":
       for (const target of plan.targets) delete waiting[target.id];
       servers = servers.map((row) => plan.targets.some((target) => target.id === row.id)
-        ? { ...row, deploy: "current", lastDeployAt: iso(Date.now()), subscription: "published" }
+        ? { ...row, deploy: "current", lastDeployAt: iso(Date.now()), subscription: "published", deployed: deployed(row.profiles) }
         : row);
       return { text: `${plan.targets.map((target) => target.name).join(", ")}: deployed, agent reaches the Xray API` };
     case "doctor":
@@ -468,7 +505,7 @@ function answer(method: string, args: any[]): unknown {
     case "AppVersion": return __DESK_VERSION__;
     case "Hello": return { protocolVersion: 1, engineVersion: __CORE_VERSION__, capabilities: ["operations.progress"] };
     case "Catalog": return catalog;
-    case "Servers": return { items: servers };
+    case "Servers": return { items: servers.map((row) => ({ ...row, profileOptions: options(row) })) };
     case "Users": return { items: people.map(user) };
     case "ConnectionProfiles": return profiles(args[0]);
     case "CheckUsers": return { items: people.map((person) => person.username) };

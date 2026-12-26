@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   ENCRYPTED_XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS,
-  methodStates, portNotes, profileChecks, profileEffect, profilesAfter, profileWarnings, undoSteps,
+  methodStates, portNotes, profileChecks, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps,
 } from "./profileModel.ts";
-import type { CoreProfile } from "./profileModel.ts";
-import type { Server } from "../api";
+import type { CoreProfile, MethodAction } from "./profileModel.ts";
+import type { ProfileOption, ProfileReason, Server } from "../api";
 
 function server(extra: Partial<Server> = {}): Server {
   return {
@@ -32,85 +32,61 @@ function core(enabled: string[]): CoreProfile[] {
     row("later-profile", 9443),
   ];
 }
-const byProfile = (srv: Server, all: Server[] = [srv]) =>
-  Object.fromEntries(methodStates(srv, all, core(srv.profiles)).map((state) => [state.profile.name, state]));
+const reason = (code: string, params?: Record<string, string>, blocks = true): ProfileReason => ({ code, params, blocks, text: `text of ${code}` });
+const option = (name: string, reasons: Partial<ProfileOption>): ProfileOption => ({ name, enable: [], disable: [], makeDefault: [], ...reasons });
+const byProfile = (srv: Server) =>
+  Object.fromEntries(methodStates(srv, core(srv.profiles)).map((state) => [state.profile.name, state]));
 const kinds = (state: { actions: { kind: string }[] }) => state.actions.map((a) => a.kind);
+const codes = (state: { blocked: ProfileReason[] }) => state.blocked.map((item) => item.code);
 
-test("a new server has REALITY as primary; the others can be turned on later", () => {
+test("a method without a reason against it can be turned on", () => {
   const states = byProfile(server());
-  assert.deepEqual(kinds(states[REALITY]), []);
-  assert.deepEqual(states[REALITY].blocked, ["primaryCannotBeDisabled"]);
-  assert.deepEqual(kinds(states[TLS]), ["replace443"]);
-  assert.deepEqual(kinds(states[ENCRYPTED_XHTTP]), ["enable"]);
-  assert.deepEqual(kinds(states[PLAIN_XHTTP]), ["enable"]);
-  assert.deepEqual(states[PLAIN_XHTTP].notes, ["noTransportEncryption", "needsPort"]);
-  assert.deepEqual(states[ENCRYPTED_XHTTP].notes, ["needsPort"]);
+  assert.deepEqual([kinds(states[ENCRYPTED_XHTTP]), states[ENCRYPTED_XHTTP].notes], [["enable"], ["needsPort"]]);
+  assert.deepEqual([kinds(states[PLAIN_XHTTP]), states[PLAIN_XHTTP].notes], [["enable"], ["noTransportEncryption", "needsPort"]]);
+  assert.deepEqual([kinds(states["later-profile"]), states["later-profile"].notes], [["enable"], ["needsPort"]]);
 });
 
-test("TLS replaces REALITY on port 443 instead of being enabled next to it", () => {
-  const tls = byProfile(server())[TLS];
-  assert.deepEqual(tls.actions, [{ kind: "replace443", action: "server.profile.switch", replaces: REALITY }]);
-  const reality = byProfile(server({ primaryProfile: TLS, profiles: [TLS] }))[REALITY];
-  assert.deepEqual(reality.actions, [{ kind: "replace443", action: "server.profile.switch", replaces: TLS }]);
+test("a method on a taken port replaces the one that has it", () => {
+  const conflict = reason("PORT_CONFLICT", { port: "443/tcp", profile: REALITY });
+  const certificate = reason("CERTIFICATE_NEEDED", undefined, false);
+  const tls = byProfile(server({ profileOptions: [option(TLS, { enable: [conflict, certificate], makeDefault: [certificate] })] }))[TLS];
+  assert.deepEqual([tls.actions, tls.blocked, tls.notes], [[{ kind: "replace443", action: "server.profile.switch", replaces: REALITY }], [], ["needsCertificate"]]);
+  const pool = reason("ENTRY_NEEDS_PROFILE", { profile: REALITY, entry: "entry", state: "attached" });
+  const backend = byProfile(server({ profileOptions: [option(TLS, { enable: [conflict, certificate], makeDefault: [certificate, pool] })] }))[TLS];
+  assert.deepEqual([kinds(backend), codes(backend), backend.notes], [[], ["ENTRY_NEEDS_PROFILE"], []]);
 });
 
-test("TLS needs a domain", () => {
-  const tls = byProfile(server({ hasDomain: false }))[TLS];
-  assert.deepEqual([kinds(tls), tls.blocked], [[], ["needsDomain"]]);
+test("the reasons of Core block a method, and then nothing asks for a certificate", () => {
+  const old = byProfile(server({ profileOptions: [option(HYSTERIA2, {
+    needsRelease: "2.3.0", enable: [reason("XRAY_TOO_OLD", { needs: "26.12.22", has: "26.6.27" }), reason("CERTIFICATE_NEEDED", undefined, false)],
+  })] }))[HYSTERIA2];
+  assert.deepEqual([kinds(old), codes(old), old.notes, old.release], [[], ["XRAY_TOO_OLD"], [], "2.3.0"]);
+  const ready = byProfile(server({ profileOptions: [option(HYSTERIA2, { enable: [reason("CERTIFICATE_NEEDED", undefined, false)] })] }))[HYSTERIA2];
+  assert.deepEqual([kinds(ready), ready.notes], [["enable"], ["needsCertificate", "needsPort"]]);
 });
 
-test("HA backends keep REALITY", () => {
-  const backend = server();
-  const entry = server({ id: "p", name: "entry", role: "proxy", backends: [{ serverId: "1", enabled: true, priority: 1 }] });
-  const states = byProfile(backend, [backend, entry]);
-  assert.deepEqual([kinds(states[TLS]), states[TLS].blocked], [[], ["poolBackendKeepsReality"]]);
-  const withFallback = server({ primaryProfile: ENCRYPTED_XHTTP, profiles: [ENCRYPTED_XHTTP, REALITY] });
-  const reality = byProfile(withFallback, [withFallback, entry])[REALITY];
-  assert.deepEqual([kinds(reality), reality.blocked], [["makePrimary"], ["poolBackendKeepsReality"]]);
-  // A link taken out of the pool no longer binds the server.
-  const out = server({ id: "p", role: "proxy", backends: [{ serverId: "1", enabled: false, priority: 1 }] });
-  assert.deepEqual(kinds(byProfile(backend, [backend, out])[TLS]), ["replace443"]);
-});
-
-test("a subscription delivery server keeps TLS", () => {
-  const delivery = server({ primaryProfile: ENCRYPTED_XHTTP, profiles: [ENCRYPTED_XHTTP, TLS], delivery: true });
-  const states = byProfile(delivery);
-  assert.deepEqual([kinds(states[TLS]), states[TLS].blocked], [["makePrimary"], ["deliveryNeedsTLS"]]);
-  assert.deepEqual([kinds(states[REALITY]), states[REALITY].blocked], [[], ["deliveryNeedsTLS"]]);
-});
-
-test("enabled methods other than the primary can become primary or be disabled", () => {
-  const states = byProfile(server({ profiles: [REALITY, PLAIN_XHTTP, ENCRYPTED_XHTTP] }));
+test("the default method stays, the others can become the default or be turned off", () => {
+  const states = byProfile(server({ profiles: [REALITY, PLAIN_XHTTP], profileOptions: [option(REALITY, { disable: [reason("DEFAULT_PROFILE")] })] }));
+  assert.deepEqual([kinds(states[REALITY]), codes(states[REALITY])], [[], ["DEFAULT_PROFILE"]]);
   assert.deepEqual(kinds(states[PLAIN_XHTTP]), ["makePrimary", "disable"]);
-  assert.deepEqual(kinds(states[ENCRYPTED_XHTTP]), ["makePrimary", "disable"]);
-  assert.equal(states[PLAIN_XHTTP].enabled, true);
+  const only = byProfile(server({ profileOptions: [option(REALITY, { disable: [reason("DEFAULT_PROFILE"), reason("LAST_PROFILE")] })] }));
+  assert.deepEqual(codes(only[REALITY]), ["DEFAULT_PROFILE"]);
 });
 
-test("a profile that Desk does not know can be turned on like any other", () => {
-  const later = byProfile(server())["later-profile"];
-  assert.deepEqual([kinds(later), later.notes], [["enable"], ["needsPort"]]);
-});
-
-test("Hysteria2 names the certificate and the port that are missing", () => {
-  const states = byProfile(server());
-  assert.deepEqual([kinds(states[HYSTERIA2]), states[HYSTERIA2].notes], [["enable"], ["needsCertificate", "needsPort"]]);
-  assert.deepEqual(byProfile(server({ hasDomain: false }))[HYSTERIA2].blocked, ["needsDomain"]);
-  // The certificate of the TLS profile serves both.
-  assert.deepEqual(byProfile(server({ primaryProfile: TLS, profiles: [TLS] }))[HYSTERIA2].notes, ["needsPort"]);
-  assert.deepEqual(byProfile(server({ role: "proxy" }))[HYSTERIA2].blocked, ["notOnEntry"]);
-  assert.deepEqual(byProfile(server({ role: "proxy" }))[TLS].notes, ["needsCertificate"]);
-});
-
-test("XHTTP + TLS lives next to TLS", () => {
-  assert.deepEqual(byProfile(server())[XHTTP_TLS].blocked, ["needsTLS"]);
-  assert.deepEqual(kinds(byProfile(server({ primaryProfile: TLS, profiles: [TLS] }))[XHTTP_TLS]), ["enable"]);
-  const tls = byProfile(server({ primaryProfile: HYSTERIA2, profiles: [HYSTERIA2, TLS, XHTTP_TLS] }))[TLS];
-  assert.deepEqual([kinds(tls), tls.blocked], [["makePrimary"], ["xhttpNeedsTLS"]]);
+test("a server that delivers subscriptions keeps TLS, although Core only warns", () => {
+  const keeps = reason("DELIVERY_NEEDS_PROFILE", { profile: TLS }, false);
+  const states = byProfile(server({ primaryProfile: ENCRYPTED_XHTTP, profiles: [ENCRYPTED_XHTTP, TLS], profileOptions: [
+    option(TLS, { disable: [keeps] }), option(REALITY, { enable: [reason("PORT_CONFLICT", { profile: TLS })], makeDefault: [keeps] }),
+  ] }));
+  assert.deepEqual([kinds(states[TLS]), codes(states[TLS])], [["makePrimary"], ["DELIVERY_NEEDS_PROFILE"]]);
+  assert.deepEqual([kinds(states[REALITY]), codes(states[REALITY])], [[], ["DELIVERY_NEEDS_PROFILE"]]);
 });
 
 function effect(was: string[], action: "server.profile.enable" | "server.profile.disable" | "server.profile.switch", profile: string) {
   const will = profilesAfter(was, action, profile);
-  return profileEffect(core(was), was, core(will), will);
+  const runs = core(was).filter((row) => was.includes(row.name));
+  const { stops, moves, opens } = profileEffect(runs, core(will), will);
+  return { stops, moves, opens };
 }
 
 test("the effect names the links that stop and the ports to open", () => {
@@ -122,6 +98,18 @@ test("the effect names the links that stop and the ports to open", () => {
   });
   assert.deepEqual(effect([TLS, XHTTP_TLS, HYSTERIA2], "server.profile.switch", REALITY).stops, [TLS, XHTTP_TLS]);
   assert.deepEqual(effect([REALITY, HYSTERIA2], "server.profile.switch", HYSTERIA2), { stops: [], moves: [], opens: [] });
+});
+
+test("the effect is about what the server runs, not about what is saved", () => {
+  const runs = (deployed?: Server["deployed"], deploy: Server["deploy"] = "pending") => runningProfiles(server({ deploy, deployed }));
+  const hysteria = { name: HYSTERIA2, port: 443, network: "udp" };
+  // REALITY was replaced earlier, but the server still has it.
+  const waits = runs({ known: true, primaryProfile: REALITY, profiles: [{ name: REALITY, port: 443, network: "tcp" }, hysteria] });
+  assert.deepEqual(profileEffect(waits, core([TLS, XHTTP_TLS]), [TLS, XHTTP_TLS]),
+    { known: true, stops: [REALITY, HYSTERIA2], moves: [], starts: [TLS, XHTTP_TLS], opens: [] });
+  const unknown = runs({ known: false, profiles: [] });
+  assert.deepEqual([unknown, runs(undefined), profileEffect(unknown, core([REALITY]), [REALITY]).known], [null, null, false]);
+  assert.deepEqual(runs({ known: false, profiles: [] }, "never"), []);
 });
 
 test("a change can be taken back to the same profiles", () => {
@@ -148,10 +136,11 @@ test("a change can be taken back to the same profiles", () => {
   }
 });
 
-test("a change that Core refuses changes nothing", () => {
-  assert.deepEqual(profilesAfter([REALITY], "server.profile.enable", XHTTP_TLS), [REALITY]);
-  assert.deepEqual(profilesAfter([REALITY], "server.profile.switch", XHTTP_TLS), [REALITY]);
-  assert.deepEqual(profilesAfter([HYSTERIA2, TLS, XHTTP_TLS], "server.profile.disable", TLS), [HYSTERIA2, TLS, XHTTP_TLS]);
+// The tests of the host compare the same list with the rules of Core.
+test("the profiles after a change are the ones that Core saves", () => {
+  const changes = JSON.parse(readFileSync(new URL("./testdata/profile-changes.json", import.meta.url), "utf8")) as { profiles: string[]; action: MethodAction["action"]; profile: string; after: string[] }[];
+  for (const { profiles, action, profile, after } of changes)
+    assert.deepEqual(profilesAfter(profiles, action, profile).toSorted(), after.toSorted(), `${action} ${profile} on ${profiles}`);
 });
 
 const sentences = JSON.parse(readFileSync(new URL("./testdata/core-text.json", import.meta.url), "utf8")) as Record<string, string>;

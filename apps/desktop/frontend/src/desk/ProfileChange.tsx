@@ -1,16 +1,16 @@
 import { useRef, useState } from "react";
-import { fill, methodsCopy, profileName, serversCopy, serverTasksCopy } from "./strings";
+import { fill, methodsCopy, profileName, reasonText, serversCopy, serverTasksCopy } from "./strings";
 import type { ServerTaskProps } from "./ServerSettings";
 import { asksToCompare, sendsSubscriptions } from "./copyModel";
 import { HeldConfirm } from "./HeldSubscriptions";
 import { OperationNotes } from "./OperationNotes";
-import { PLAIN_XHTTP, methodStates, portNotes, portOf, profileEffect, profilesAfter, profileWarnings, undoSteps } from "./profileModel";
+import { PLAIN_XHTTP, isBlocked, methodStates, portNotes, portOf, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps } from "./profileModel";
 import type { MethodAction, PortNote } from "./profileModel";
 import { cardAction, poolTargets } from "./serversModel";
 import { operationNotes } from "./serverTasksModel";
 import { TaskDialog } from "./TaskDialog";
 import { OperationFailure, useOperation } from "./useOperation";
-import { useProfiles } from "./useProfiles";
+import { useProfileLists, useProfiles } from "./useProfiles";
 
 type Step = "review" | "certificate" | "save" | "warned" | "deploy" | "done" | "undo" | "back" | "undone";
 
@@ -26,17 +26,16 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const [server] = useState(() => servers.find((item) => item.name === name));
   const was = server?.profiles ?? [];
   const before = useProfiles(was);
-  const state = server && before.profiles && methodStates(server, servers, before.profiles).find((row) => row.profile.name === profile);
+  const state = server && before.profiles && methodStates(server, before.profiles).find((row) => row.profile.name === profile);
   // After a certificate the same method can be asked for again, and then it may have to take the place of another one.
   const action = state && (state.actions.find((item) => item.action === wanted) ??
     (wanted === "server.profile.enable" ? state.actions.find((item) => item.kind === "replace443") : undefined));
   const will = action ? profilesAfter(was, action.action, profile) : was;
-  const after = useProfiles(will);
+  const after = useProfileLists([will]);
   const [step, setStep] = useState<Step>("review");
   const [saved, setSaved] = useState("");
   const [applied, setApplied] = useState("");
   const [compared, setCompared] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   // A server may have a part of the change although the saved methods are as before.
   const changed = useRef(false);
   const outdated = useRef(false);
@@ -53,14 +52,19 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const targets = !apply ? [] : apply.id === "server.ha-apply" ? poolTargets(apply.target, servers) : [apply.target];
   const failed = error !== null && !busy;
   const returned = operationNotes(error instanceof OperationFailure ? error.text : "", true).returned.map((item) => item.server);
-  const mayHaveChanged = (step === "deploy" || step === "back") && failed && !asksToCompare(error) && !targets.every((target) => returned.includes(target));
+  const unsure = (target: string) => !returned.includes(target) || servers.find((item) => item.name === target)?.deployed?.known === false;
+  const mayHaveChanged = (step === "deploy" || step === "back") && failed && !asksToCompare(error) && targets.some(unsure);
   const mustCompare = deploys !== null && (asksToCompare(error) || (held !== "no" && sendsSubscriptions(deploys, targets, servers)));
-  const effect = action && before.profiles && after.profiles ? profileEffect(before.profiles, was, after.profiles, will) : null;
+  const effect = server && action && after.current ? profileEffect(runningProfiles(server), after.profiles![0], will) : null;
+  // The same deploy brings the saved methods to the other servers of the pool.
+  const others = !deploys ? [] : servers.filter((item) => item.name !== name && targets.includes(item.name) && item.deploy !== "current");
+  const othersSaved = useProfileLists(others.map((item) => item.profiles));
+  const otherEffects = others.map((item, index) => ({ server: item.name, will: item.profiles, effect: othersSaved.current ? profileEffect(runningProfiles(item), othersSaved.profiles![index], item.profiles) : null }));
   const newDefault = action && action.action === "server.profile.switch" && !state!.primary;
   const looksForCertificate = state?.notes.includes("needsCertificate");
   const missingCertificate = step === "certificate" && code.startsWith("CERTIFICATE_");
   // Once one server has a new profile, there is no way back for the workspace already.
-  const release = !state || state.enabled || before.profiles!.some((row) => row.release && servers.some((item) => item.profiles.includes(row.name))) ? undefined : state.profile.release;
+  const release = !state || state.enabled || servers.some((item) => item.profileOptions?.some((option) => option.needsRelease && item.profiles.includes(option.name))) ? undefined : state.release;
   const warnings = profileWarnings(saved);
   const notes = portNotes(saved);
   const closed = notes.filter((note) => note.state === "closed");
@@ -108,12 +112,6 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
     if (changed.current && !outdated.current) await deploy(true);
     else setStep("undone");
   }
-  // The saved methods look right already, so nothing else would tell that a server may have others.
-  const unsafe = (step === "undo" && changed.current && !outdated.current) || (step === "back" && !(busy && job));
-  function close() {
-    if (unsafe && !leaving) setLeaving(true);
-    else onClose();
-  }
 
   const title = fill(wanted === "server.profile.disable" ? c.titleDisable : action?.kind === "makePrimary" ? c.titlePrimary : c.titleEnable, { name: label });
   const blocked = mustCompare && !compared;
@@ -121,7 +119,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const differs = <button type="button" className="button primary" onClick={() => onNext("server.take-over", name)}>{tasks.seeDifference}</button>;
   const undoButton = <button type="button" className="button" onClick={() => void undo()}>{c.undo}</button>;
   const portNote = ({ port, state: known }: PortNote) => {
-    const owner = nameOf(after.profiles?.find((row) => will.includes(row.name) && portOf(row) === port)?.name ?? profile);
+    const owner = nameOf(after.profiles?.[0].find((row) => will.includes(row.name) && portOf(row) === port)?.name ?? profile);
     return (
       <div key={port} className={`desk-alert ${known === "open" ? "" : "warn"}`}>
         {known === "closed" && <p>{fill(c.portClosed, { port, name: owner })}</p>}
@@ -138,7 +136,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
       busy={busy}
       job={job}
       error={missingCertificate && code === "CERTIFICATE_TERMS_REQUIRED" ? null : error}
-      onClose={close}
+      onClose={onClose}
       actions={
         busy ? null
         : step === "undone" && outdated.current ? differs
@@ -152,31 +150,34 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
         : step === "back" ? <button type="button" className="button primary" disabled={blocked} onClick={() => void deploy(true)}>{c.apply}</button>
         : step === "undo" && failed ? <button type="button" className="button primary" onClick={() => void undo()}>{c.tryAgain}</button>
         : action ? (
-          <button type="button" className="button primary" disabled={blocked || !effect} onClick={() => {
+          <button type="button" className="button primary" disabled={blocked || !effect || !othersSaved.current} onClick={() => {
             setError(null);
             void change();
           }}>
             {!deploys ? c.goSave : action.kind === "disable" ? c.goDisable : action.kind === "makePrimary" ? c.goPrimary : c.goEnable}
           </button>
         )
-        : state?.blocked.includes("needsDomain") ? <button type="button" className="button primary" onClick={() => onNext("server.set-domain", name)}>{c.setDomain}</button>
+        : state && isBlocked(state, "XRAY_TOO_OLD") ? <button type="button" className="button primary" onClick={() => onNext("update.apply", name)}>{c.updateServer}</button>
+        : state && isBlocked(state, "DOMAIN_REQUIRED") ? <button type="button" className="button primary" onClick={() => onNext("server.set-domain", name)}>{c.setDomain}</button>
         : null
       }
     >
-      {(before.failed || after.failed) && <p className="desk-alert warn" role="status">{c.unreadable}</p>}
+      {(before.failed || after.failed || othersSaved.failed) && <p className="desk-alert warn" role="status">{c.unreadable}</p>}
       {step === "review" || (step === "save" && failed) || (step === "certificate" && failed) ? (
         <>
           {missingCertificate && <p className="desk-alert warn" role="status">{fill(c.noCertificate, { name: label })}</p>}
-          {!action && state?.blocked.map((reason) => <p key={reason} className="desk-alert warn">{c[reason]}</p>)}
+          {!action && state?.blocked.map((reason) => <p key={reason.code} className="desk-alert warn">{reasonText(reason, language)}</p>)}
           {!missingCertificate && effect && action && (
             <>
               <h3>{c.whatChanges}</h3>
               <ul className="desk-effects">
+                {!effect.known && <li className="danger">{fill(c.effectUnknown, { names: will.map(nameOf).join(", ") })}</li>}
                 {effect.stops.map((id) => <li key={id} className="danger">{fill(c.effectStops, { name: nameOf(id) })}</li>)}
                 {effect.moves.map((move) => <li key={move.name} className="danger">{fill(c.effectMoves, { ...move, name: nameOf(move.name) })}</li>)}
-                <li>{effect.stops.length || effect.moves.length ? c.effectKeeps : c.effectKeepsAll}</li>
+                {effect.known && server!.deploy !== "never" && <li>{effect.stops.length || effect.moves.length ? c.effectKeeps : c.effectKeepsAll}</li>}
+                {effect.known && server!.deploy !== "never" && effect.starts.filter((id) => id !== profile).map((id) => <li key={id}>{fill(c.effectStarts, { name: nameOf(id) })}</li>)}
                 {newDefault && <li>{fill(c.effectDefault, { name: label })}</li>}
-                {(effect.stops.length > 0 || effect.moves.length > 0) && <li>{c.effectSubscriptions}</li>}
+                {(!effect.known || effect.stops.length > 0 || effect.moves.length > 0) && <li>{c.effectSubscriptions}</li>}
                 {effect.opens.map((port) => <li key={port}>{fill(c.effectOpens, { port })}</li>)}
                 {!state!.enabled && !effect.stops.length && <li>{fill(profile === PLAIN_XHTTP ? c.effectNewLinkPlain : c.effectNewLink, { name: label })}</li>}
               </ul>
@@ -184,6 +185,18 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
               {state!.notes.filter((note) => note !== "needsPort").map((note) => <p key={note} className="desk-method-note">{c[note]}</p>)}
               <p>{deploys ? (apply!.id === "server.ha-apply" ? fill(c.effectPool, { entry: apply!.target }) : c.effectDeploy) : waits ? fill(c.effectWaits, { entry: waits }) : server!.deploy === "never" ? c.effectNotInstalled : c.doneSaved}</p>
               {deploys && server!.deploy === "pending" && <p>{c.effectPending}</p>}
+              {otherEffects.map((other) => other.effect && (
+                <div key={other.server}>
+                  <p>{fill(c.effectOther, { server: other.server })}</p>
+                  <ul className="desk-effects">
+                    {!other.effect.known && <li className="danger">{fill(c.effectUnknown, { names: other.will.map(nameOf).join(", ") })}</li>}
+                    {other.effect.stops.map((id) => <li key={id} className="danger">{fill(c.effectStops, { name: nameOf(id) })}</li>)}
+                    {other.effect.moves.map((move) => <li key={move.name} className="danger">{fill(c.effectMoves, { ...move, name: nameOf(move.name) })}</li>)}
+                    {other.effect.known && other.effect.starts.map((id) => <li key={id}>{fill(c.effectTurnsOn, { name: nameOf(id) })}</li>)}
+                    {other.effect.opens.map((port) => <li key={port}>{fill(c.effectOpens, { port })}</li>)}
+                  </ul>
+                </div>
+              ))}
             </>
           )}
         </>
@@ -227,7 +240,6 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
           {step === "back" || (step === "undo" && changed.current) ? <p>{c.keepOpenBack}</p> : step !== "undo" && deploys && <p>{c.keepOpen}</p>}
         </>
       )}
-      {leaving && unsafe && <p className="desk-alert warn" role="alert">{c.leaveBack}</p>}
       {mustCompare && !busy && ["review", "warned", "deploy", "back"].includes(step) && (
         <HeldConfirm language={language} unknown={held !== "yes"} compared={compared} onCompared={setCompared} />
       )}

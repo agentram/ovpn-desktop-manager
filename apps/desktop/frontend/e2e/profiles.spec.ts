@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import type { Server } from "../src/api";
 import type { ActionRequest, Job, Plan } from "../src/desk/api";
 
 // The worker saves the changes. What needs a real server is answered here: the certificate, the
@@ -15,8 +16,13 @@ async function shot(page: Page, name: string) {
     await page.screenshot({ path: `${process.env.XRAYKEEPER_DESK_SCREENSHOTS}/${name}.png` });
 }
 
+const REALITY = "vless-reality-tcp-vision";
+const on443 = (name: string) => ({ name, port: 443, network: name === "hysteria2" ? "udp" : "tcp" });
+/** The fixture was never installed, and a change of such a server is only saved. */
+const installed = (server: Server): Server => ({ ...server, deploy: "current", deployed: { known: true, primaryProfile: server.primaryProfile, profiles: server.profiles.map(on443) } });
+
 /** Answers these actions in order, the last answer again and again, and returns every request of the page. */
-async function answers(page: Page, prepared: Record<string, Answer[]>) {
+async function answers(page: Page, prepared: Record<string, Answer[]>, servers = (items: Server[]) => items) {
   const sent: string[] = [];
   const jobs = new Map<string, { job: Job; text: string }>();
   const plans = new Map<string, { plan: Plan; answer: Answer }>();
@@ -25,10 +31,9 @@ async function answers(page: Page, prepared: Record<string, Answer[]>) {
     const at = new Date().toISOString();
     switch (call?.methodName) {
       case "main.DeskService.Servers": {
-        // The fixture was never installed, and a change of such a server is only saved.
         const response = await route.fetch();
         const page = await response.json();
-        return route.fulfill({ json: { ...page, items: page.items.map((item: object) => ({ ...item, deploy: "current" })) } });
+        return route.fulfill({ json: { ...page, items: servers(page.items.map(installed)) } });
       }
       case "main.DeskService.OperationPlan": {
         const request: ActionRequest = call.args[0];
@@ -91,6 +96,8 @@ test("a method that needs a certificate gets it on the way and is turned on", as
   await expect(card.getByText("Needs port 443/udp open", { exact: false })).toBeVisible();
   await card.getByRole("button", { name: "Turn on: Hysteria2" }).click();
   await expect(dialog.getByText("Links that people have keep working.")).toBeVisible();
+  await expect(dialog.getByText("Port 443/udp must be open in the firewall", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("XrayKeeper before 2.3.0 and older versions of Desk cannot open this workspace", { exact: false })).toBeVisible();
   await shot(page, "method-on");
   await dialog.getByRole("button", { name: "Turn on and apply" }).click();
   await expect(dialog.getByText("Nothing was changed. Get the certificate", { exact: false })).toBeVisible();
@@ -139,6 +146,130 @@ test("a method is turned off, and a deploy that fails can be taken back", async 
   ]);
 });
 
+const failed = (text = ""): Answer => ({ state: "failed", code: "APPLY_UNVERIFIED", text });
+const back = (server: string) => `${server}: the deploy failed; returning to the backup\n${server}: works again as before the deploy\n`;
+
+async function turnOnXhttp(page: Page) {
+  const dialog = await openServer(page);
+  await dialog.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
+  await dialog.getByRole("button", { name: "Turn on and apply" }).click();
+  return dialog;
+}
+
+test("a pool where only a part of the servers returned gets the former methods again", async ({ page }) => {
+  const sent = await answers(page, {
+    "server.ha-apply": [failed(back("Backup fixture")), {}],
+  }, (items) => [...items, {
+    ...items[0], id: "entry", name: "Entry fixture", role: "proxy", profiles: [REALITY], primaryProfile: REALITY,
+    backends: items.map((item) => ({ serverId: item.id, enabled: true, priority: 1 })),
+  }]);
+  const dialog = await turnOnXhttp(page);
+  await expect(dialog.getByText("Backup fixture works again as before")).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Take the change back" }).click();
+  await expect(dialog.getByText("The connection methods are as before.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  expect(sent).toEqual(["server.profile.enable vless-xhttp-vlessenc", "server.ha-apply", "server.profile.disable vless-xhttp-vlessenc", "server.ha-apply"]);
+});
+
+test("a server that did not return never counts as unchanged", async ({ page }) => {
+  const sent = await answers(page, { deploy: [failed(), failed(), {}] });
+  const dialog = await turnOnXhttp(page);
+  await dialog.getByRole("button", { name: "Take the change back" }).click({ timeout: 30_000 });
+  await expect(dialog.getByText("The change was taken back only on this computer.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByText("as before.", { exact: false })).toHaveCount(0);
+  await shot(page, "method-may-differ");
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(dialog.getByText("The connection methods are as before.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  expect(sent).toEqual(["server.profile.enable vless-xhttp-vlessenc", "deploy", "server.profile.disable vless-xhttp-vlessenc", "deploy", "deploy"]);
+});
+
+test("a server that another computer changed is not called unchanged", async ({ page }) => {
+  const sent = await answers(page, { deploy: [{ state: "failed", code: "STATE_OUTDATED" }] });
+  const dialog = await turnOnXhttp(page);
+  await expect(dialog.getByText("its connection methods can differ from the ones in Desk", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByRole("button", { name: "See what differs" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Take the change back" }).click();
+  await expect(dialog.getByText("The change was taken back on this computer.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByRole("button", { name: "See what differs" })).toBeVisible();
+  await shot(page, "method-outdated");
+  expect(sent).toEqual(["server.profile.enable vless-xhttp-vlessenc", "deploy", "server.profile.disable vless-xhttp-vlessenc"]);
+});
+
+test("XHTTP + TLS becomes the default again after a change is taken back", async ({ page }) => {
+  const sent = await answers(page, {
+    "server.certificate": [{ text: "Backup fixture has a certificate for fixture.invalid, valid until 2027-03-20\n" }],
+    deploy: [{}, {}, {}, failed(back("Backup fixture")), {}],
+  });
+  const dialog = await openServer(page);
+  const change = async (choose: string, confirm: string, done: string) => {
+    await dialog.getByRole("button", { name: choose }).click();
+    await dialog.getByRole("button", { name: confirm }).click();
+    await expect(dialog.getByText(done)).toBeVisible({ timeout: 30_000 });
+  };
+  const toServer = () => dialog.getByRole("button", { name: "Back to the server" }).click();
+  await change("Use instead of REALITY: TLS", "Make default and apply", "TLS is on, and the server uses it.");
+  await toServer();
+  await change("Turn on: XHTTP + TLS", "Turn on and apply", "XHTTP + TLS is on, and the server uses it.");
+  await toServer();
+  await change("Make default: XHTTP + TLS", "Make default and apply", "XHTTP + TLS is the default now.");
+  await toServer();
+  sent.length = 0;
+  await change("Use instead of TLS: REALITY", "Turn on and apply", "Backup fixture works again as before");
+  await dialog.getByRole("button", { name: "Take the change back" }).click();
+  await expect(dialog.getByText("The connection methods are as before.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  expect(sent).toEqual([
+    `server.profile.switch ${REALITY}`, "deploy", "server.profile.switch vless-tcp-tls-selfsni-web", "server.profile.switch vless-xhttp-tls",
+  ]);
+  await toServer();
+  await expect(dialog.getByRole("listitem", { name: "XHTTP + TLS" }).getByText("Default", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("listitem", { name: "TLS", exact: true }).getByText("On", { exact: true })).toBeVisible();
+  await change("Use instead of TLS: REALITY", "Turn on and apply", "REALITY is on, and the server uses it.");
+});
+
+test("a change that waits is part of the preview, and an unknown state promises nothing", async ({ page }) => {
+  let known = true;
+  await answers(page, {}, (items) => items.map((item) => ({ ...item, deploy: "pending", deployed: known
+    ? { known, primaryProfile: "hysteria2", profiles: [on443("hysteria2")] } : { known, profiles: [] } })));
+  const dialog = await openServer(page);
+  await expect(dialog.getByText("Saved changes are not on the server yet.", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
+  await expect(dialog.getByText("Links with Hysteria2 stop working.")).toBeVisible();
+  await expect(dialog.getByText("REALITY is turned on too: this was saved earlier.")).toBeVisible();
+  await shot(page, "method-waiting");
+
+  known = false;
+  await openServer(page);
+  await expect(dialog.getByText("Desk does not know which methods the server uses now.", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
+  await expect(dialog.getByText("links with any other method stop working", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("keep working", { exact: false })).toHaveCount(0);
+});
+
+test("a closed port stops the change before the deploy", async ({ page }) => {
+  const sent = await answers(page, {
+    "server.profile.enable": [{ text: "port 13180/tcp is closed on the server: run `ufw allow 13180/tcp` there\n" }],
+    deploy: [{}],
+  });
+  const dialog = await turnOnXhttp(page);
+  await expect(dialog.getByText("Port 13180/tcp is closed on the server", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("ufw allow 13180/tcp")).toBeVisible();
+  await shot(page, "method-port-closed");
+  expect(sent).toEqual(["server.profile.enable vless-xhttp-vlessenc"]);
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(dialog.getByText("Encrypted XHTTP is on, and the server uses it.")).toBeVisible({ timeout: 30_000 });
+});
+
+test("a method that needs a newer Xray leads to the update, not to a certificate", async ({ page }) => {
+  await answers(page, {}, (items) => items.map((item) => ({ ...item, profileOptions: item.profileOptions!.map((option) => option.name !== "hysteria2" ? option : {
+    ...option, enable: [
+      { code: "XRAY_TOO_OLD", params: { needs: "26.12.22", has: "26.6.27" }, blocks: true, text: "" },
+      { code: "CERTIFICATE_NEEDED", blocks: false, text: "" },
+    ],
+  }) })));
+  const card = (await openServer(page)).getByRole("listitem", { name: "Hysteria2" });
+  await expect(card.getByText("Needs Xray 26.12.22 or later. This server uses 26.6.27.")).toBeVisible();
+  await expect(card.getByRole("button")).toHaveText(["Update the server"]);
+});
+
 test("the other method on port 443 warns that present links stop", async ({ page }) => {
   await answers(page, {});
   const dialog = await openServer(page);
@@ -166,7 +297,10 @@ test("all methods are checked at once, and one that fails does not hide the othe
   });
   const dialog = await openServer(page);
   const checks = dialog.getByRole("region", { name: "Which method works best from here?" });
-  await expect(checks.getByLabel("Check as")).toHaveValue("bob");
+  await expect(checks.getByLabel("Check as")).toHaveValue("");
+  await expect(checks.getByRole("button", { name: "Check all methods" })).toBeDisabled();
+  await checks.getByLabel("Check as").selectOption("bob");
+  await expect(checks.getByText(/quota|traffic limit/i)).toBeVisible();
   await checks.getByRole("button", { name: "Check all methods" }).click();
   await expect(checks.getByText("Checking one method after another", { exact: false })).toBeVisible();
   await checks.getByRole("button", { name: "Stop", exact: true }).click();

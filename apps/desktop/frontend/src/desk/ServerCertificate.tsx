@@ -23,6 +23,7 @@ export function ServerCertificate({ language, servers, server: chosen, profile: 
   const code = error instanceof Error ? error.message : "";
   const server = servers.find((item) => item.name === name);
   const next = result?.next[0];
+  const canAddHysteria = !server?.profileOptions?.find((item) => item.name === HYSTERIA2)?.enable.some((reason) => reason.blocks);
   async function get() {
     const values: Record<string, string> = { "accept-terms": "true" };
     if (replace) values.replace = "true";
@@ -87,7 +88,7 @@ export function ServerCertificate({ language, servers, server: chosen, profile: 
           {result.until && <OtherLines lines={result.other} language={language} />}
           {next && !waiting && <p>{{ switch: c.nextSwitch, init: c.nextInit, deploy: c.nextDeploy, restart: c.nextRestart }[next]}</p>}
           {next === "switch" && !waiting && result.replacesReality && <p className="desk-alert warn">{c.nextSwitchReality}</p>}
-          {next === "switch" && !waiting && result.hysteria && (
+          {next === "switch" && !waiting && result.hysteria && canAddHysteria && (
             <button type="button" className="text-button" onClick={() => onNext("server.profile.enable", name, HYSTERIA2)}>{methodsCopy(language).addHysteria}</button>
           )}
         </>
