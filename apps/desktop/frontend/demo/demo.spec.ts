@@ -69,6 +69,7 @@ test("a visitor turns on a connection method and compares all of them", async ({
   await dialog.getByRole("button", { name: "Turn on and apply" }).click();
   await expect(dialog.getByText("XHTTP + TLS is on, and the server uses it.")).toBeVisible({ timeout: 20_000 });
   await dialog.getByRole("button", { name: "Back to the server" }).click();
+  await dialog.getByLabel("Check as").selectOption("alex");
   await dialog.getByRole("button", { name: "Check all methods" }).click();
   await expect(dialog.getByRole("table", { name: "Which method works best from here?" }).getByRole("rowheader")).toHaveText([/^Hysteria2/, /^TLS/, /^XHTTP \+ TLS/], { timeout: 20_000 });
 });
