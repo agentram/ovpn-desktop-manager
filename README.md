@@ -68,6 +68,7 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 - **Subscriptions:** one link that keeps a person's list of servers up to date.
 - **Checks:** tests real access to every server while Desk is open.
 - **Servers:** updates, logs, restart, backup, restore and a move to a new address.
+- **Copy of your data:** one encrypted file, made by itself while Desk is open, and restored on a new computer.
 - **High availability:** one entry address in front of several servers.
 - **Monitoring:** optional Grafana and Telegram alerts on the server.
 
