@@ -22,7 +22,7 @@
 
 *All screenshots show demo data.*
 
-Version **0.15.0**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
+Version **0.16.0**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
 
 ## What you need
 
@@ -53,7 +53,7 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 1. **Add a server.** Open **Servers → Add server**. Enter a name, the address and how you log in, and select **Continue**. A password is used once, to install an SSH key, and is not saved.
 2. **Check the server key.** Compare the SSH fingerprint with the one in your provider's console, then select **Trust this key and install**. Desk checks the server, then installs Docker and the VPN.
 3. **Create access.** Select **Create access for the first person**, or later **Users → Create and share**. Enter a name, choose a traffic limit and an end date, review and apply.
-4. **Share it.** Desk shows a QR code, a link and a ready invitation that you can copy. The person scans the code in Hiddify, v2rayNG or Streisand and connects: see the [client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md).
+4. **Share it.** Desk shows a QR code, a link and a ready invitation that you can copy. The person scans the code in a VPN app that supports VLESS and connects: see the [client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/create-and-share-light.gif">
