@@ -351,6 +351,9 @@ func run(tool string, args []string) int {
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		pause(state)
 		return 0
+	case strings.Contains(command, "/invites\n") && strings.Contains(command, "-name '*.claim'"):
+		// Nobody has used an invitation on this node.
+		return 0
 	case strings.Contains(command, "/notify\""):
 		// Telegram notifications are best effort.
 		return 0
@@ -407,7 +410,9 @@ func runReal(tool string, args []string) int {
 }
 
 var (
-	curlURL    = regexp.MustCompile(`'(https?://[^']+)'`)
+	// Core 2.2 takes the port of the agent from the .env of the server, inside double quotes.
+	curlURL    = regexp.MustCompile(`['"](https?://[^'"]+)['"]`)
+	agentPort  = regexp.MustCompile(`\$\{XRAYKEEPER_AGENT_PORT:-(\d+)\}`)
 	curlMethod = regexp.MustCompile(`-X ([A-Z]+)`)
 )
 
@@ -445,7 +450,7 @@ func agent(dir, command string) (string, error) {
 	}
 	var out strings.Builder
 	for _, match := range urls {
-		target, err := url.Parse(match[1])
+		target, err := url.Parse(agentPort.ReplaceAllString(match[1], "$1"))
 		if err != nil {
 			return "", err
 		}

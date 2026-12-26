@@ -87,7 +87,7 @@ export function RestoreDialog({
             <section>
               <h3>{c.compare}</h3>
               <p>{c.compareDetail}</p>
-              {result.deliveryHeld && <p>{c.heldDetail}</p>}
+              {result.deliveryHeld && <p>{c.subscriptionsWait}</p>}
             </section>
             <p>{c.oneComputer}</p>
             {(todo.length > 0 || result.previous) && (

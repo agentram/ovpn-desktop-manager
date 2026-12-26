@@ -1298,7 +1298,8 @@ test("connection methods follow Core rules and open the matching change", async 
   const tls = methods.getByRole("listitem", { name: "TLS" });
   await expect(tls.getByText("Default", { exact: true })).toBeVisible();
   await expect(tls.getByText("Make another method the default to turn this one off.")).toBeVisible();
-  await expect(tls.getByRole("button")).toHaveCount(0);
+  // Nothing to turn off here: the only button gets a certificate.
+  await expect(tls.getByRole("button")).toHaveText(["Get a TLS certificate"]);
   // The fixture keeps REALITY on next to the TLS default (the 443 replacement
   // rule is covered by unit tests); it can become the default but is never
   // offered as a second enable.

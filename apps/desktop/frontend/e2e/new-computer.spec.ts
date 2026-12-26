@@ -71,7 +71,7 @@ test("a copy brings the workspace to a new computer and the subscriptions wait f
   await dialog.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "The workspace is here" })).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByText("Servers: 2 · Users: 54")).toBeVisible();
-  await expect(dialog.getByText("confirm its host key", { exact: false }).first()).toBeVisible();
+  await expect(dialog.getByText("Add the key to the agent of this computer", { exact: false }).first()).toBeVisible();
   await shot(page, "restored");
   await dialog.getByRole("button", { name: "Open the list of users" }).click();
 
@@ -148,17 +148,17 @@ test("a change from another computer stops the operation and shows who would los
   expect((await request.post(`${url}/fixture/change-elsewhere`)).ok()).toBe(true);
   await open(page);
   await go(page, "Users");
-  await page.getByRole("searchbox").fill("alice");
-  await page.getByRole("button", { name: "alice", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /More/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /Disable access/ }).first().click();
+  await page.getByRole("button", { name: "Create and share" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "User", exact: true }).fill("dave");
   await dialog.getByRole("button", { name: "Review changes" }).click();
   await dialog.getByRole("button", { name: "Apply changes" }).click();
   await expect(dialog.getByText("was changed from another computer", { exact: false })).toBeVisible({ timeout: 30_000 });
   await shot(page, "state-outdated");
   await dialog.getByRole("button", { name: "See what differs" }).click();
   await expect(dialog.getByRole("heading", { name: "Changes from another computer" })).toBeVisible();
+  // The change was for two servers, and the refusal does not name the one: the person chooses.
+  await dialog.getByRole("combobox", { name: "Server", exact: true }).selectOption("Primary fixture");
   await expect(dialog.getByRole("definition").filter({ hasText: "carol" })).toBeVisible({ timeout: 30_000 });
   await shot(page, "take-over");
   const confirm = dialog.getByRole("button", { name: "Go on from this computer" });
@@ -193,15 +193,15 @@ test("deploy settings are changed with a review and secrets stay in the terminal
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("combobox").fill("Deploy settings");
   await page.keyboard.press("Enter");
-  await dialog.getByLabel("Server", { exact: true }).selectOption("Backup fixture");
+  await dialog.getByRole("combobox", { name: "Server", exact: true }).selectOption("Backup fixture");
   await expect(dialog.getByLabel("Connection diagnostics")).toHaveValue("debug", { timeout: 30_000 });
 });
 
 test("people with a subscription get a contact and an announcement", async ({ page }) => {
   await open(page);
   await go(page, "Users");
-  await page.getByText("Manage subscriptions", { exact: false }).first().click();
-  await page.getByRole("button", { name: "Change…", exact: true }).click();
+  const contact = page.getByRole("button", { name: "Support contact and announcement", exact: true });
+  await contact.click();
   const dialog = page.getByRole("dialog");
   const save = dialog.getByRole("button", { name: "Save and send" });
   await dialog.getByLabel("Address for help").fill("t.me/example");
@@ -213,7 +213,7 @@ test("people with a subscription get a contact and an announcement", async ({ pa
   await save.click();
   await expect(dialog.getByText("after they refresh the subscription", { exact: false })).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
-  await page.getByRole("button", { name: "Change…", exact: true }).click();
+  await contact.click();
   await expect(dialog.getByLabel("Address for help")).toHaveValue("https://t.me/example", { timeout: 30_000 });
 });
 

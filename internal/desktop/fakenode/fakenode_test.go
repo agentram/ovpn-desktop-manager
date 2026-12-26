@@ -2,9 +2,12 @@ package fakenode
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"xraykeeper/internal/deploy"
 )
 
 func TestDelayIsTakenUntilReset(t *testing.T) {
@@ -60,6 +63,37 @@ func TestCore120ConfigInstallAndSharedConnection(t *testing.T) {
 	}
 	if code := run("ssh", []string{"-p", "22", "-o", "ControlPath=/tmp/xraykeeper-mux/abc", "-O", "exit", User + "@198.51.100.10"}); code != 0 {
 		t.Fatalf("-O exit exited %d", code)
+	}
+	if log := nodes.Log(); strings.TrimSpace(log) != "" {
+		t.Fatalf("unknown commands: %s", log)
+	}
+}
+
+// Core 2.2 reads the port of the agent on the server and records every change there.
+func TestCore22AgentPortAndLastChange(t *testing.T) {
+	nodes := &Nodes{state: t.TempDir()}
+	t.Setenv(stateVariable, nodes.state)
+	const host = "198.51.100.10"
+	dir := filepath.Join(nodes.state, host)
+	if err := save(dir, node{Runtime: map[string]bool{}}); err != nil {
+		t.Fatal(err)
+	}
+	call := `XRAYKEEPER_AGENT_PORT=$(true); curl -sS -X GET "http://127.0.0.1:${XRAYKEEPER_AGENT_PORT:-19000}/users/status" -w 'XRAYKEEPER_HTTP_STATUS:%{http_code}'`
+	if out, err := agent(dir, call); err != nil || !strings.HasSuffix(out, "XRAYKEEPER_HTTP_STATUS:200") {
+		t.Fatalf("agent = %q, %v", out, err)
+	}
+	write := `set -e; printf '%s\n' 'abc 2026-01-01T00:00:00Z' | sudo -n tee ` + deploy.RemoteChangeFile + `.new >/dev/null; sudo -n mv -f ` + deploy.RemoteChangeFile + ".new " + deploy.RemoteChangeFile
+	if code := run("ssh", []string{User + "@" + host, write}); code != 0 {
+		t.Fatalf("write of the change exited %d", code)
+	}
+	if raw, err := os.ReadFile(filepath.Join(dir, changeFile)); err != nil || string(raw) != "abc 2026-01-01T00:00:00Z\n" {
+		t.Fatalf("change = %q, %v", raw, err)
+	}
+	if err := nodes.ChangeElsewhere(host, "carol"); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(dir, changeFile)); !strings.HasPrefix(string(raw), "elsewhere ") {
+		t.Fatalf("change = %q", raw)
 	}
 	if log := nodes.Log(); strings.TrimSpace(log) != "" {
 		t.Fatalf("unknown commands: %s", log)

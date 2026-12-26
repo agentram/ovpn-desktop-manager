@@ -847,7 +847,7 @@ export function ActionDialog({
                 {t.profile}
               </button>
             )}
-            {terminal && !succeeded && (
+            {terminal && !succeeded && !(outdated && onTakeOver) && (
               <button className="button" disabled={busy} onClick={() => void resume()}>
                 {job?.code === "STALE_PLAN" ? t.review : repeatableCheck ? operator.runAgain : t.resume}
               </button>
@@ -857,13 +857,14 @@ export function ActionDialog({
                 {operator.reviewDeploy}
               </button>
             )}
-            {outdated && onTakeOver && (
-              <button className="button" onClick={() => onTakeOver(refused)}>{tasks.seeDifference}</button>
-            )}
             <button className="button" onClick={onViewActivity}>{operator.activity}</button>
-            <button className="button primary" onClick={onClose}>
+            <button className={outdated && onTakeOver ? "button" : "button primary"} onClick={onClose}>
               {job && !terminal ? operator.background : t.close}
             </button>
+            {/* A repeat is refused again until the person has looked at the difference. */}
+            {outdated && onTakeOver && (
+              <button className="button primary" onClick={() => onTakeOver(refused)}>{tasks.seeDifference}</button>
+            )}
           </footer>
         </>
       )}

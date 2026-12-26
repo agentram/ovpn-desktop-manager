@@ -128,7 +128,7 @@ When you create access, choose how to deliver it:
 
 To give access to a second phone, issue another code from the user's **More actions**. **Disable VPN and subscription** stops both. To stop only updates, use **Revoke profile updates**: profiles that are already on a phone keep working.
 
-**Manage → Support contact and announcement** tells people whom to ask and what is planned. Apps and the subscription page show it. Use addresses that start with `https://` and one line of text.
+**Users → Support contact and announcement** tells people whom to ask and what is planned. Apps and the subscription page show it. Use addresses that start with `https://` and one line of text.
 
 Desk refreshes subscriptions every five minutes while it is open. For updates without Desk, schedule `xraykeeper subscription sync`. See [subscriptions](https://github.com/agentram/xraykeeper/blob/main/docs/subscriptions.md) for the details.
 

@@ -2680,3 +2680,9 @@ progress[data-level="warn"] {
 .desk-form section > h3 + p {
   margin-top: 6px;
 }
+.desk-subscriptions-info {
+  display: block;
+  padding-inline: 0;
+  margin-top: 12px;
+  font-size: 13px;
+}

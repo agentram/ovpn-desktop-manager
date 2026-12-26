@@ -50,6 +50,11 @@ export function Subscriptions({
           </button>
         )}
       </header>
+      {delivery && canChoose("subscription.set-info") && (
+        <button className="text-button desk-subscriptions-info" onClick={() => onChoose("subscription.set-info", {}, [])}>
+          {info.infoTitle}
+        </button>
+      )}
       <details open={setup.mode === "starting" || setup.mode === "unconfirmed"}>
         <summary>{setup.mode === "off" ? c.setUp : c.manage}</summary>
         {setup.mode === "off" && (
@@ -117,13 +122,6 @@ export function Subscriptions({
             })}
           </ul>
         </div>
-        {delivery && canChoose("subscription.set-info") && (
-          <div className="desk-subscriptions-step">
-            <h3>{info.infoTitle}</h3>
-            <p>{info.infoIntro}</p>
-            <button className="button" onClick={() => onChoose("subscription.set-info", {}, [])}>{c.change}</button>
-          </div>
-        )}
         {delivery && canChoose("server.delivery") && (
           <div className="desk-subscriptions-step">
             <p>{c.stopHint}</p>
