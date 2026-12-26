@@ -42,7 +42,7 @@ test("placeholders are filled and unknown ones stay visible", () => {
   assert.equal(fill("{missing}", {}), "{missing}");
   for (const language of languages) {
     const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-    for (const [name, catalog] of Object.entries({ overview: overviewCopy, copies: copiesCopy, serverTasks: serverTasksCopy })) {
+    for (const [name, catalog] of Object.entries({ overview: overviewCopy, copies: copiesCopy, serverTasks: serverTasksCopy, methods: methodsCopy, activity: activityCopy })) {
       const en = catalog("en") as Record<string, string>;
       for (const [key, value] of Object.entries(catalog(language)))
         assert.deepEqual(placeholders(value), placeholders(en[key]), `${language}.${name}.${key}`);
@@ -69,10 +69,11 @@ test("codes of Core have a text of their own in every language", () => {
 
 test("an invitation names the app, holds the access and warns", () => {
   for (const language of languages) {
-    for (const access of ["vless://id@vpn.example.com:443?type=tcp#home", "https://vpn.example.com/s/token", "OT1:abc"]) {
+    for (const access of ["vless://id@vpn.example.com:443?type=tcp#home", "hysteria2://id@vpn.example.com:443?sni=vpn.example.com#home", "https://vpn.example.com/s/token", "OT1:abc"]) {
       const text = invitation(`${access}\n`, language)!;
       assert.ok(text.includes(`\n${access}\n`) && ["1. ", "2. ", "3. "].every((step) => text.includes(step)), `${language} ${access}`);
       assert.equal(text.includes(".apk"), access.startsWith("OT1:"), `${language} ${access}`);
+      assert.equal(text.includes("Hysteria2"), access.startsWith("hysteria2:"), `${language} ${access}`);
     }
     assert.equal(invitation("vless://one\nvless://two", language), undefined);
     assert.equal(invitation("plain text", language), undefined);

@@ -1,0 +1,85 @@
+import { useEffect, useState } from "react";
+import { backend } from "../api";
+import type { Server } from "../api";
+import { desk } from "./api";
+import type { Job } from "./api";
+import type { PanelHost } from "./panelJobs";
+import { profileChecks } from "./profileModel";
+import type { ProfileCheck } from "./profileModel";
+import { errorMessage, methodsCopy } from "./strings";
+import type { Language } from "./strings";
+import { OperationProgress } from "./OperationStatus";
+import { ProfileCheckTable } from "./ProfileCheckTable";
+import { OperationFailure, useOperation } from "./useOperation";
+
+/** Checks every method that is on, as one of the people of the server. */
+export function ProfileChecks({ server, language, panel, onStarted }: {
+  server: Server;
+  language: Language;
+  panel?: PanelHost;
+  onStarted: (job?: Job) => void;
+}) {
+  const c = methodsCopy(language);
+  const [people, setPeople] = useState<string[] | null>(null);
+  const [unread, setUnread] = useState(false);
+  const [person, setPerson] = useState("");
+  const [checks, setChecks] = useState<ProfileCheck[] | null>(null);
+  const { run, job, busy, error } = useOperation(panel, onStarted);
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      const names: string[] = [];
+      let cursor = "";
+      do {
+        const page = await backend.checkUsers(server.id, cursor);
+        names.push(...page.items);
+        cursor = page.nextCursor ?? "";
+      } while (cursor);
+      if (!alive) return;
+      setPeople(names);
+      setPerson(names[0] ?? "");
+    }
+    load().catch(() => alive && setUnread(true));
+    return () => {
+      alive = false;
+    };
+  }, [server.id]);
+  async function check() {
+    setChecks(null);
+    // One method that does not work fails the operation, and then only its text has the report.
+    const result = await run({ action: "user.probe", values: { server: server.name, username: person, "all-profiles": "true", json: "true" }, arguments: [] });
+    if (result) setChecks(profileChecks(result.text));
+  }
+  const shown = checks ?? (error instanceof OperationFailure ? profileChecks(error.text) : null);
+  return (
+    <section className="desk-profile-checks" aria-labelledby="desk-checks-title">
+      <h3 id="desk-checks-title">{c.checkTitle}</h3>
+      <p>{c.checkHint}</p>
+      {unread && <p className="desk-alert warn" role="status">{c.checkUsersFailed}</p>}
+      {people?.length === 0 && <p role="status">{c.checkNobody}</p>}
+      {people !== null && people.length > 0 && (
+        <div className="desk-profile-check-run">
+          <label>
+            {c.checkUser}
+            <select value={person} disabled={busy} onChange={(event) => setPerson(event.target.value)}>
+              {people.map((name) => <option key={name}>{name}</option>)}
+            </select>
+          </label>
+          {busy ? (
+            <button type="button" className="button" disabled={!job} onClick={() => job && void desk.cancel(job.id).catch(() => {})}>{c.checkStop}</button>
+          ) : (
+            <button type="button" className="button" onClick={() => void check()}>{c.checkRun}</button>
+          )}
+        </div>
+      )}
+      <div role="status">
+        {busy && <p>{c.checkRunning}</p>}
+        {busy && job && <OperationProgress job={job} entries={undefined} language={language} />}
+        {!busy && shown && <ProfileCheckTable checks={shown} language={language} />}
+        {!busy && error !== null && !shown && (
+          <p className="desk-alert warn">{job?.state === "cancelled" ? c.checkStopped : errorMessage(error, language)}</p>
+        )}
+      </div>
+    </section>
+  );
+}

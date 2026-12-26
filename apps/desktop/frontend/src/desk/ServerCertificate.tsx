@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { fill, serverTasksCopy } from "./strings";
+import { fill, methodsCopy, profileName, serverTasksCopy } from "./strings";
 import { parseCertificate } from "./serverTasksModel";
 import type { CertificateResult } from "./serverTasksModel";
 import type { ServerTaskProps } from "./ServerSettings";
 import { OtherLines } from "./OperationNotes";
-import { TLS } from "./profileModel";
+import { HYSTERIA2, TLS } from "./profileModel";
 import { TaskDialog } from "./TaskDialog";
 import { useOperation } from "./useOperation";
 
 const TERMS = "https://letsencrypt.org/repository/";
 
-export function ServerCertificate({ language, servers, server: chosen, panel, onStarted, onClose, onNext }: ServerTaskProps) {
+export function ServerCertificate({ language, servers, server: chosen, profile: waiting, panel, onStarted, onClose, onNext }: ServerTaskProps) {
   const c = serverTasksCopy(language);
   const [name, setName] = useState(chosen ?? "");
   const [accepted, setAccepted] = useState(false);
@@ -33,7 +33,9 @@ export function ServerCertificate({ language, servers, server: chosen, panel, on
     setResult(parseCertificate(answer.text ?? ""));
   }
   function goOn() {
-    if (next === "switch") onNext("server.profile.switch", name, TLS);
+    // A connection method waits for this certificate.
+    if (waiting) onNext("server.profile.enable", name, waiting);
+    else if (next === "switch") onNext("server.profile.switch", name, TLS);
     else if (next) onNext({ init: "server.init", deploy: "deploy", restart: "restart" }[next], name);
   }
   return (
@@ -60,7 +62,8 @@ export function ServerCertificate({ language, servers, server: chosen, panel, on
       }}
       actions={
         result ? (
-          next && <button className="button primary">{{ switch: c.doSwitch, init: c.doInit, deploy: c.applyNext, restart: c.doRestart }[next]}</button>
+          waiting ? <button className="button primary">{fill(methodsCopy(language).continueWith, { name: profileName(waiting) })}</button>
+          : next && <button className="button primary">{{ switch: c.doSwitch, init: c.doInit, deploy: c.applyNext, restart: c.doRestart }[next]}</button>
         ) : server && !server.hasDomain ? (
           <button className="button primary">{c.setDomain}</button>
         ) : (
@@ -82,8 +85,11 @@ export function ServerCertificate({ language, servers, server: chosen, panel, on
           )}
           {result.addresses && <p className="desk-alert warn">{fill(c.certificateAddresses, { addresses: result.addresses })}</p>}
           {result.until && <OtherLines lines={result.other} language={language} />}
-          {next && <p>{{ switch: c.nextSwitch, init: c.nextInit, deploy: c.nextDeploy, restart: c.nextRestart }[next]}</p>}
-          {next === "switch" && result.replacesReality && <p className="desk-alert warn">{c.nextSwitchReality}</p>}
+          {next && !waiting && <p>{{ switch: c.nextSwitch, init: c.nextInit, deploy: c.nextDeploy, restart: c.nextRestart }[next]}</p>}
+          {next === "switch" && !waiting && result.replacesReality && <p className="desk-alert warn">{c.nextSwitchReality}</p>}
+          {next === "switch" && !waiting && result.hysteria && (
+            <button type="button" className="text-button" onClick={() => onNext("server.profile.enable", name, HYSTERIA2)}>{methodsCopy(language).addHysteria}</button>
+          )}
         </>
       ) : (
         <>

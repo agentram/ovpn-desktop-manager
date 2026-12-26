@@ -697,6 +697,9 @@ export function profileName(profile: string): string {
     "vless-tcp-tls-selfsni-web": "TLS",
     "vless-xhttp-plain": "Plain XHTTP",
     "vless-xhttp-vlessenc": "Encrypted XHTTP",
+    "vless-xhttp-reality": "XHTTP + REALITY",
+    "vless-xhttp-tls": "XHTTP + TLS",
+    hysteria2: "Hysteria2",
   };
   return known[profile] ?? profile;
 }

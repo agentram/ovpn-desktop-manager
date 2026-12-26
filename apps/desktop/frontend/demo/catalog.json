@@ -134,7 +134,10 @@
      "vless-reality-tcp-vision",
      "vless-xhttp-plain",
      "vless-tcp-tls-selfsni-web",
-     "vless-xhttp-vlessenc"
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
     ],
     "name": "profile",
     "label": "Transport profile (default primary)",
@@ -276,7 +279,10 @@
      "vless-reality-tcp-vision",
      "vless-xhttp-plain",
      "vless-tcp-tls-selfsni-web",
-     "vless-xhttp-vlessenc"
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
     ],
     "name": "profile",
     "label": "Transport profile (default primary)",
@@ -1218,7 +1224,10 @@
      "vless-reality-tcp-vision",
      "vless-xhttp-plain",
      "vless-tcp-tls-selfsni-web",
-     "vless-xhttp-vlessenc"
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
     ],
     "name": "profile",
     "label": "profile",
@@ -1251,7 +1260,10 @@
      "vless-reality-tcp-vision",
      "vless-xhttp-plain",
      "vless-tcp-tls-selfsni-web",
-     "vless-xhttp-vlessenc"
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
     ],
     "name": "profile",
     "label": "profile",
@@ -1303,7 +1315,10 @@
      "vless-reality-tcp-vision",
      "vless-xhttp-plain",
      "vless-tcp-tls-selfsni-web",
-     "vless-xhttp-vlessenc"
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
     ],
     "name": "profile",
     "label": "profile",
@@ -2643,7 +2658,10 @@
      "vless-reality-tcp-vision",
      "vless-xhttp-plain",
      "vless-tcp-tls-selfsni-web",
-     "vless-xhttp-vlessenc"
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
     ],
     "name": "profile",
     "label": "Export one profile (default: server primary profile)",
@@ -2778,7 +2796,10 @@
      "vless-reality-tcp-vision",
      "vless-xhttp-plain",
      "vless-tcp-tls-selfsni-web",
-     "vless-xhttp-vlessenc"
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
     ],
     "name": "profile",
     "label": "Transport profile (default: server primary profile)",
@@ -2911,6 +2932,15 @@
   "destructive": false,
   "fields": [
    {
+    "name": "all-profiles",
+    "label": "Compare all enabled profiles: works or not, delay and speed",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "expect-status",
     "label": "Required HTTP response status",
     "type": "int",
@@ -2942,7 +2972,10 @@
      "vless-reality-tcp-vision",
      "vless-xhttp-plain",
      "vless-tcp-tls-selfsni-web",
-     "vless-xhttp-vlessenc"
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
     ],
     "name": "profile",
     "label": "Transport profile (default: server primary profile)",
@@ -2958,6 +2991,15 @@
     "required": true,
     "secret": false,
     "advanced": false
+   },
+   {
+    "name": "speed-url",
+    "label": "With --all-profiles: HTTPS file of up to 16 MiB for the speed; empty skips it",
+    "type": "string",
+    "default": "https://speed.cloudflare.com/__down?bytes=10000000",
+    "required": false,
+    "secret": false,
+    "advanced": true
    },
    {
     "name": "timeout",
@@ -3035,7 +3077,10 @@
      "vless-reality-tcp-vision",
      "vless-xhttp-plain",
      "vless-tcp-tls-selfsni-web",
-     "vless-xhttp-vlessenc"
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
     ],
     "name": "profile",
     "label": "Transport profile (default: server primary profile)",

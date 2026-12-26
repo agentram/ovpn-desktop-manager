@@ -1,0 +1,195 @@
+import { useRef, useState } from "react";
+import { fill, methodsCopy, profileName, serversCopy, serverTasksCopy } from "./strings";
+import type { ServerTaskProps } from "./ServerSettings";
+import { asksToCompare, sendsSubscriptions } from "./copyModel";
+import { HeldConfirm } from "./HeldSubscriptions";
+import { OperationNotes } from "./OperationNotes";
+import { methodStates, portNotes, portOf, profileEffect, profilesAfter, profileWarnings, undoSteps } from "./profileModel";
+import type { MethodAction } from "./profileModel";
+import { cardAction, poolTargets } from "./serversModel";
+import { TaskDialog } from "./TaskDialog";
+import { OperationFailure, useOperation } from "./useOperation";
+import { useProfiles } from "./useProfiles";
+
+type Step = "review" | "certificate" | "save" | "warned" | "deploy" | "done" | "undo" | "undone";
+
+/**
+ * Turns a connection method on or off, or makes it the default: shows what that does to people,
+ * looks for the certificate, saves the change and applies it to the server.
+ */
+export function ProfileChange({ language, servers, server: name = "", profile = "", action: wanted, held, panel, onStarted, onClose, onNext }: ServerTaskProps & { action: MethodAction["action"] }) {
+  const c = methodsCopy(language);
+  const tasks = serverTasksCopy(language);
+  // The server as it was: the list of servers changes while the dialog works.
+  const [server] = useState(() => servers.find((item) => item.name === name));
+  const was = server?.profiles ?? [];
+  const before = useProfiles(was);
+  const state = server && before.profiles && methodStates(server, servers, before.profiles).find((row) => row.profile.name === profile);
+  // After a certificate the same method can be asked for again, and then it may have to take the place of another one.
+  const action = state && (state.actions.find((item) => item.action === wanted) ??
+    (wanted === "server.profile.enable" ? state.actions.find((item) => item.kind === "replace443") : undefined));
+  const will = action ? profilesAfter(was, action.action, profile) : was;
+  const after = useProfiles(will);
+  const [step, setStep] = useState<Step>("review");
+  const [saved, setSaved] = useState("");
+  const [compared, setCompared] = useState(false);
+  const now = useRef({ profiles: was, primaryProfile: server?.primaryProfile ?? "" });
+  const { run, job, busy, error, setError } = useOperation(panel, onStarted);
+
+  const label = profileName(profile) === profile ? state?.profile.label ?? profile : profileName(profile);
+  const nameOf = (id: string) => before.profiles?.find((row) => row.name === id && profileName(id) === id)?.label ?? profileName(id);
+  const code = error instanceof Error ? error.message : "";
+  // A server of a pool is applied through its entry.
+  const apply = server && cardAction({ ...server, deploy: server.deploy === "never" ? "never" : "pending" }, servers);
+  const deploys = apply?.kind === "apply" && apply.id && apply.via?.kind !== "entryFirst" ? apply.id : null;
+  const waits = apply?.kind === "apply" && !deploys && apply.via ? apply.via.entry : "";
+  const targets = !apply ? [] : apply.id === "server.ha-apply" ? poolTargets(apply.target, servers) : [apply.target];
+  const mustCompare = deploys !== null && (asksToCompare(error) || (held !== "no" && sendsSubscriptions(deploys, targets, servers)));
+  const effect = action && before.profiles && after.profiles ? profileEffect(before.profiles, was, after.profiles, will) : null;
+  const newDefault = action && action.action === "server.profile.switch" && !state!.primary;
+  const looksForCertificate = state?.notes.includes("needsCertificate") && server?.role !== "proxy";
+  const missingCertificate = step === "certificate" && code.startsWith("CERTIFICATE_");
+  const warnings = profileWarnings(saved);
+  const notes = portNotes(saved);
+
+  async function deploy() {
+    if (!deploys || !apply) {
+      setStep("done");
+      return;
+    }
+    setStep("deploy");
+    if (await run({ action: deploys, values: {}, arguments: [apply.target] }, compared)) setStep("done");
+  }
+  async function change() {
+    if (!action) return;
+    if (looksForCertificate) {
+      setStep("certificate");
+      // Without the yes to the terms this only looks: it gets nothing and changes nothing.
+      if (!(await run({ action: "server.certificate", values: {}, arguments: [name] }))) return;
+    }
+    setStep("save");
+    const result = await run({ action: action.action, values: {}, arguments: [name, profile] });
+    if (!result) return;
+    now.current = { profiles: will, primaryProfile: action.action === "server.profile.switch" ? profile : now.current.primaryProfile };
+    setSaved(result.text ?? "");
+    if (profileWarnings(result.text).length) setStep("warned");
+    else await deploy();
+  }
+  async function undo() {
+    setStep("undo");
+    for (const next of undoSteps({ profiles: was, primaryProfile: server!.primaryProfile }, now.current)) {
+      if (!(await run({ action: next.action, values: {}, arguments: [name, next.profile] }))) return;
+      now.current = {
+        profiles: profilesAfter(now.current.profiles, next.action, next.profile),
+        primaryProfile: next.action === "server.profile.switch" ? next.profile : now.current.primaryProfile,
+      };
+    }
+    setStep("undone");
+  }
+
+  const title = fill(wanted === "server.profile.disable" ? c.titleDisable : action?.kind === "makePrimary" ? c.titlePrimary : c.titleEnable, { name: label });
+  const failed = error !== null && !busy;
+  const blocked = mustCompare && !compared;
+  const toServer = <button type="button" className="button primary" onClick={() => onNext("server.show", name)}>{c.toMethods}</button>;
+  const undoButton = <button type="button" className="button" onClick={() => void undo()}>{c.undo}</button>;
+  return (
+    <TaskDialog
+      title={title}
+      language={language}
+      server={name}
+      busy={busy}
+      job={job}
+      error={missingCertificate && code === "CERTIFICATE_TERMS_REQUIRED" ? null : error}
+      onClose={onClose}
+      actions={
+        busy ? null
+        : step === "done" || step === "undone" ? (
+          step === "done" && waits ? <button type="button" className="button primary" onClick={() => onNext("deploy", name)}>{tasks.applyNext}</button> : toServer
+        )
+        : missingCertificate ? <button type="button" className="button primary" onClick={() => onNext("server.certificate", name, profile)}>{tasks.certificateOffer}</button>
+        : code === "STATE_OUTDATED" ? <button type="button" className="button primary" onClick={() => onNext("server.take-over", name)}>{tasks.seeDifference}</button>
+        : step === "warned" ? <>{undoButton}<button type="button" className="button primary" disabled={blocked} onClick={() => void deploy()}>{deploys ? c.apply : tasks.applyNext}</button></>
+        : step === "deploy" && failed ? <>{undoButton}<button type="button" className="button primary" disabled={blocked} onClick={() => void deploy()}>{c.tryAgain}</button></>
+        : step === "undo" && failed ? <button type="button" className="button primary" onClick={() => void undo()}>{c.tryAgain}</button>
+        : action ? (
+          <button type="button" className="button primary" disabled={blocked || !effect} onClick={() => {
+            setError(null);
+            void change();
+          }}>
+            {!deploys ? c.goSave : action.kind === "disable" ? c.goDisable : action.kind === "makePrimary" ? c.goPrimary : c.goEnable}
+          </button>
+        )
+        : state?.blocked.includes("needsDomain") ? <button type="button" className="button primary" onClick={() => onNext("server.set-domain", name)}>{c.setDomain}</button>
+        : null
+      }
+    >
+      {(before.failed || after.failed) && <p className="desk-alert warn" role="status">{c.unreadable}</p>}
+      {step === "review" || (step === "save" && failed) || (step === "certificate" && failed) ? (
+        <>
+          {missingCertificate && <p className="desk-alert warn" role="status">{fill(c.noCertificate, { name: label })}</p>}
+          {!action && state?.blocked.map((reason) => <p key={reason} className="desk-alert warn">{c[reason]}</p>)}
+          {!missingCertificate && effect && action && (
+            <>
+              <h3>{c.whatChanges}</h3>
+              <ul className="desk-effects">
+                {effect.stops.map((id) => <li key={id} className="danger">{fill(c.effectStops, { name: nameOf(id) })}</li>)}
+                {effect.moves.map((move) => <li key={move.name} className="danger">{fill(c.effectMoves, { ...move, name: nameOf(move.name) })}</li>)}
+                <li>{effect.stops.length || effect.moves.length ? c.effectKeeps : c.effectKeepsAll}</li>
+                {newDefault && <li>{fill(c.effectDefault, { name: label })}</li>}
+                {(effect.stops.length > 0 || effect.moves.length > 0) && <li>{c.effectSubscriptions}</li>}
+                {!state!.enabled && !effect.stops.length && <li>{fill(c.effectNewLink, { name: label })}</li>}
+              </ul>
+              {state!.notes.map((note) => <p key={note} className="desk-method-note">{fill(c[note], { port: portOf(after.profiles!.find((row) => row.name === profile)!) })}</p>)}
+              <p>{deploys ? (apply!.id === "server.ha-apply" ? fill(c.effectPool, { entry: apply!.target }) : c.effectDeploy) : waits ? fill(c.effectWaits, { entry: waits }) : server!.deploy === "never" ? c.effectNotInstalled : c.doneSaved}</p>
+              {deploys && server!.deploy === "pending" && <p>{c.effectPending}</p>}
+            </>
+          )}
+        </>
+      ) : step === "warned" ? (
+        <div className="desk-alert warn" role="status">
+          <p><strong>{c.savedWarnings}</strong></p>
+          {warnings.map((line) => <p key={line}>{line}</p>)}
+        </div>
+      ) : step === "deploy" && failed ? (
+        <>
+          <OperationNotes
+            result={{ text: error instanceof OperationFailure ? error.text : "" }}
+            failed
+            language={language}
+            onDeploy={(target) => onNext("deploy", target)}
+          />
+          <p className="desk-alert warn" role="status">{c.deployFailed}</p>
+        </>
+      ) : step === "undo" && failed ? (
+        <p className="desk-alert warn" role="status">{c.undoFailed}</p>
+      ) : step === "undone" ? (
+        <p className="desk-alert ok" role="status">{c.undone}</p>
+      ) : step === "done" ? (
+        <>
+          <p className="desk-alert ok" role="status">
+            {!deploys ? c.doneSaved : fill(action?.kind === "disable" ? c.doneDisable : action?.kind === "makePrimary" ? c.donePrimary : c.doneEnable, { name: label })}
+          </p>
+          {apply?.via?.kind === "entryBlocks" && <p className="desk-alert warn">{fill(serversCopy(language).entryBlocks, { name: apply.via.entry })}</p>}
+          {notes.map(({ port, state: known }) => {
+            const owner = nameOf(after.profiles?.find((row) => will.includes(row.name) && portOf(row) === port)?.name ?? profile);
+            return (
+              <div key={port} className={`desk-alert ${known === "open" ? "" : "warn"}`}>
+                {known === "closed" && <p>{fill(c.portClosed, { port, name: owner })}</p>}
+                {known === "closed" && <code>ufw allow {port}</code>}
+                <p>{fill(known === "unknown" ? c.portUnknown : c.portPanel, { port, name: owner })}</p>
+              </div>
+            );
+          })}
+        </>
+      ) : (
+        <>
+          <p><strong>{{ certificate: c.stepCertificate, save: c.stepSave, deploy: c.stepDeploy, undo: c.stepUndo }[step]}</strong></p>
+          {step !== "undo" && deploys && <p>{c.keepOpen}</p>}
+        </>
+      )}
+      {mustCompare && !busy && ["review", "warned", "deploy"].includes(step) && (
+        <HeldConfirm language={language} unknown={held !== "yes"} compared={compared} onCompared={setCompared} />
+      )}
+    </TaskDialog>
+  );
+}

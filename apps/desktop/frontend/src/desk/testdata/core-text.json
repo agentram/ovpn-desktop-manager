@@ -29,5 +29,11 @@
   "adoptedWaits": "note: %s was adopted and waits for your answer, so %s. To take it into use: `xraykeeper server adopt --accept %s`",
   "settingsApply": "saved; apply with `xraykeeper deploy %s`",
   "settingsInit": "saved; `xraykeeper server init %s` uses them",
-  "infoSaved": "Apps show it after they refresh the subscription."
+  "infoSaved": "Apps show it after they refresh the subscription.",
+  "hysteriaToo": "To add Hysteria2 instead and keep the other profiles: xraykeeper server profile enable %s %s",
+  "portOpen": "port %s is open on the server; open it also in the panel of the provider if there is a firewall",
+  "portClosed": "port %s is closed on the server: run `ufw allow %s` there, or add it to xraykeeper_firewall_extra_%s_ports with Ansible. Open it also in the panel of the provider",
+  "portUnknown": "open %s in the firewall of the server and of its provider; with the Ansible role add it to xraykeeper_firewall_extra_%s_ports",
+  "profileMoves": "note: %s moves from %d/%s to %d/%s with the next deploy: links that people have for it stop working, subscriptions update themselves",
+  "xhttpTlsOff": "note: %s is off too, because it works only next to the TLS profile"
 }

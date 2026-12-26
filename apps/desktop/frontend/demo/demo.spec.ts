@@ -59,6 +59,20 @@ test("a visitor adds a server and it joins the workspace", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Norway oslo", exact: true })).toBeVisible();
 });
 
+test("a visitor turns on a connection method and compares all of them", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Servers");
+  await page.getByRole("button", { name: /helsinki/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Turn on: XHTTP + TLS" }).click();
+  await expect(dialog.getByText("Links that people have keep working.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Turn on and apply" }).click();
+  await expect(dialog.getByText("XHTTP + TLS is on, and the server uses it.")).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Back to the server" }).click();
+  await dialog.getByRole("button", { name: "Check all methods" }).click();
+  await expect(dialog.getByRole("table", { name: "Which method works best from here?" }).getByRole("rowheader")).toHaveText([/^Hysteria2/, /^TLS/, /^XHTTP \+ TLS/], { timeout: 20_000 });
+});
+
 test("the demo starts in the language and theme of the page that embeds it", async ({ page }) => {
   await page.goto("/?lang=ru&theme=dark");
   await expect(page.getByRole("heading", { level: 1, name: "Доступ работает" })).toBeVisible();

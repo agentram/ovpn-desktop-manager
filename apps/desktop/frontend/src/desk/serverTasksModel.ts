@@ -173,6 +173,8 @@ export interface CertificateResult {
   next: ("switch" | "init" | "deploy" | "restart")[];
   /** The TLS profile takes the place of REALITY: links with REALITY stop. */
   replacesReality: boolean;
+  /** Hysteria2 can use the certificate too, next to the other profiles. */
+  hysteria: boolean;
   /** certbot would bring the old certificate back; this ends its renewal on the server. */
   certbot?: string;
   /** Addresses of a domain that leads to more than one. */
@@ -189,6 +191,7 @@ const knownCertificateLines = [
   /^note: .+ has several addresses \(/,
   /^(next:| {5}) xraykeeper (server profile switch|server init|deploy|restart) /,
   /^The TLS profile takes the place of REALITY /,
+  /^To add Hysteria2 instead and keep the other profiles: /,
   /^Xray takes the new certificate within an hour; /,
 ];
 
@@ -204,6 +207,7 @@ export function parseCertificate(text: string): CertificateResult {
     foreign: text.includes("XrayKeeper did not get it"),
     next: next.filter(([, line]) => line.test(text)).map(([step]) => step),
     replacesReality: text.includes("takes the place of REALITY"),
+    hysteria: text.includes("To add Hysteria2 instead"),
     certbot: /^ {2}(sudo certbot delete --cert-name \S+)/m.exec(text)?.[1],
     addresses: /^note: .+ has several addresses \((.+?)\)/m.exec(text)?.[1],
     other: otherLines(text, knownCertificateLines),

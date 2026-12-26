@@ -1,6 +1,8 @@
 import catalogData from "./catalog.json";
 import qr from "./qr.png";
 import type { Server, User } from "../src/api";
+import { ENCRYPTED_XHTTP as XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS, profilesAfter } from "../src/desk/profileModel";
+import type { CoreProfile, MethodAction } from "../src/desk/profileModel";
 import type { Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Route, ServerLive, UserLive } from "../src/desk/api";
 
 // Stands in for the worker in the browser demo. It answers the calls Desk makes with
@@ -12,9 +14,16 @@ declare const __CORE_VERSION__: string;
 const catalog = catalogData as Action[];
 const GB = 1024 ** 3;
 const DAY = 86_400_000;
-const REALITY = "vless-reality-tcp-vision";
-const TLS = "vless-tcp-tls-selfsni-web";
-const XHTTP = "vless-xhttp-vlessenc";
+/** Every profile of Core; the page has its own texts for them. */
+const profiles = (enabled: string[]): CoreProfile[] => {
+  const row = (name: string, label: string, port: number, network = "tcp", certificate = false) =>
+    ({ name, label, port, network, certificate, description: label, apps: "" });
+  return [
+    row(REALITY, "REALITY", 443), row(TLS, "TLS", 443, "tcp", true), row(XHTTP, "Encrypted XHTTP", 13180), row(PLAIN_XHTTP, "Plain XHTTP", 13179),
+    row(XHTTP_REALITY, "XHTTP + REALITY", enabled.includes(TLS) ? 8443 : 443), row(XHTTP_TLS, "XHTTP + TLS", 443),
+    row(HYSTERIA2, "Hysteria2", 443, "udp", true),
+  ];
+};
 // The test code opens a page of the project site that says what a real one does.
 const LINK = "https://agentram.github.io/xraykeeper/demo/code/";
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -45,7 +54,7 @@ const vpn = (id: string, name: string, country: string, profiles: string[], extr
 });
 
 let servers: Server[] = [
-  vpn("helsinki", "helsinki", "FI", [REALITY, TLS], { delivery: true }),
+  vpn("helsinki", "helsinki", "FI", [TLS, HYSTERIA2], { delivery: true }),
   vpn("paris", "paris-entry", "FR", [REALITY], {
     role: "proxy",
     backends: [
@@ -341,7 +350,7 @@ function apply(request: ActionRequest, plan: Plan): Result {
       if (server)
         servers = servers.map((row) => row !== server ? row : {
           ...row, deploy: "pending",
-          profiles: action === "server.profile.disable" ? row.profiles.filter((id) => id !== profile) : [...new Set([...row.profiles, profile])],
+          profiles: profilesAfter(row.profiles, action as MethodAction["action"], profile),
           primaryProfile: action === "server.profile.switch" ? profile : row.primaryProfile,
         });
       return { text: `saved for ${server?.name ?? ""}; deploy to apply` };
@@ -402,14 +411,23 @@ function apply(request: ActionRequest, plan: Plan): Result {
     case "server.profile.list":
       return {
         data: {
-          profiles: [[REALITY, 443, "Looks like a normal HTTPS site"], [TLS, 8443, "Uses the server's own domain"], [XHTTP, 9443, "Extra encryption for difficult networks"]]
-            .map(([id, port, description]) => ({
-              name: id, port, description, status: "recommended",
-              enabled: !!server?.profiles.includes(String(id)), primary: server?.primaryProfile === id,
-            })),
+          profiles: profiles(server?.profiles ?? []).map((row) => ({
+            ...row, status: "recommended",
+            enabled: !!server?.profiles.includes(row.name), primary: server?.primaryProfile === row.name,
+          })),
         },
       };
     case "user.probe":
+      if (values["all-profiles"] === "true")
+        return {
+          text: JSON.stringify({
+            server: server?.name,
+            profiles: profiles(server?.profiles ?? []).filter((row) => server?.profiles.includes(row.name)).map((row, index) => ({
+              profile: row.name, label: row.label, port: row.port, network: row.network, checked: row.name !== PLAIN_XHTTP, success: true,
+              ttfb_ms: 96 + index * 23, speed_mbps: row.name === HYSTERIA2 ? 211.4 : 164.2 - index * 38,
+            })),
+          }),
+        };
       return { text: `${name} on ${server?.name ?? ""}: connected, HTTP 204, 184 ms` };
     case "server.monitor.status":
       return {
@@ -452,6 +470,7 @@ function answer(method: string, args: any[]): unknown {
     case "Catalog": return catalog;
     case "Servers": return { items: servers };
     case "Users": return { items: people.map(user) };
+    case "ConnectionProfiles": return profiles(args[0]);
     case "CheckUsers": return { items: people.map((person) => person.username) };
     case "DeskConfigure": checking = !!args[0]?.enabled; return snapshot();
     case "DeskSnapshot": return snapshot();

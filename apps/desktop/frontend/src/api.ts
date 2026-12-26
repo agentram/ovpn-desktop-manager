@@ -1,3 +1,4 @@
+import type { CoreProfile } from './desk/profileModel';
 export interface Server { proxyPreset?: string; backends?: {serverId: string; enabled: boolean; priority: number}[]; id: string; name: string; role: string; country?: string; enabled: boolean; primaryProfile: string; profiles: string[]; xrayVersion: string; runtime: string; hasDomain?: boolean; delivery?: boolean; subscription?: SubscriptionState; deploy?: DeployState; lastDeployAt?: string }
 /** Managed-subscription publication of a server (Core 1.17.0+). */
 export type SubscriptionState = 'off' | 'pending' | 'published';
@@ -17,6 +18,7 @@ export const backend = {
   hello: () => invoke<{protocolVersion: number; engineVersion: string}>('Hello'),
   servers: (cursor = '') => invoke<ServerPage>('Servers', cursor),
   users: (cursor = '') => invoke<UserPage>('Users', cursor),
+  connectionProfiles: (enabled: string[]) => invoke<CoreProfile[]>('ConnectionProfiles', enabled),
   checkUsers: (serverId: string, cursor = '') => invoke<CheckUserPage>('CheckUsers', serverId, cursor),
 };
 

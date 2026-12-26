@@ -28,13 +28,13 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
       alive.current = false;
     };
   }, []);
-  async function run(request: ActionRequest): Promise<Result | null> {
+  async function run(request: ActionRequest, compared = false): Promise<Result | null> {
     setBusy(true);
     setError(null);
     setJob(null);
     try {
       const plan = await desk.plan(request);
-      const started = await desk.start(plan, requestKey());
+      const started = await desk.start(plan, requestKey(), compared);
       if (alive.current) setJob(started);
       shown.started(started);
       onStarted(started);

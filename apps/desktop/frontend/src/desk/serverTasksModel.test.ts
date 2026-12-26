@@ -64,9 +64,11 @@ test("the difference with a server names who loses access", () => {
 
 test("a certificate names its end and the next step", () => {
   assert.deepEqual(parseCertificate("node has a certificate for vpn.example.test, valid until 2027-03-20\nnext: xraykeeper deploy node (it starts the automatic renewal)\n"),
-    { until: "2027-03-20", foreign: false, next: ["deploy"], replacesReality: false, certbot: undefined, addresses: undefined, other: [] });
+    { until: "2027-03-20", foreign: false, next: ["deploy"], replacesReality: false, hysteria: false, certbot: undefined, addresses: undefined, other: [] });
   const result = parseCertificate("node has a certificate for vpn.example.test, valid until 2027-03-20. XrayKeeper did not get it, so it stays as it is and whatever got it renews it.\nnext: xraykeeper server profile switch node vless-tcp-tls-selfsni-web\n      xraykeeper deploy node\nThe TLS profile takes the place of REALITY on port 443: links with REALITY stop working, subscriptions update themselves.\n");
-  assert.deepEqual(result, { until: "2027-03-20", foreign: true, next: ["switch", "deploy"], replacesReality: true, certbot: undefined, addresses: undefined, other: [] });
+  assert.deepEqual(result, { until: "2027-03-20", foreign: true, next: ["switch", "deploy"], replacesReality: true, hysteria: false, certbot: undefined, addresses: undefined, other: [] });
+  const both = parseCertificate("node has a certificate for vpn.example.test, valid until 2027-03-20\nnext: xraykeeper server profile switch node vless-tcp-tls-selfsni-web\n      xraykeeper deploy node\nTo add Hysteria2 instead and keep the other profiles: xraykeeper server profile enable node hysteria2\n");
+  assert.deepEqual([both.hysteria, both.other], [true, []]);
   assert.deepEqual(parseCertificate("Xray takes the new certificate within an hour; `xraykeeper restart node` does it now.").next, []);
 });
 
@@ -195,9 +197,9 @@ test("every sentence of Core that Desk reads is understood", () => {
   const domain = "vpn.example.test";
   const got = parseCertificate([
     says("addresses", domain, "192.0.2.1, 2001:db8::1", "main"), says("certificate", "main", domain, "2027-03-20"), says("terms", "https://example.test/terms"),
-    says("oldFiles"), says("certbot", domain), says("nextSwitch", "main", "vless-tcp-tls-selfsni-web"), says("reality"), says("withinAnHour", "main"),
+    says("oldFiles"), says("certbot", domain), says("nextSwitch", "main", "vless-tcp-tls-selfsni-web"), says("hysteriaToo", "main", "hysteria2"), says("reality"), says("withinAnHour", "main"),
   ].join("\n"));
-  assert.deepEqual(got, { until: "2027-03-20", foreign: false, next: ["switch"], replacesReality: true,
+  assert.deepEqual(got, { until: "2027-03-20", foreign: false, next: ["switch"], replacesReality: true, hysteria: true,
     certbot: `sudo certbot delete --cert-name ${domain}`, addresses: "192.0.2.1, 2001:db8::1", other: [] });
   const foreign = parseCertificate(says("certificateForeign", "main", domain, "2027-03-20"));
   assert.deepEqual([foreign.foreign, foreign.other], [true, []]);
