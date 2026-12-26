@@ -29,6 +29,8 @@ const (
 	maxCopiesKept     = 100
 
 	copyTimeout = 15 * time.Minute
+	// RestoreLimit ends an import that hangs. Until then nothing may stop it, also not the end of Desk.
+	RestoreLimit = copyTimeout
 	// copyCheckEvery is how often Desk looks whether an automatic copy is due.
 	copyCheckEvery = time.Minute
 	// copyRetryAfter is the pause after an automatic copy that failed, and copyBusyRetry the one
@@ -215,8 +217,9 @@ func (c *Copies) load() (copyRecord, error) {
 	return record, nil
 }
 
-// save never leaves a half of a file: another Desk can read or write the same one.
-func (c *Copies) save(record copyRecord) error {
+// save never leaves a half of a file: another Desk can read or write the same one. With aside the
+// present file gets that name, but only when the new one is complete.
+func (c *Copies) save(record copyRecord, aside string) error {
 	raw, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
 		return err
@@ -229,8 +232,14 @@ func (c *Copies) save(record copyRecord) error {
 		return err
 	}
 	_, err = temporary.Write(append(raw, '\n'))
-	if err = errors.Join(err, temporary.Close()); err == nil {
-		err = os.Rename(temporary.Name(), c.path)
+	err = errors.Join(err, temporary.Close())
+	if err == nil && aside != "" {
+		err = os.Rename(c.path, aside)
+	}
+	if err == nil {
+		if err = os.Rename(temporary.Name(), c.path); err != nil && aside != "" {
+			_ = os.Rename(aside, c.path)
+		}
 	}
 	if err != nil {
 		_ = os.Remove(temporary.Name())
@@ -245,13 +254,12 @@ func (c *Copies) change(edit func(*copyRecord)) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	record, err := c.load()
+	aside := ""
 	if err != nil {
-		if err := os.Rename(c.path, c.path+".unreadable"); err != nil {
-			return err
-		}
+		aside = c.path + ".unreadable"
 	}
 	edit(&record)
-	return c.save(record)
+	return c.save(record, aside)
 }
 
 // note saves what an automatic copy did. It never replaces settings that cannot be read, and an
@@ -264,7 +272,7 @@ func (c *Copies) note(edit func(*copyRecord)) {
 		return
 	}
 	edit(&record)
-	if c.save(record) != nil {
+	if c.save(record, "") != nil {
 		c.unsaved = &record
 	}
 }
@@ -765,7 +773,7 @@ func (c *Copies) Restore(ctx context.Context, request RestoreRequest) (RestoreRe
 		// The worker made this database at its first start. Core keeps it under another name.
 		args = append(args, "--replace")
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), RestoreLimit)
 	defer cancel()
 	out, err := runCommand(ctx, c.cfg, request.Password, append(args, "--", file)...)
 	var failure *CommandError

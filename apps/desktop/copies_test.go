@@ -166,6 +166,13 @@ func TestHostKeepsHeldSubscriptions(t *testing.T) {
 	}
 }
 
+// TestDeskWaitsLongerThanARestoreTakes: the end of Desk must not kill an import that still may run.
+func TestDeskWaitsLongerThanARestoreTakes(t *testing.T) {
+	if restoreStopLimit <= desktop.RestoreLimit {
+		t.Fatalf("Desk waits %s, and an import can take %s", restoreStopLimit, desktop.RestoreLimit)
+	}
+}
+
 func TestPlansAreForgotten(t *testing.T) {
 	var kept plans
 	for i := range plansKept + 1 {

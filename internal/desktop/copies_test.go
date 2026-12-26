@@ -647,6 +647,14 @@ func TestUnreadableSettingsAreKept(t *testing.T) {
 	if status := c.status(t); !status.SettingsUnreadable {
 		t.Fatalf("status = %+v", status)
 	}
+	// A choice that cannot be saved changes nothing, so the person still sees the notice.
+	noDate := time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC) // JSON has no such year
+	if err := c.change(func(record *copyRecord) { record.LastAt = &noDate }); err == nil {
+		t.Fatal("an impossible record was saved")
+	}
+	if raw, _ := os.ReadFile(c.path); string(raw) != damaged || !c.status(t).SettingsUnreadable {
+		t.Fatalf("a failed save lost the settings: %q", raw)
+	}
 	// Choosing again is the way out, and the old file stays.
 	c.make(t, c.request())
 	if raw, _ := os.ReadFile(c.path + ".unreadable"); string(raw) != damaged {

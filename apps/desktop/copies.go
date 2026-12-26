@@ -16,8 +16,9 @@ const (
 	copyStartLimit = 20 * time.Second
 	// copyStopLimit leaves a stopped copy time to remove its temporary files.
 	copyStopLimit = 12 * time.Second
-	// restoreStopLimit is how long Desk waits at its end for a restore, which must not stop halfway.
-	restoreStopLimit = 5 * time.Minute
+	// restoreStopLimit is how long Desk waits at its end for a restore, which must not stop halfway:
+	// longer than the import itself can take.
+	restoreStopLimit = desktop.RestoreLimit + copyStopLimit
 
 	// restoreRunningEvent tells the page that Desk does not close now.
 	restoreRunningEvent = "desk:restore-running"
