@@ -2095,6 +2095,9 @@ progress[data-level="warn"] {
 .desk-form p.desk-method-note {
   color: var(--warn);
 }
+.desk-table th[scope="row"] small {
+  display: block;
+}
 .desk-profile-checks {
   margin: 8px 0 20px;
 }

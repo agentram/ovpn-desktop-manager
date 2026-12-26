@@ -26,9 +26,9 @@ const en = {
   aboutXhttpTls: "When TLS connects but is slow or breaks. It works next to TLS and can go through a CDN.",
   aboutHysteria: "When the network is slow or loses data. It uses UDP and needs a domain with a certificate.",
   appsAlmostAll: "almost all",
-  appsXray: "XrayKeeper Tunnel and apps on Xray or Mihomo, not sing-box",
+  appsXray: "XrayKeeper Tunnel and those on Xray or Mihomo, not sing-box",
   appsPlain: "XrayKeeper Tunnel; new apps on Xray refuse it",
-  appsHysteria: "apps on Xray, sing-box or Mihomo, not yet XrayKeeper Tunnel",
+  appsHysteria: "those on Xray, sing-box or Mihomo, not yet XrayKeeper Tunnel",
 
   needsDomain: "Needs a domain for this server.",
   needsTLS: "Works only together with TLS. Turn on TLS first.",
@@ -133,9 +133,9 @@ const ru: typeof en = {
   aboutXhttpTls: "Если TLS подключается, но работает медленно или обрывается. Работает рядом с TLS и может идти через CDN.",
   aboutHysteria: "Если сеть медленная или теряет данные. Использует UDP, нужен домен с сертификатом.",
   appsAlmostAll: "почти все",
-  appsXray: "XrayKeeper Tunnel и приложения на Xray или Mihomo, кроме sing-box",
+  appsXray: "XrayKeeper Tunnel и другие на Xray или Mihomo, кроме sing-box",
   appsPlain: "XrayKeeper Tunnel; новые приложения на Xray его не принимают",
-  appsHysteria: "приложения на Xray, sing-box или Mihomo; XrayKeeper Tunnel пока нет",
+  appsHysteria: "на Xray, sing-box или Mihomo; XrayKeeper Tunnel пока нет",
 
   needsDomain: "Нужен домен для этого сервера.",
   needsTLS: "Работает только вместе с TLS. Сначала включите TLS.",
@@ -240,7 +240,7 @@ const zh: typeof en = {
   aboutXhttpTls: "TLS 能连接但缓慢或中断时使用。与 TLS 并存，可以经过 CDN。",
   aboutHysteria: "网络缓慢或丢包时使用。使用 UDP，需要带证书的域名。",
   appsAlmostAll: "几乎所有应用",
-  appsXray: "XrayKeeper Tunnel 以及基于 Xray 或 Mihomo 的应用，不含 sing-box",
+  appsXray: "XrayKeeper Tunnel，以及基于 Xray 或 Mihomo 的应用，不含 sing-box",
   appsPlain: "XrayKeeper Tunnel；基于 Xray 的新应用会拒绝它",
   appsHysteria: "基于 Xray、sing-box 或 Mihomo 的应用，XrayKeeper Tunnel 暂不支持",
 

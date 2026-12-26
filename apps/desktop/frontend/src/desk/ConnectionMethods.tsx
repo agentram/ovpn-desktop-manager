@@ -40,7 +40,9 @@ export function ConnectionMethods({
   const c = methodsCopy(language);
   const sc = serversCopy(language);
   const { profiles, failed } = useProfiles(server.profiles);
-  const states = methodStates(server, servers, profiles ?? []);
+  // What people use now comes first.
+  const states = methodStates(server, servers, profiles ?? [])
+    .sort((a, b) => Number(b.primary) - Number(a.primary) || Number(b.enabled) - Number(a.enabled));
   const apply = cardAction(server, servers);
   const usage = profileUsage([server], snapshot)?.rows ?? [];
   const label = (action: MethodAction) =>

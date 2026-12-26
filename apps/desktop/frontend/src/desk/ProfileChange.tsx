@@ -32,6 +32,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const after = useProfiles(will);
   const [step, setStep] = useState<Step>("review");
   const [saved, setSaved] = useState("");
+  const [applied, setApplied] = useState("");
   const [compared, setCompared] = useState(false);
   const now = useRef({ profiles: was, primaryProfile: server?.primaryProfile ?? "" });
   const { run, job, busy, error, setError } = useOperation(panel, onStarted);
@@ -58,7 +59,10 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
       return;
     }
     setStep("deploy");
-    if (await run({ action: deploys, values: {}, arguments: [apply.target] }, compared)) setStep("done");
+    const result = await run({ action: deploys, values: {}, arguments: [apply.target] }, compared);
+    if (!result) return;
+    setApplied(result.text ?? "");
+    setStep("done");
   }
   async function change() {
     if (!action) return;
@@ -169,6 +173,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
           <p className="desk-alert ok" role="status">
             {!deploys ? c.doneSaved : fill(action?.kind === "disable" ? c.doneDisable : action?.kind === "makePrimary" ? c.donePrimary : c.doneEnable, { name: label })}
           </p>
+          <OperationNotes result={{ text: applied }} failed={false} language={language} onDeploy={(target) => onNext("deploy", target)} />
           {apply?.via?.kind === "entryBlocks" && <p className="desk-alert warn">{fill(serversCopy(language).entryBlocks, { name: apply.via.entry })}</p>}
           {notes.map(({ port, state: known }) => {
             const owner = nameOf(after.profiles?.find((row) => will.includes(row.name) && portOf(row) === port)?.name ?? profile);
