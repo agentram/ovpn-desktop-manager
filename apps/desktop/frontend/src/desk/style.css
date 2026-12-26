@@ -2082,6 +2082,32 @@ progress[data-level="warn"] {
   margin-top: auto;
   padding-top: 6px;
 }
+.desk-effects {
+  margin: 0;
+  padding-left: 18px;
+}
+.desk-effects li {
+  margin: 4px 0;
+}
+.desk-effects .danger {
+  color: var(--danger);
+}
+.desk-form p.desk-method-note {
+  color: var(--warn);
+}
+.desk-table th[scope="row"] small {
+  display: block;
+}
+.desk-profile-checks {
+  margin: 8px 0 20px;
+}
+.desk-profile-check-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 12px 0;
+}
 .desk-methods-pending {
   display: flex;
   align-items: center;

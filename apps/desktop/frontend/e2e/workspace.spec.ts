@@ -1294,8 +1294,10 @@ test("connection methods follow Core rules and open the matching change", async 
   await page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Primary fixture", exact: true }) }).click();
   const dialog = page.getByRole("dialog");
   const methods = dialog.getByRole("region", { name: "Connection methods" });
-  await expect(methods.getByRole("listitem")).toHaveCount(4);
-  const tls = methods.getByRole("listitem", { name: "TLS" });
+  // Every profile that Core knows, the default first.
+  await expect(methods.getByRole("listitem")).toHaveCount(7);
+  const tls = methods.getByRole("listitem", { name: "TLS", exact: true });
+  await expect(methods.getByRole("listitem").first()).toHaveAccessibleName("TLS");
   await expect(tls.getByText("Default", { exact: true })).toBeVisible();
   await expect(tls.getByText("Make another method the default to turn this one off.")).toBeVisible();
   // Nothing to turn off here: the only button gets a certificate.
@@ -1303,18 +1305,22 @@ test("connection methods follow Core rules and open the matching change", async 
   // The fixture keeps REALITY on next to the TLS default (the 443 replacement
   // rule is covered by unit tests); it can become the default but is never
   // offered as a second enable.
-  const reality = methods.getByRole("listitem", { name: "REALITY" });
+  const reality = methods.getByRole("listitem", { name: "REALITY", exact: true });
   await expect(reality.getByRole("button", { name: "Make default: REALITY" })).toBeVisible();
   await expect(reality.getByRole("button", { name: /^Turn on/ })).toHaveCount(0);
   const plain = methods.getByRole("listitem", { name: "Plain XHTTP" });
-  await expect(plain.getByText(/not encrypted in transport/)).toBeVisible();
+  await expect(plain.getByText(/does not encrypt/)).toBeVisible();
   const encrypted = methods.getByRole("listitem", { name: "Encrypted XHTTP" });
-  await expect(encrypted.getByText(/open port 13180/)).toBeVisible();
+  await expect(encrypted.getByText(/Needs port 13180\/tcp open/)).toBeVisible();
   await encrypted.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
   const change = page.getByRole("dialog");
-  await expect(change.getByRole("heading", { name: "Enable connection method" })).toBeVisible();
-  await expect(change.getByText(/xraykeeper server profile enable 'Primary fixture' vless-xhttp-vlessenc/)).toBeVisible();
-  await change.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(change.getByRole("heading", { name: "Turn on Encrypted XHTTP" })).toBeVisible();
+  // Nothing was installed on the fixture, so nobody has a link that works and there is nothing to deploy.
+  await expect(change.getByText("Port 13180/tcp must be open", { exact: false })).toBeVisible();
+  await expect(change.getByText("keep working", { exact: false })).toHaveCount(0);
+  await expect(change.getByText("The server is not installed yet", { exact: false })).toBeVisible();
+  await expect(change.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await change.getByRole("button", { name: "Close", exact: true }).last().click();
 });
 
 test("subscription mode shows where subscriptions come from and offers the next step", async ({ page, request }) => {

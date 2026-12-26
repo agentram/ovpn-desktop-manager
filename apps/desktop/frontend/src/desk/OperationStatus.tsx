@@ -9,6 +9,8 @@ import { activeOperation, checkLabels, diagnosticChecks, operationProgress, prof
 import { elapsed, jobDuration, jobFraction } from "./operationLog";
 import type { LogEntry } from "./operationLog";
 import { phaseLine } from "./phase";
+import { ProfileCheckTable } from "./ProfileCheckTable";
+import { profileChecks } from "./profileModel";
 
 export function progressStepLabel(job: Job, step: Job["steps"][number], language: Language) {
   if (!activeOperation(job) && step.state === "queued") return operatorCopy(language).notStarted;
@@ -286,6 +288,7 @@ export function OperationOutput({
   const [wrap, setWrap] = useState(false);
   const checks = action === "doctor" ? diagnosticChecks(result) : [];
   const profiles = action === "server.profile.list" ? profileRows(result) : [];
+  const compared = action === "user.probe" ? profileChecks(result.text) : null;
   return (
     <>
       {checks.length > 0 && (
@@ -304,6 +307,7 @@ export function OperationOutput({
           </table>
         </div>
       )}
+      {compared && <ProfileCheckTable checks={compared} language={language} />}
       {profiles.length > 0 && (
         <div className="table-scroll desk-profile-results">
           <table className="desk-table" aria-label={t.profileTable}>
@@ -331,7 +335,7 @@ export function OperationOutput({
         </div>
       )}
       {result.text && (
-        <details className="desk-output" open={checks.length === 0 && profiles.length === 0}>
+        <details className="desk-output" open={checks.length === 0 && profiles.length === 0 && !compared}>
           <summary>{labels.output}</summary>
           <label className="desk-check">
             <input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.target.checked)} />

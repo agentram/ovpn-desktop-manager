@@ -10,6 +10,7 @@ import { contextualActions } from "./actions";
 import { HighAvailability } from "./HighAvailability";
 import { ConnectionMethods } from "./ConnectionMethods";
 import { Monitoring } from "./Monitoring";
+import { ProfileChecks } from "./ProfileChecks";
 import { serverSignal } from "./haModel";
 import type { Selection } from "./ActionDialog";
 import { commandHelp } from "./operator";
@@ -199,10 +200,15 @@ export function Detail({
           <ConnectionMethods
             server={server}
             servers={servers}
+            snapshot={snapshot}
             language={language}
             canChoose={(id) => catalog.some((action) => action.id === id)}
             onChoose={choose}
           />
+        )}
+        {/* An old Core compares nothing. */}
+        {server && server.deploy !== "never" && catalog.some((action) => action.id === "user.probe" && action.fields.some((field) => field.name === "all-profiles")) && (
+          <ProfileChecks server={server} snapshot={snapshot} language={language} panel={panel} onStarted={(job) => job && onStarted?.(job)} />
         )}
         {server && (
           <Monitoring

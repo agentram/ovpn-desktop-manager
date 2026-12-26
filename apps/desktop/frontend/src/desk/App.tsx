@@ -28,6 +28,8 @@ import { CopyDialog } from "./CopyDialog";
 import { copyAge, copyNotice } from "./copyModel";
 import { HeldSubscriptions } from "./HeldSubscriptions";
 import { RestoreDialog } from "./RestoreDialog";
+import { ProfileChange } from "./ProfileChange";
+import type { MethodAction } from "./profileModel";
 import { ServerCertificate } from "./ServerCertificate";
 import { ServerSettings } from "./ServerSettings";
 import { SubscriptionInfoDialog } from "./SubscriptionInfoDialog";
@@ -37,15 +39,18 @@ import { useCopies } from "./useCopies";
 import { CommandPalette } from "./CommandPalette";
 import type { Screen } from "./CommandPalette";
 import { Icon } from "./Icons";
-import { isPaletteShortcut } from "./palette";
+import { isPaletteShortcut, paletteShortcut } from "./palette";
 import type { Language } from "./strings";
 
 // Actions with a dialog of their own instead of the form made from the catalog.
-const tasks: Record<string, "settings" | "takeOver" | "certificate" | "info"> = {
+const tasks: Record<string, "settings" | "takeOver" | "certificate" | "info" | "profile"> = {
   "server.settings": "settings",
   "server.set-settings": "settings",
   "server.take-over": "takeOver",
   "server.certificate": "certificate",
+  "server.profile.enable": "profile",
+  "server.profile.disable": "profile",
+  "server.profile.switch": "profile",
   "subscription.info": "info",
   "subscription.set-info": "info",
 };
@@ -73,7 +78,7 @@ export function App() {
   const [serverWizard, setServerWizard] = useState(false);
   const [settings, setSettings] = useState(false);
   const [palette, setPalette] = useState(false);
-  const [task, setTask] = useState<{ kind: (typeof tasks)[string]; server?: string } | null>(null);
+  const [task, setTask] = useState<{ kind: (typeof tasks)[string]; action: string; server?: string; profile?: string } | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -188,9 +193,12 @@ export function App() {
       return;
     }
     const kind = tasks[value.action.id];
-    if (kind) {
+    const server = value.arguments?.[0] || value.values?.server || undefined;
+    const profile = value.arguments?.[1] || undefined;
+    // Without a method there is nothing to explain yet: the form asks for it.
+    if (kind && (kind !== "profile" || (server && profile))) {
       setSelection(null);
-      setTask({ kind, server: value.arguments?.[0] || value.values?.server || undefined });
+      setTask({ kind, action: value.action.id, server, profile });
       return;
     }
     setSelection({ ...value, values: actionValues(value.action, value.values), compared, turn: ++turns.current });
@@ -201,6 +209,11 @@ export function App() {
     setSelection(null);
     setServerWizard(false);
     const server = servers.find((item) => item.name === name);
+    if (action === "server.show") {
+      void refresh();
+      if (server) setDetail({ server });
+      return;
+    }
     const apply = action === "deploy" && server
       ? cardAction({ ...server, deploy: server.deploy === "never" ? "never" : "pending" }, servers)
       : null;
@@ -208,7 +221,7 @@ export function App() {
     else if (apply && server) setDetail({ server });
     else choose(action, {}, profile ? [name, profile] : [name]);
   }
-  const ServerTask = task && task.kind !== "info" ? serverTasks[task.kind] : null;
+  const ServerTask = task && task.kind !== "info" && task.kind !== "profile" ? serverTasks[task.kind] : null;
   const cc = copiesCopy(language);
   const canRestore = copyStatus !== null && !servers.length && !users.length;
   const syncAction = catalog.find((action) => action.id === "subscription.sync");
@@ -311,7 +324,7 @@ export function App() {
           >
             <Icon name="search" />
             {uiCopy(language).paletteOpen}
-            <kbd>⌘K</kbd>
+            <kbd>{paletteShortcut()}</kbd>
           </button>
           <button
             className="button"
@@ -516,7 +529,7 @@ export function App() {
           onTakeOver={catalog.some((action) => action.id === "server.take-over")
             ? (server) => {
                 setSelection(null);
-                setTask({ kind: "takeOver", server });
+                setTask({ kind: "takeOver", action: "server.take-over", server });
               }
             : undefined}
           onReviewDeploy={(server) => choose("deploy", {}, [server])}
@@ -562,6 +575,7 @@ export function App() {
         <Detail
           language={language}
           {...detail}
+          server={detail.server && (servers.find((server) => server.id === detail.server!.id) ?? detail.server)}
           servers={servers}
           snapshot={visibleSnapshot}
           catalog={catalog}
@@ -578,9 +592,29 @@ export function App() {
           language={language}
           servers={servers}
           server={task.server}
+          profile={task.profile}
+          held={held}
           panel={panelHost}
           onStarted={onJobChange}
           onClose={() => setTask(null)}
+          onNext={nextStep}
+        />
+      )}
+      {task?.kind === "profile" && (
+        <ProfileChange
+          key={task.action + task.server + task.profile}
+          language={language}
+          servers={servers}
+          server={task.server}
+          profile={task.profile}
+          action={task.action as MethodAction["action"]}
+          held={held}
+          panel={panelHost}
+          onStarted={onJobChange}
+          onClose={() => {
+            setTask(null);
+            void refresh();
+          }}
           onNext={nextStep}
         />
       )}
@@ -715,7 +749,7 @@ export function App() {
           </section>
           <details>
             <summary>{t.advanced}</summary>
-            <p>{activityCopy(language).findActions}</p>
+            <p>{fill(activityCopy(language).findActions, { keys: paletteShortcut() })}</p>
             <button
               className="button"
               onClick={() => {

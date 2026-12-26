@@ -1,0 +1,15 @@
+[
+  {"primary": "vless-reality-tcp-vision", "profiles": ["vless-reality-tcp-vision"], "action": "server.profile.enable", "profile": "hysteria2", "after": ["vless-reality-tcp-vision", "hysteria2"]},
+  {"primary": "vless-reality-tcp-vision", "profiles": ["vless-reality-tcp-vision", "hysteria2"], "action": "server.profile.disable", "profile": "hysteria2", "after": ["vless-reality-tcp-vision"]},
+  {"primary": "vless-reality-tcp-vision", "profiles": ["vless-reality-tcp-vision", "vless-xhttp-reality"], "action": "server.profile.switch", "profile": "vless-tcp-tls-selfsni-web", "after": ["vless-tcp-tls-selfsni-web", "vless-xhttp-reality"]},
+  {"primary": "vless-tcp-tls-selfsni-web", "profiles": ["vless-tcp-tls-selfsni-web", "vless-xhttp-tls", "hysteria2"], "action": "server.profile.switch", "profile": "vless-reality-tcp-vision", "after": ["vless-reality-tcp-vision", "hysteria2"]},
+  {"primary": "vless-xhttp-vlessenc", "profiles": ["vless-xhttp-vlessenc", "vless-reality-tcp-vision"], "action": "server.profile.switch", "profile": "vless-tcp-tls-selfsni-web", "after": ["vless-tcp-tls-selfsni-web", "vless-xhttp-vlessenc"]},
+  {"primary": "vless-xhttp-vlessenc", "profiles": ["vless-xhttp-vlessenc", "vless-tcp-tls-selfsni-web", "vless-xhttp-tls"], "action": "server.profile.switch", "profile": "vless-reality-tcp-vision", "after": ["vless-reality-tcp-vision", "vless-xhttp-vlessenc"]},
+  {"primary": "vless-tcp-tls-selfsni-web", "profiles": ["vless-tcp-tls-selfsni-web", "vless-xhttp-tls"], "action": "server.profile.switch", "profile": "vless-xhttp-tls", "after": ["vless-xhttp-tls", "vless-tcp-tls-selfsni-web"]},
+  {"primary": "hysteria2", "profiles": ["hysteria2", "vless-reality-tcp-vision"], "action": "server.profile.switch", "profile": "vless-reality-tcp-vision", "after": ["vless-reality-tcp-vision", "hysteria2"]},
+  {"primary": "vless-tcp-tls-selfsni-web", "profiles": ["vless-tcp-tls-selfsni-web"], "action": "server.profile.enable", "profile": "vless-xhttp-tls", "after": ["vless-tcp-tls-selfsni-web", "vless-xhttp-tls"]},
+  {"primary": "vless-reality-tcp-vision", "profiles": ["vless-reality-tcp-vision"], "action": "server.profile.switch", "profile": "vless-xhttp-plain", "after": ["vless-xhttp-plain", "vless-reality-tcp-vision"]},
+  {"primary": "vless-reality-tcp-vision", "profiles": ["vless-reality-tcp-vision"], "action": "server.profile.enable", "profile": "vless-xhttp-tls", "after": ["vless-reality-tcp-vision"]},
+  {"primary": "vless-reality-tcp-vision", "profiles": ["vless-reality-tcp-vision"], "action": "server.profile.switch", "profile": "vless-xhttp-tls", "after": ["vless-reality-tcp-vision"]},
+  {"primary": "hysteria2", "profiles": ["hysteria2", "vless-tcp-tls-selfsni-web", "vless-xhttp-tls"], "action": "server.profile.disable", "profile": "vless-tcp-tls-selfsni-web", "after": ["hysteria2", "vless-tcp-tls-selfsni-web", "vless-xhttp-tls"]}
+]

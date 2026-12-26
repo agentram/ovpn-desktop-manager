@@ -28,13 +28,13 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
       alive.current = false;
     };
   }, []);
-  async function run(request: ActionRequest): Promise<Result | null> {
+  async function run(request: ActionRequest, compared = false): Promise<Result | null> {
     setBusy(true);
     setError(null);
     setJob(null);
     try {
       const plan = await desk.plan(request);
-      const started = await desk.start(plan, requestKey());
+      const started = await desk.start(plan, requestKey(), compared);
       if (alive.current) setJob(started);
       shown.started(started);
       onStarted(started);
@@ -63,5 +63,18 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
       if (alive.current) setBusy(false);
     }
   }
-  return { run, job, busy, error, setError };
+  /** A question between two operations: the dialog stays busy, and a failure is shown the same way. */
+  async function read<T>(ask: () => Promise<T>): Promise<T | null> {
+    setBusy(true);
+    setError(null);
+    try {
+      return await ask();
+    } catch (failure) {
+      if (alive.current) setError(failure);
+      return null;
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
+  return { run, read, job, busy, error, setError };
 }

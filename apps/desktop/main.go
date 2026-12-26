@@ -165,6 +165,11 @@ func (s *DeskService) CheckUsers(ctx context.Context, serverID, cursor string) (
 	return w.CheckUsers(ctx, serverID, cursor)
 }
 
+// ConnectionProfiles lists the profiles of Core with their ports on a server with the enabled ones.
+func (s *DeskService) ConnectionProfiles(enabled []string) ([]desktop.Profile, error) {
+	return desktop.Profiles(enabled), nil
+}
+
 func (s *DeskService) PlanUser(ctx context.Context, request dto.UserPlanRequest) (dto.UserPlan, error) {
 	w, err := s.connect()
 	if err != nil {

@@ -3,6 +3,7 @@ import type { Server } from "../api";
 import type { Job } from "./api";
 import { fill, serverTasksCopy } from "./strings";
 import type { Language } from "./strings";
+import type { Held } from "./copyModel";
 import type { PanelHost } from "./panelJobs";
 import { parseSettings, secretCommand, settingArguments, settingChanges, settingList, settingProblem, settingsOther } from "./serverTasksModel";
 import type { Setting, SettingGroup, SettingsReading } from "./serverTasksModel";
@@ -14,6 +15,10 @@ export interface ServerTaskProps {
   language: Language;
   servers: Server[];
   server?: string;
+  /** The connection method that the task is about, or that waits for its result. */
+  profile?: string;
+  /** Subscriptions wait after a restore, and a deploy can send them. */
+  held: Held;
   panel?: PanelHost;
   onStarted: (job?: Job) => void;
   onClose: () => void;

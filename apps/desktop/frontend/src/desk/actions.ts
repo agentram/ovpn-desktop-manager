@@ -96,7 +96,7 @@ export function contextualActions(
       )
         return false;
       if (actionGroup(action) === "ha" && server.role !== "proxy") return false;
-      if (["server.set-xray-version", "server.certificate"].includes(action.id) && server.role === "proxy") return false;
+      if (action.id === "server.set-xray-version" && server.role === "proxy") return false;
       return true;
     }
     return true;

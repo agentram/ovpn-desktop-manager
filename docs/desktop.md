@@ -30,7 +30,7 @@ This guide follows the screens of the app. For the first start, see [installatio
 - The headline says whether access works, based on the latest checks.
 - **Setup** is a map of your servers. The color of a line shows whether that path works.
 - **Needs attention** lists people whose access ends soon or whose traffic is almost used, with a button that fixes it. It also reminds you when there is no recent [copy of the workspace](#copy-of-the-workspace).
-- **Usage by connection method** shows today's traffic (UTC day) and the total. Servers report it after a deploy with Core 1.19.0 or later.
+- **Usage by connection method** shows today's traffic (UTC day) and the total. The panel of a server shows the same for its methods. Servers report it after a deploy with Core 1.19.0 or later.
 
 ## Servers
 
@@ -48,18 +48,35 @@ A new server uses the REALITY connection method on port 443. Its firewall must a
 
 ### Connection methods
 
-Open a server to see its **Connection methods**. A second method helps when a network blocks the first one.
+Open a server to see its **Connection methods**. Several can be on at once: when a network blocks one, people use another. The list comes from the Core that Desk contains, and each method shows its port, the apps that support it, its traffic and what is missing.
 
-| Method | Port | Before you turn it on |
-| --- | --- | --- |
-| REALITY | 443 | Nothing. This is the default. |
-| TLS | 443, instead of REALITY | The domain points to the server, port 80 is free, and the server has a certificate: select **Get a TLS certificate** |
-| Encrypted XHTTP | 13180 | Open the port on the server |
-| Plain XHTTP | 13179 | Traffic is not encrypted in transport. Use it only as a last resort. |
+| Method | Port | When to use it | What it needs |
+| --- | --- | --- | --- |
+| REALITY | 443/tcp | Start here | Nothing. It is the default. |
+| TLS | 443/tcp, instead of REALITY | REALITY is blocked | A domain and a certificate |
+| Encrypted XHTTP | 13180/tcp | Port 443 is blocked or slow | An open port |
+| XHTTP + REALITY | 443/tcp, or 8443/tcp next to TLS | REALITY connects but is slow or breaks | An open port when it is 8443 |
+| XHTTP + TLS | 443/tcp | TLS connects but is slow or breaks | TLS turned on |
+| Hysteria2 | 443/udp | The network is slow or loses data | A domain, a certificate and an open port |
+| Plain XHTTP | 13179/tcp | Nothing else works | An open port. The method itself does not encrypt. |
 
-**Turn on**, **Turn off** and **Make default** save the change. It reaches the server and its users after **Apply**.
+To turn a method on or off, or to make it the default:
 
-**Get a TLS certificate** asks Let's Encrypt for a free certificate. You must accept the terms of Let's Encrypt first, and the domain becomes visible in public lists of certificates. Desk then names the next step. The server renews the certificate by itself and needs port 80 for it.
+1. Select **Turn on**, **Turn off** or **Make default**. Desk compares the saved methods with the ones that the server runs and shows which links stop, which ports must be open and what else the deploy brings. Changes that were saved earlier are part of it. TLS and REALITY share a port, so one takes the place of the other.
+2. Confirm. Desk looks for the certificate when the method needs one, saves the change and applies it to the server. Connections can break for a moment.
+3. If the certificate is missing, nothing is changed. Select **Get a TLS certificate**, and Desk comes back to the method.
+4. If the server reports that its firewall blocks the port, Desk stops before the deploy. Open the port, then select **Apply**.
+5. If the server does not take the change, select **Try again** or **Take the change back**. Desk applies the former methods again, unless every server has returned to them already. In a pool Desk names a server that was changed from another computer, and applies the former methods to the servers behind the entry without it.
+
+XHTTP + REALITY, XHTTP + TLS and Hysteria2 are new. After you turn on one of them, XrayKeeper before 2.3.0 and older versions of Desk cannot open the workspace, also when you turn it off later. Hysteria2 also needs Xray 26.12.22 or later: Desk offers to update the server.
+
+Desk names the port to open. Open it in the firewall of the server and in the panel of the provider. Then send people a new link; apps with a subscription get the method by themselves. Plain XHTTP is not part of subscriptions, so it always needs a link of its own. XrayKeeper Tunnel for Android supports XHTTP + REALITY, XHTTP + TLS and Hysteria2 from 0.7.0.
+
+The default method cannot be turned off: make another one the default first. An entry server cannot use Encrypted XHTTP and Hysteria2.
+
+**Which method works best from here?** checks all methods that are on, one after another, as the person you choose, and shows how much quota this person has left. It shows which work, the delay and the speed, the best first. It uses about 10 MB of this person's traffic for each method. The result is for the network of your computer.
+
+**Get a TLS certificate** asks Let's Encrypt for a free certificate. You must accept the terms of Let's Encrypt first, and the domain becomes visible in public lists of certificates. The domain must lead to the server. The server renews the certificate by itself and needs port 80 for it.
 
 ### Update and maintain
 
@@ -70,7 +87,7 @@ Open a server:
 - **Deploy settings** shows the settings of the Telegram bot, the security profile, diagnostics, ports and images. A change reaches the server with the next deploy. Desk does not accept secrets here, because operations are kept in a history. It shows the command for a terminal instead.
 - **More actions** has logs, restart, SSH settings, country, backup and removal.
 
-If a deploy does not work, the server returns to its backup by itself. The panel then says that the server works as before, and which changes wait for the next deploy.
+If a deploy does not work, the server returns to its backup by itself. The panel then says that the server works as before, and which changes wait for the next deploy. If the return does not work either, Desk does not know what the server uses. The server then keeps a warning and the **Apply** button until a deploy succeeds.
 
 Sometimes the server cannot take access away again from people whom you removed after that backup. Desk then shows a red box. Deploy the server at once: until a deploy succeeds, their access is open.
 
@@ -184,7 +201,7 @@ Manage the servers from one computer only. Desk restores a copy only when this c
 
 Each deploy also keeps a copy of the previous server files in `/opt/xraykeeper-backups`.
 
-To restore a server, choose **More actions → Restore backup** and enter the path of the archive on the server, for example `/opt/xraykeeper-backups/<archive>.tgz`. Then restart it and run diagnostics. Restoring from Desk has not been tested on a separate host yet, so keep the [Core recovery guide](https://github.com/agentram/xraykeeper/blob/main/docs/upgrades.md#rollback-runbook) at hand.
+To restore a server, choose **More actions → Restore backup** and enter the path of the archive on the server, for example `/opt/xraykeeper-backups/<archive>.tgz`. Then restart it and run diagnostics. See also the [Core recovery guide](https://github.com/agentram/xraykeeper/blob/main/docs/upgrades.md#rollback-runbook).
 
 If the host is lost, prepare a new one, use **Change server address** and install again. The keys and users come from your computer.
 
@@ -198,7 +215,7 @@ An entry server accepts all clients and sends their traffic to several VPN serve
 
 After you add or remove a pool server, open the entry and select **Apply HA configuration**. Desk updates the servers in the safe order and stops if one of them fails.
 
-Failover from Desk has not been tested on separate hosts yet. See [how HA works](https://github.com/agentram/xraykeeper/blob/main/docs/ha.md).
+See [how HA works](https://github.com/agentram/xraykeeper/blob/main/docs/ha.md).
 
 ## Server monitoring
 
@@ -226,7 +243,7 @@ Activity keeps every operation with the result for each server. Open **View resu
 - **Diagnostic tools:** download the tools for automatic checks and advanced diagnostics.
 - **Advanced settings:** a searchable list of all actions, including rare ones.
 
-`⌘K` on a Mac or `Ctrl+K` opens a search for screens and actions. An action's panel shows the same operation as an `xraykeeper` command.
+`⌘K` on a Mac, or `Ctrl K` on Windows and Linux, opens a search for screens and actions. An action's panel shows the same operation as an `xraykeeper` command.
 
 ## Use Desk together with the command line
 

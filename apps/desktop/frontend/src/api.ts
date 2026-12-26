@@ -1,4 +1,11 @@
-export interface Server { proxyPreset?: string; backends?: {serverId: string; enabled: boolean; priority: number}[]; id: string; name: string; role: string; country?: string; enabled: boolean; primaryProfile: string; profiles: string[]; xrayVersion: string; runtime: string; hasDomain?: boolean; delivery?: boolean; subscription?: SubscriptionState; deploy?: DeployState; lastDeployAt?: string }
+import type { CoreProfile } from './desk/profileModel';
+export interface Server { proxyPreset?: string; backends?: {serverId: string; enabled: boolean; priority: number}[]; id: string; name: string; role: string; country?: string; enabled: boolean; primaryProfile: string; profiles: string[]; xrayVersion: string; runtime: string; hasDomain?: boolean; delivery?: boolean; subscription?: SubscriptionState; deploy?: DeployState; lastDeployAt?: string; deployed?: DeployedProfiles; profileOptions?: ProfileOption[] }
+/** What the server runs since its last deploy; the profiles of a server are what the next one brings. */
+export interface DeployedProfiles { known: boolean; primaryProfile?: string; profiles: DeployedProfile[] }
+export interface DeployedProfile { name: string; port: number; network: string }
+/** What stands in the way of each change of a profile, by the rules of Core. */
+export interface ProfileOption { name: string; needsRelease?: string; enable: ProfileReason[]; disable: ProfileReason[]; makeDefault: ProfileReason[] }
+export interface ProfileReason { code: string; params?: Record<string, string>; blocks: boolean; text: string }
 /** Managed-subscription publication of a server (Core 1.17.0+). */
 export type SubscriptionState = 'off' | 'pending' | 'published';
 /** Whether saved server settings wait for a deploy (Core 1.17.0+). */
@@ -17,6 +24,7 @@ export const backend = {
   hello: () => invoke<{protocolVersion: number; engineVersion: string}>('Hello'),
   servers: (cursor = '') => invoke<ServerPage>('Servers', cursor),
   users: (cursor = '') => invoke<UserPage>('Users', cursor),
+  connectionProfiles: (enabled: string[]) => invoke<CoreProfile[]>('ConnectionProfiles', enabled),
   checkUsers: (serverId: string, cursor = '') => invoke<CheckUserPage>('CheckUsers', serverId, cursor),
 };
 

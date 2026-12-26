@@ -3,8 +3,8 @@
 //
 // The worker runs `ssh` and `scp` from PATH. Install puts wrappers first on PATH that run
 // the test binary instead; its TestMain hands them to Run. For the fake SSH user they answer
-// what the worker sends to a node: the writer lock, the config upload and xraykeeper-agent calls
-// through curl. Other destinations go to the real tools.
+// what the worker sends to a node: the writer lock, the config upload, a deploy and
+// xraykeeper-agent calls through curl. Other destinations go to the real tools.
 package fakenode
 
 import (
@@ -97,6 +97,13 @@ func Install(t testing.TB) *Nodes {
 		}
 	}
 	t.Setenv(stateVariable, state)
+	// A deploy uploads the programs of the server; the worker of a test is built without them.
+	program := filepath.Join(state, "program")
+	if err := os.WriteFile(program, nil, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XRAYKEEPER_AGENT_BINARY", program)
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_BINARY", program)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return &Nodes{state: state}
 }
@@ -133,6 +140,19 @@ func (n *Nodes) Workspace(t testing.TB, ctx context.Context, fixture string) str
 			t.Fatal(err)
 		}
 		if err := store.SaveAppliedSubscriptionNode(ctx, *server); err != nil {
+			t.Fatal(err)
+		}
+		hash, err := store.DeploySettingsHash(ctx, *server)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.SaveDeploySettings(ctx, server.ID, local.DeploySettings{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.RecordDeploy(ctx, server.ID, hash); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.AddDeployRevision(ctx, &model.DeployRevision{ServerID: server.ID, Revision: "fixture", Status: "success"}); err != nil {
 			t.Fatal(err)
 		}
 		users, err := store.ListUsers(ctx, server.ID)
@@ -252,6 +272,22 @@ func (n *Nodes) SetDelay(d time.Duration) error {
 	return os.WriteFile(filepath.Join(n.state, "delay"), []byte(d.String()), 0o600)
 }
 
+// brokenFile exists while containers do not start.
+const brokenFile = "broken"
+
+// SetBroken decides whether containers start on the fake nodes. While they do not, a deploy fails
+// and the return to the backup fails too.
+func (n *Nodes) SetBroken(broken bool) error {
+	file := filepath.Join(n.state, brokenFile)
+	if broken {
+		return os.WriteFile(file, nil, 0o600)
+	}
+	if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // ChangeElsewhere makes the node look as if another computer had changed it: it names a change that
 // no workspace knows, and has one more user.
 func (n *Nodes) ChangeElsewhere(host, username string) error {
@@ -313,9 +349,26 @@ func run(tool string, args []string) int {
 	}
 	command := strings.Join(rest, " ")
 	switch {
-	case strings.Contains(command, deploy.OwnerCommand()):
+	case command == "true":
+		return 0
+	case strings.Contains(command, deploy.OwnerCommand()), strings.Contains(command, deploy.ReadInstallationCommand()):
 		// Nobody else installed XrayKeeper on this node.
 		fmt.Println("none")
+		return 0
+	case strings.Contains(command, deploy.PresenceCommand()):
+		fmt.Println(deploy.PresencePresent)
+		return 0
+	case strings.Contains(command, " up -d --force-recreate"):
+		if _, err := os.Stat(filepath.Join(state, brokenFile)); err == nil {
+			fmt.Fprintln(os.Stderr, "fake node: the containers do not start")
+			return 1
+		}
+		return 0
+	case strings.Contains(command, deploy.RemoteStageDir), strings.Contains(command, "sudo cp -a "+deploy.RemoteDir+" "+deploy.RemoteBackupDir),
+		strings.Contains(command, "sudo docker compose ps"):
+		// A deploy: its backup, the upload, the checks of the new files and the move to their place.
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		pause(state)
 		return 0
 	case strings.Contains(command, "flock -n /var/lock/xraykeeper-control.lock"):
 		fmt.Println("XRAYKEEPER_LOCKED")

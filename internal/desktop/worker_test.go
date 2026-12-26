@@ -16,6 +16,7 @@ import (
 	"xraykeeper/internal/app/dto"
 	"xraykeeper/internal/desktop/fakenode"
 	"xraykeeper/internal/machine"
+	"xraykeeper/internal/testenv"
 )
 
 type helperBackend struct{}
@@ -68,7 +69,7 @@ func TestMain(m *testing.M) {
 		}
 		return
 	}
-	os.Exit(m.Run())
+	os.Exit(testenv.Run(m))
 }
 
 func helperConfig(t *testing.T) Config {

@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { actionLabels, codeTexts, copiesCopy, errorMessage, fill, messages, serverCount, serverTasksCopy, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
+import { actionLabels, codeTexts, copiesCopy, errorMessage, fill, messages, serverCount, serverTasksCopy, operatorCopy, activityCopy, methodsCopy, reasonText, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
 import type { Language } from "./index.ts";
+import { readFileSync } from "node:fs";
+import type { Server } from "../../api";
 
 const languages: Language[] = ["en", "ru", "zh"];
 const catalogs = { messages, ui: uiCopy, operator: operatorCopy, overview: overviewCopy, users: usersCopy, servers: serversCopy, methods: methodsCopy, subscriptions: subscriptionsCopy, monitoring: monitoringCopy, activity: activityCopy, invitation: invitationCopy, copies: copiesCopy, serverTasks: serverTasksCopy };
@@ -42,7 +44,7 @@ test("placeholders are filled and unknown ones stay visible", () => {
   assert.equal(fill("{missing}", {}), "{missing}");
   for (const language of languages) {
     const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-    for (const [name, catalog] of Object.entries({ overview: overviewCopy, copies: copiesCopy, serverTasks: serverTasksCopy })) {
+    for (const [name, catalog] of Object.entries({ overview: overviewCopy, copies: copiesCopy, serverTasks: serverTasksCopy, methods: methodsCopy, activity: activityCopy })) {
       const en = catalog("en") as Record<string, string>;
       for (const [key, value] of Object.entries(catalog(language)))
         assert.deepEqual(placeholders(value), placeholders(en[key]), `${language}.${name}.${key}`);
@@ -67,12 +69,28 @@ test("codes of Core have a text of their own in every language", () => {
   }
 });
 
+test("a reason of Core against a method is said in every language", () => {
+  const reason = (code: string, params: Record<string, string>) => ({ code, params, blocks: true, text: "words of Core" });
+  const { servers } = JSON.parse(readFileSync(new URL("../testdata/core-answers.json", import.meta.url), "utf8")) as { servers: Server[] };
+  const answers = servers.flatMap((server) => server.profileOptions!.flatMap(({ enable, disable, makeDefault }) => [...enable, ...disable, ...makeDefault]))
+    // The page says these two with a note and with a button.
+    .filter((item) => !["CERTIFICATE_NEEDED", "PORT_CONFLICT"].includes(item.code));
+  assert.ok(answers.length > 0);
+  for (const language of languages) {
+    const texts = [...answers, reason("ENTRY_NEEDS_PROFILE", { profile: "vless-reality-tcp-vision", entry: "entry", state: "routed" })]
+      .map((item) => reasonText(item, language));
+    assert.ok(texts.every((text) => text !== "words of Core" && !/[{}]|vless/.test(text)), `${language}: ${texts.join(" | ")}`);
+    assert.equal(reasonText(reason("LATER_REASON", {}), language), "words of Core");
+  }
+});
+
 test("an invitation names the app, holds the access and warns", () => {
   for (const language of languages) {
-    for (const access of ["vless://id@vpn.example.com:443?type=tcp#home", "https://vpn.example.com/s/token", "OT1:abc"]) {
+    for (const access of ["vless://id@vpn.example.com:443?type=tcp#home", "hysteria2://id@vpn.example.com:443?sni=vpn.example.com#home", "https://vpn.example.com/s/token", "OT1:abc"]) {
       const text = invitation(`${access}\n`, language)!;
       assert.ok(text.includes(`\n${access}\n`) && ["1. ", "2. ", "3. "].every((step) => text.includes(step)), `${language} ${access}`);
       assert.equal(text.includes(".apk"), access.startsWith("OT1:"), `${language} ${access}`);
+      assert.equal(text.includes("Hysteria2"), access.startsWith("hysteria2:"), `${language} ${access}`);
     }
     assert.equal(invitation("vless://one\nvless://two", language), undefined);
     assert.equal(invitation("plain text", language), undefined);

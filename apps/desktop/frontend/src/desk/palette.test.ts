@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isPaletteShortcut, paletteResults } from "./palette.ts";
+import { isPaletteShortcut, paletteResults, paletteShortcut } from "./palette.ts";
 
 const items = [
   { id: "view.users", label: "Users", detail: "Go to" },
@@ -30,4 +30,10 @@ test("Cmd+K and Ctrl+K open the palette, other chords do not", () => {
   assert.equal(isPaletteShortcut({ ...key, ctrlKey: true, key: "K" }), true);
   assert.equal(isPaletteShortcut(key), false);
   assert.equal(isPaletteShortcut({ ...key, metaKey: true, shiftKey: true }), false);
+});
+
+test("the shortcut is written as on the keyboard of the person", () => {
+  assert.equal(paletteShortcut("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"), "⌘K");
+  assert.equal(paletteShortcut("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "Ctrl K");
+  assert.equal(paletteShortcut("Mozilla/5.0 (X11; Linux x86_64)"), "Ctrl K");
 });
