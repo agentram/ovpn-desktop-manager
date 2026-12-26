@@ -27,3 +27,6 @@ export function paletteResults<T extends PaletteItem>(query: string, items: T[],
 export function isPaletteShortcut(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">) {
   return event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
 }
+
+/** The same shortcut as people see it on their keyboard. */
+export const paletteShortcut = (platform = globalThis.navigator?.userAgent ?? "") => (/Macintosh/.test(platform) ? "⌘K" : "Ctrl K");
