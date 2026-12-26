@@ -29,14 +29,18 @@ import (
 	"xraykeeper/internal/desktop/fakenode"
 	operations "xraykeeper/internal/operations/api"
 	"xraykeeper/internal/store/local"
+	"xraykeeper/internal/testenv"
 )
+
+// home is the folder of the developer. Only the browser of the journeys uses it.
+var home = os.Getenv("HOME")
 
 func TestMain(m *testing.M) {
 	// The fake nodes of the journeys run this binary as ssh and scp.
 	if code, ok := fakenode.Run(); ok {
 		os.Exit(code)
 	}
-	os.Exit(m.Run())
+	os.Exit(testenv.Run(m))
 }
 
 func TestDeskBrowserJourneys(t *testing.T) {
@@ -145,7 +149,7 @@ func TestDeskBrowserJourneys(t *testing.T) {
 
 	cmd := exec.CommandContext(ctx, "npm", "run", "e2e")
 	cmd.Dir = "frontend"
-	cmd.Env = append(os.Environ(), "XRAYKEEPER_E2E_DESK_URL="+server.URL, "XRAYKEEPER_E2E_NODES_URL="+nodeServer.URL,
+	cmd.Env = append(os.Environ(), "HOME="+home, "XRAYKEEPER_E2E_DESK_URL="+server.URL, "XRAYKEEPER_E2E_NODES_URL="+nodeServer.URL,
 		"XRAYKEEPER_E2E_NEW_URL="+restoreServer.URL)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
