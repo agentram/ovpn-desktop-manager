@@ -52,12 +52,14 @@ Open **Activity**, then **View result**. Steps that finished are kept.
 - **A code does not work.** It works once and expires after 30 minutes. Issue a new one.
 
 - **Subscriptions wait after a restore.** Open **Users**, compare the list and select **Send subscriptions**.
+- **Removed people can have access again.** A server returned to its backup and could not take their access away. Deploy this server now, and repeat it until it succeeds.
 
 ## Copies of the workspace
 
 - **The password does not open the file.** Use the password that was set when this copy was made. It cannot be reset.
 - **The folder is not there.** Connect the drive. Desk makes the automatic copy by itself when the folder is back.
 - **Desk makes no copies by itself.** Automatic copies need a saved password and an open Desk. On Linux, the keychain needs a running Secret Service, such as GNOME Keyring or KWallet.
+- **The settings of the copies are lost.** Open **Settings → Copy of the workspace** and choose the folder, the password and the period again. Your copies stay.
 - **Desk does not offer to restore.** This computer has servers or users already. Desk never replaces them.
 
 ## Ask for help

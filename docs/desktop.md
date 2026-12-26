@@ -72,6 +72,8 @@ Open a server:
 
 If a deploy does not work, the server returns to its backup by itself. The panel then says that the server works as before, and which changes wait for the next deploy.
 
+Sometimes the server cannot take access away again from people whom you removed after that backup. Desk then shows a red box. Deploy the server at once: until a deploy succeeds, their access is open.
+
 To move a server, choose **More actions → Change server address**, then deploy to the new host. Users and keys stay the same. See [the Core guide](https://github.com/agentram/xraykeeper/blob/main/docs/cli.md#move-a-server-to-a-new-address).
 
 There are two ways to remove a server. **Remove XrayKeeper from server** deletes the VPN from the host. **Remove server from XrayKeeper** only removes the record on your computer and works when the host is gone. If the host still answers, do them in this order.
@@ -162,7 +164,7 @@ Open **Settings → Copy of the workspace**:
 3. Keep **Save the password in the keychain of this computer** on, if you want copies with one click and automatic copies.
 4. Select **Make a copy**. Desk reads the file back and lists what is not in it, such as SSH keys from other folders. **Advanced settings** can include these keys.
 
-Automatic copies are made every day, week or month, **only while Desk is open**. The last 10 stay in the folder unless you choose another number. If the folder is not there, for example because a drive is not connected, Desk waits and makes the copy when the folder is back.
+Automatic copies are made every day, week or month, **only while Desk is open**. The newest 10 copies of this workspace stay in the folder unless you choose another number. Older ones are deleted. After you choose another folder, Desk makes a copy there within a few minutes. If the folder is not there, for example because a drive is not connected, Desk waits and makes the copy when the folder is back. On Linux, the folder of a drive that is not mounted is often still there as an ordinary empty folder. Desk then writes the copy to the disk of this computer. Choose a folder inside the drive, not the mount point itself.
 
 Without a keychain, Desk asks for the password each time and makes no copies by itself. On a Mac, other programs that run as you can also ask the keychain for this password.
 
@@ -170,11 +172,11 @@ Desk reminds you when the last copy is older than 30 days, or when there is none
 
 ### Restore on a new computer
 
-1. Quit Desk on the old computer. Install the same or a newer Desk on the new one.
-2. On the first screen select **Restore a workspace**, choose the file and type its password. Nothing changes on the servers.
+1. Quit Desk on the old computer. Install the same or a newer Desk on the new one. Desk 0.15.0 and earlier do not open a restored workspace, because they do not check whether a server is newer than the copy.
+2. On the first screen select **Restore a workspace**, choose the file and type its password. Nothing changes on the servers. Desk cannot be closed until the restore has ended.
 3. Desk lists what is left to do, for example an SSH key that was not in the copy.
 4. Open the list of users and compare it with the people who should have access. Changes made after the copy are not in it.
-5. If a server delivers subscriptions, they wait. After you compared the list, select **Send subscriptions** on the **Users** screen.
+5. If a server delivers subscriptions, they wait. After you compared the list, select **Send subscriptions** on the **Users** screen. A deploy of that server sends them too, so Desk asks there as well.
 
 Manage the servers from one computer only. Desk restores a copy only when this computer has no servers and users. To replace a workspace, use [the command line](https://github.com/agentram/xraykeeper/blob/main/docs/workspace-copy.md#restore).
 

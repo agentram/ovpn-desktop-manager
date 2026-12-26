@@ -56,8 +56,12 @@ sequenceDiagram
 - The password goes to the command through its standard input. It is never in arguments, in the journal or in a log. If the person wants it, the password is saved in the keychain of the system (macOS Keychain, Windows Credential Manager, Secret Service on Linux) and nowhere else.
 - An import needs the workspace for itself. Desk stops its worker first and starts it again afterwards, also after a failure.
 - The folder, the period and the number of copies are in `copies-<id>.json` in the settings folder of the app. They are not in the workspace, because they belong to this computer.
-- A failed automatic copy is tried again after some hours, not at once.
-- The host reads three facts from the database, read-only: the number of servers and users, the time of the last copy, and whether subscriptions wait after a restore. It reads no keys.
+- A failed automatic copy is tried again after some hours, not at once. This holds in memory too, when the settings cannot be saved.
+- Settings that cannot be read are never replaced without a choice of the person. The old file stays next to the new one as `.unreadable`.
+- Two running Desks with one workspace use a lock file, so a due copy is made once.
+- A restore that has begun is not stopped when Desk quits. Desk refuses to close until the end.
+- The host reads a few facts from the database, read-only: the number of servers and users, the time of the last copy, whether subscriptions wait after a restore, and which servers deliver them. It reads no keys. During a restore it does not open the database.
+- Before an operation that sends subscriptions the host checks whether they wait. It refuses the operation unless the page says that the person compared the list of users. A database that cannot be read counts as "they wait".
 
 ## Decisions that the code follows
 
