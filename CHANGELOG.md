@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.17.0
+
+Embeds Core 2.3.0. Nothing changes for a server until you turn a new connection method on. Update Desk and the
+command line on every computer together.
+
+- **Connection methods of a server.** The list says what each method is for, its port, which apps can use it and
+  how much traffic it carried. New are XHTTP + REALITY, Hysteria2 and XHTTP + TLS (#21).
+- **Turn a method on or off, or make it the default,** in one dialog. It shows first which links stop working,
+  which ports must be open and what is missing, then saves and deploys. After a failed deploy you can try again or
+  take the change back, and Desk says when a server may still differ (#21).
+- **Check all methods** as one of your people and see which work, the delay and the speed (#21).
+- After a new method was turned on, older versions of Desk and the command line cannot open the workspace.
+- An invitation with a Hysteria2 link names an app that can use it.
+- Search shows `Ctrl K` on Windows and Linux.
+
 ## 0.16.0
 
 Embeds Core 2.2.0. Update Desk and the command line on every computer together, then deploy each server again.
