@@ -17,7 +17,7 @@ export interface ServerCard {
   notes: ServerNote[];
 }
 
-export type ServerNote = "notInstalled" | "changesPending" | "deliversSubscriptions";
+export type ServerNote = "notInstalled" | "changesPending" | "deployUnknown" | "deliversSubscriptions";
 
 export interface ServerPool {
   entry: ServerCard;
@@ -38,6 +38,7 @@ export function serverNotes(server: Server): ServerNote[] {
   const notes: ServerNote[] = [];
   if (server.deploy === "never") notes.push("notInstalled");
   if (server.deploy === "pending") notes.push("changesPending");
+  if (server.deploy === "unknown") notes.push("deployUnknown");
   if (server.delivery) notes.push("deliversSubscriptions");
   return notes;
 }
@@ -119,7 +120,8 @@ function hasEnabledBackends(entry: Server): boolean {
 
 /** The Install or Apply action a server card offers, or null. */
 export function cardAction(server: Server, servers: Server[]): CardAction | null {
-  const kind = server.deploy === "never" ? "install" : server.deploy === "pending" ? "apply" : null;
+  // After a deploy that failed without a return nobody knows what the server runs, until the next one.
+  const kind = server.deploy === "never" ? "install" : server.deploy === "pending" || server.deploy === "unknown" ? "apply" : null;
   if (!kind) return null;
   const applicable = (entry: Server) => entry.enabled && hasEnabledBackends(entry);
   if (server.role === "proxy")

@@ -104,8 +104,8 @@ test("notes report saved settings waiting for a deploy and subscription delivery
     "changesPending",
     "deliversSubscriptions",
   ]);
-  // An unknown state is not reported as pending.
-  assert.deepEqual(serverNotes(server("1", { deploy: "unknown" })), []);
+  // A failed deploy without a return: nobody knows what runs there.
+  assert.deepEqual(serverNotes(server("1", { deploy: "unknown" })), ["deployUnknown"]);
 });
 
 test("only enabled entry servers can take a new backend", () => {
@@ -127,6 +127,7 @@ test("card actions route pooled servers through their entry", () => {
   // Standalone servers install with init and apply with deploy.
   assert.deepEqual(cardAction(vpn("a", "never"), [vpn("a", "never")]), { id: "server.init", kind: "install", target: "a" });
   assert.deepEqual(cardAction(vpn("a", "pending"), [vpn("a", "pending")]), { id: "deploy", kind: "apply", target: "a" });
+  assert.deepEqual(cardAction(vpn("a", "unknown"), [vpn("a", "unknown")]), { id: "deploy", kind: "apply", target: "a" });
   assert.equal(cardAction(vpn("a", "current"), [vpn("a", "current")]), null);
   // A linked backend is applied through the entry, never on its own.
   const pooled = [vpn("a", "pending"), entry("current", [{ serverId: "a", enabled: true }])];
