@@ -6,7 +6,7 @@ import type { ServerTaskProps } from "./ServerSettings";
 import { asksToCompare, sendsSubscriptions } from "./copyModel";
 import { HeldConfirm } from "./HeldSubscriptions";
 import { OperationNotes } from "./OperationNotes";
-import { PLAIN_XHTTP, changedServers, isBlocked, isRelease, methodStates, portNotes, portOf, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps, withoutChange } from "./profileModel";
+import { PLAIN_XHTTP, asksForDeploy, changedServers, isBlocked, isRelease, methodStates, portNotes, portOf, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps, withoutChange } from "./profileModel";
 import type { MethodAction, PortNote, ProfileSet } from "./profileModel";
 import { cardAction, poolTargets } from "./serversModel";
 import { operationNotes } from "./serverTasksModel";
@@ -131,7 +131,8 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
     const result = await run({ action: action.action, values: {}, arguments: [name, profile] });
     if (!result) return;
     setSaved(result.text ?? "");
-    if (profileWarnings(result.text).length || portNotes(result.text).some((note) => note.state === "closed")) setStep("warned");
+    const stop = profileWarnings(result.text).some((line) => !(deploys && asksForDeploy(line)));
+    if (stop || portNotes(result.text).some((note) => note.state === "closed")) setStep("warned");
     else await deploy();
   }
   async function undo() {

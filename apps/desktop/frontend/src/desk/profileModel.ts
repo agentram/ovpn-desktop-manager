@@ -242,6 +242,11 @@ export function profileWarnings(text: string | undefined): string[] {
     .filter((line) => /^(warning|note): /.test(line) && !knownNotes.some((known) => known.test(line)));
 }
 
+/** True for a note that asks only for the deploy: a change that is applied at once needs no stop for it. */
+export function asksForDeploy(line: string): boolean {
+  return /^note: .+ runs an XrayKeeper before \S+: deploy it now, /.test(line);
+}
+
 /** One row of `user probe --all-profiles --json`. */
 export interface ProfileCheck {
   profile: string;

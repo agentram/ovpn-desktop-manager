@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   ENCRYPTED_XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS,
-  changedServers, isBlocked, isRelease, methodStates, portNotes, profileChecks, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps, withoutChange,
+  asksForDeploy, changedServers, isBlocked, isRelease, methodStates, portNotes, profileChecks, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps, withoutChange,
 } from "./profileModel.ts";
 import type { CoreProfile, MethodAction } from "./profileModel.ts";
 import type { ProfileOption, ProfileReason, Server } from "../api";
@@ -195,6 +195,15 @@ test("the notes of Core about ports and warnings are understood", () => {
   ]);
   assert.deepEqual(profileWarnings(text), ["warning: subscription delivery stops", "note: something new"]);
   assert.deepEqual(profileWarnings(undefined), []);
+});
+
+test("a note that asks only for the deploy is told apart from other notes", () => {
+  // The text of Core 2.3.0 for a server whose version is older or unknown.
+  const note = "note: node 1 runs an XrayKeeper before 2.3.0: deploy it now, because changes of users and limits can fail there until then";
+  assert.deepEqual(profileWarnings(note), [note]);
+  assert.equal(asksForDeploy(note), true);
+  assert.equal(asksForDeploy("note: something new"), false);
+  assert.equal(asksForDeploy("warning: subscription delivery stops"), false);
 });
 
 test("checks are sorted from the best method to the one that fails", () => {
