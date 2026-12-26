@@ -1,17 +1,41 @@
+import type { Server } from "../api";
 import type { CopyStatus } from "./api";
 
 export const MIN_COPY_PASSWORD = 12;
 
 /** What the overview says about copies; nothing while everything is fine. */
-export type CopyNotice = "failed" | "folderAway" | "never" | "old";
+export type CopyNotice = "settings" | "failed" | "folderAway" | "clock" | "never" | "old";
 
 export function copyNotice(status: CopyStatus | null, servers: number): CopyNotice | null {
-  if (!status || !servers) return null;
+  if (!status || status.restoring || !servers) return null;
+  if (status.settingsUnreadable) return "settings";
   if (status.failure && status.failure.code !== "COPY_FOLDER_MISSING") return "failed";
   if (status.failure && status.folderMissing) return "folderAway";
+  if (status.due && status.lastUnknown) return "clock";
   if (status.due) return status.lastAt ? "old" : "never";
   return null;
 }
+
+/** Whether subscriptions wait after a restore. Without an answer it is unknown, never "no". */
+export type Held = "yes" | "no" | "unknown";
+
+export function heldState(status: CopyStatus | null, answered: boolean): Held {
+  if (!status || !answered || status.restoring) return "unknown";
+  return status.deliveryHeld ? "yes" : "no";
+}
+
+// The host has the same list (internal/desktop/held.go) and refuses what the page forgets.
+const sendingActions = ["deploy", "server.init", "server.ha-apply", "update.apply", "server.monitor.telegram-setup"];
+
+/** Whether an operation on these servers sends subscriptions that wait. */
+export function sendsSubscriptions(action: string, targets: string[], servers: Pick<Server, "name" | "delivery">[]): boolean {
+  return action === "subscription.sync" ||
+    (sendingActions.includes(action) && servers.some((server) => server.delivery && targets.includes(server.name)));
+}
+
+/** The host refused an operation because the person did not compare the list of users. */
+export const asksToCompare = (error: unknown) =>
+  error instanceof Error && ["USERS_NOT_COMPARED", "DELIVERY_STATE_UNKNOWN"].includes(error.message);
 
 /** The age of a copy in words of the language: "3 days ago". */
 export function copyAge(at: string | undefined, language: string, now = Date.now()): string {

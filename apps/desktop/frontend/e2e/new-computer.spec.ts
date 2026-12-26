@@ -25,8 +25,26 @@ async function open(page: Page, language = "en") {
   await page.goto(url);
 }
 
+/** Changes the answer of Desk to one call; `null` lets the call fail. */
+async function answer(page: Page, method: string, change: (json: any) => object | null | Promise<object | null>) {
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    if (call?.methodName !== `main.DeskService.${method}`) return route.fallback();
+    const response = await route.fetch();
+    const json = await change(await response.json());
+    return json ? route.fulfill({ json }) : route.fulfill({ status: 400, json: { kind: "RuntimeError", message: "COPY_STATUS_UNAVAILABLE" } });
+  });
+}
+
+/** Opens an action of a server from its panel. */
+async function serverAction(page: Page, server: string, action: string | RegExp) {
+  await go(page, "Servers");
+  await page.getByRole("button", { name: new RegExp(server) }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: action }).click();
+}
+
 /** Lets one operation end in a way that the fake nodes cannot show. */
-async function answerOperation(page: Page, state: string, code: string | undefined, text: string) {
+async function answerOperation(page: Page, state: string, code: string | undefined, ...texts: string[]) {
   const sent: { action: string; values: Record<string, string>; arguments: string[] }[] = [];
   let job: Job | undefined;
   await page.route("**/wails/runtime", async (route) => {
@@ -43,8 +61,8 @@ async function answerOperation(page: Page, state: string, code: string | undefin
       }
       case "main.DeskService.OperationStart": return route.fulfill({ json: job });
       case "main.DeskService.OperationList": return route.fulfill({ json: job ? [job] : [] });
-      case "main.DeskService.OperationResult": return route.fulfill({ json: { text } });
-      default: return route.continue();
+      case "main.DeskService.OperationResult": return route.fulfill({ json: { text: texts.length > 1 ? texts.shift() : texts[0] } });
+      default: return route.fallback();
     }
   });
   return sent;
@@ -68,7 +86,18 @@ test("a copy brings the workspace to a new computer and the subscriptions wait f
   await dialog.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("does not open this file");
   await dialog.getByLabel("Password of the copy").fill(copy.password);
+  let end = () => {};
+  await answer(page, "WorkspaceRestore", async (json) => {
+    await new Promise<void>((resolve) => (end = resolve));
+    return json;
+  });
   await dialog.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(dialog.getByText("It cannot be closed until the end", { exact: false })).toBeVisible();
+  // The host sends this when it refuses to close.
+  await page.evaluate(() => (window as any)._wails.dispatchWailsEvent({ name: "desk:restore-running", data: null }));
+  await expect(dialog.getByRole("alert")).toContainText("Desk closes only after the end");
+  await shot(page, "restore-running");
+  await expect.poll(() => { end(); return dialog.getByText("Restoring…").count(); }, { timeout: 30_000 }).toBe(0);
   await expect(dialog.getByRole("heading", { name: "The workspace is here" })).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByText("Servers: 2 · Users: 54")).toBeVisible();
   await expect(dialog.getByText("Add the key to the agent of this computer", { exact: false }).first()).toBeVisible();
@@ -87,6 +116,17 @@ test("a copy brings the workspace to a new computer and the subscriptions wait f
   await page.getByRole("combobox").fill("Refresh subscriptions");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // A deploy of the server that delivers the subscriptions sends them too.
+  await serverAction(page, "Primary fixture", /Deploy XrayKeeper release/);
+  await page.getByRole("dialog").getByRole("button", { name: "Review changes" }).click();
+  const apply = page.getByRole("dialog").getByRole("button", { name: "Apply changes" });
+  await expect(apply).toBeDisabled();
+  await shot(page, "held-deploy");
+  await page.getByRole("dialog").getByLabel("I compared the list of users, and it is right").check();
+  await expect(apply).toBeEnabled();
+  await page.getByRole("dialog").getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+  await go(page, "Users");
   await page.getByLabel("I compared the list of users, and it is right").check();
   await send.click();
   await page.getByRole("dialog").getByRole("button", { name: "Review changes" }).click();
@@ -94,6 +134,52 @@ test("a copy brings the workspace to a new computer and the subscriptions wait f
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Completed" })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).last().click();
   await expect(page.getByRole("heading", { name: "Subscriptions wait for you" })).toHaveCount(0);
+});
+
+test("without an answer Desk treats the subscriptions as waiting", async ({ page }) => {
+  let broken = true;
+  await answer(page, "CopyStatus", (json) => (broken ? null : json));
+  await open(page);
+  const unread = page.getByText("Desk could not read when the last copy was made", { exact: false });
+  await expect(unread).toBeVisible();
+  await go(page, "Users");
+  await expect(page.getByRole("heading", { name: "Desk could not check whether the subscriptions wait" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send subscriptions", exact: true })).toBeDisabled();
+  await shot(page, "held-unknown");
+  await serverAction(page, "Primary fixture", /Deploy XrayKeeper release/);
+  await page.getByRole("dialog").getByRole("button", { name: "Review changes" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Apply changes" })).toBeDisabled();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).first().click();
+  broken = false;
+  await go(page, "Overview");
+  await page.getByRole("button", { name: "Retry now" }).click();
+  await expect(unread).toHaveCount(0);
+  await go(page, "Users");
+  await expect(page.getByRole("button", { name: "Send subscriptions", exact: true })).toHaveCount(0);
+});
+
+test("the host has the last word about subscriptions that wait", async ({ page }) => {
+  await open(page);
+  const compared: boolean[] = [];
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    const at = new Date().toISOString();
+    const target = { id: "1", name: "Primary fixture" };
+    const job: Job = { id: "0123456789", planId: "p", action: "deploy", title: "deploy", state: "failed", code: "APPLY_UNVERIFIED", startedAt: at, finishedAt: at, steps: [{ target, state: "failed", code: "APPLY_UNVERIFIED" }] };
+    if (call?.methodName === "main.DeskService.OperationList") return route.fulfill({ json: [job] });
+    if (call?.methodName !== "main.DeskService.OperationResume") return route.fallback();
+    compared.push(call.args[1]);
+    return call.args[1] ? route.fulfill({ json: job }) : route.fulfill({ status: 400, json: { kind: "RuntimeError", message: "USERS_NOT_COMPARED" } });
+  });
+  await go(page, "Activity");
+  await page.getByRole("button", { name: "Continue after checking state" }).click();
+  const question = page.getByRole("group", { name: /Deploy XrayKeeper release/ });
+  await expect(question.getByRole("button", { name: "Continue after checking state" })).toBeDisabled();
+  await shot(page, "held-resume");
+  await question.getByLabel("I compared the list of users, and it is right").check();
+  await question.getByRole("button", { name: "Continue after checking state" }).click();
+  await expect(question).toHaveCount(0);
+  await expect.poll(() => compared).toEqual([false, true]);
 });
 
 test("a copy is made with a typed password first and with one click later", async ({ page, request }) => {
@@ -140,6 +226,15 @@ test("a copy is made with a typed password first and with one click later", asyn
   await expect(dialog.getByText("Every week", { exact: false }).first()).toBeVisible();
   await dialog.getByRole("button", { name: "Make a copy now" }).click();
   await expect(dialog.getByText("The copy is ready")).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+  await answer(page, "CopyStatus", (json) => ({ ...json, oldPassword: true, settingsUnreadable: true, remembered: false, lastAt: undefined, lastUnknown: true, due: true }));
+  await page.reload();
+  await expect(page.getByText("The settings of the copies are lost")).toBeVisible();
+  await page.getByRole("button", { name: /The settings of the copies are lost/ }).click();
+  await expect(dialog.getByText("Not known: the clock was wrong", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Remove it" })).toBeVisible();
+  await expect(dialog.getByText("Newest copies of this workspace that stay in the folder: 10", { exact: false })).toBeVisible();
+  await shot(page, "copy-problems");
   // The saved password does not come back to the page.
   expect(passwords).toEqual(["four random words here", ""]);
 });
@@ -167,6 +262,25 @@ test("a change from another computer stops the operation and shows who would los
   await confirm.click();
   await expect(dialog.getByText("accepts changes from this computer again", { exact: false })).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByRole("button", { name: "Review the deploy" })).toBeVisible();
+});
+
+test("a server that changes again before the yes shows the new difference", async ({ page }) => {
+  await open(page);
+  const adds = "users on this computer but not on the server; the next deploy adds them: dave";
+  await answerOperation(page, "succeeded", undefined, `${adds}\nnothing changed.`,
+    `users on the server but not on this computer; the next deploy or user change removes them: erin\n${adds}\nPrimary fixture accepts changes from this computer again.`);
+  await expect(page.getByRole("button", { name: /Primary fixture/ }).first()).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("combobox").fill("Go on from this computer");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Server", exact: true }).selectOption("Primary fixture");
+  await expect(dialog.getByRole("definition")).toHaveText(["dave"]);
+  await dialog.getByRole("textbox").fill("Primary fixture");
+  await dialog.getByRole("button", { name: "Go on from this computer" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("changed again while you looked");
+  await expect(dialog.getByRole("definition")).toHaveText(["erin", "dave"]);
+  await shot(page, "take-over-changed");
 });
 
 test("deploy settings are changed with a review and secrets stay in the terminal", async ({ page }) => {
@@ -215,6 +329,23 @@ test("people with a subscription get a contact and an announcement", async ({ pa
   await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
   await contact.click();
   await expect(dialog.getByLabel("Address for help")).toHaveValue("https://t.me/example", { timeout: 30_000 });
+  // Only the changed text is sent, and Core keeps the other one.
+  await dialog.getByLabel("Announcement").fill("");
+  const sent = page.waitForRequest((request) => request.postDataJSON()?.args?.args?.[0]?.action === "subscription.set-info");
+  await save.click();
+  expect((await sent).postDataJSON().args.args[0].values).toEqual({ announce: "" });
+  await expect(dialog.getByText("after they refresh the subscription", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+  await contact.click();
+  await expect(dialog.getByLabel("Announcement")).toHaveValue("", { timeout: 30_000 });
+  await expect(dialog.getByLabel("Address for help")).toHaveValue("https://t.me/example");
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+  // Texts that could not be read are not shown as empty ones, and nothing can be saved over them.
+  await answer(page, "OperationResult", () => null);
+  await contact.click();
+  await expect(dialog.getByRole("alert")).toContainText("could not read its answer", { timeout: 30_000 });
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(save).toBeDisabled();
 });
 
 test("a certificate needs a yes to the terms and names the next step", async ({ page }) => {
@@ -222,7 +353,7 @@ test("a certificate needs a yes to the terms and names the next step", async ({ 
   await go(page, "Servers");
   await page.getByRole("button", { name: /Primary fixture/ }).first().click();
   const sent = await answerOperation(page, "succeeded", undefined,
-    "Primary fixture has a certificate for fixture.invalid, valid until 2027-03-20\nnext: xraykeeper deploy Primary fixture (it starts the automatic renewal)\n");
+    "note: fixture.invalid has several addresses (192.0.2.1, 2001:db8::1). All of them must lead to Primary fixture, also an IPv6 one, or the check can fail.\nPrimary fixture has a certificate for fixture.invalid, valid until 2027-03-20\nThe old files stay on the server with the ending .previous. If certbot got the old certificate, end its renewal too, or it comes back:\n  sudo certbot delete --cert-name fixture.invalid   (on the server)\nWith Ansible, also remove xraykeeper_camouflage_enabled from the inventory.\nnext: xraykeeper deploy Primary fixture (it starts the automatic renewal)\n");
   await page.getByRole("dialog").getByRole("button", { name: "Get a TLS certificate" }).click();
   const dialog = page.getByRole("dialog");
   const get = dialog.getByRole("button", { name: "Get the certificate" });
@@ -232,6 +363,10 @@ test("a certificate needs a yes to the terms and names the next step", async ({ 
   await get.click();
   await expect(dialog.getByText("valid until 2027-03-20", { exact: false })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Review the deploy" })).toBeVisible();
+  await expect(dialog.getByText("sudo certbot delete --cert-name fixture.invalid", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("192.0.2.1, 2001:db8::1", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("With Ansible, also remove", { exact: false })).toBeVisible();
+  await shot(page, "certificate-ready");
   expect(sent).toEqual([{ action: "server.certificate", values: { "accept-terms": "true" }, arguments: ["Primary fixture"] }]);
 });
 
@@ -248,4 +383,30 @@ test("a deploy that returned to the backup says that the server works", async ({
   await expect(dialog.getByText("Backup fixture works again as before")).toBeVisible();
   await expect(dialog.getByText("wait for the next deploy: bob", { exact: false }).first()).toBeVisible();
   await shot(page, "returned-to-backup");
+});
+
+test("removed people who can have access again are never shown as success", async ({ page }) => {
+  await open(page);
+  const text = "Backup fixture: the deploy failed; returning to the backup\nBackup fixture: WARNING: people whom you removed or disabled after this backup can have access to Backup fixture again, because the server did not take it away: no answer. Run `xraykeeper deploy 'Backup fixture'`; until it succeeds, their access is open\nBackup fixture: works again as before the deploy\nBackup fixture: a warning of a later Core\n";
+  await answerOperation(page, "failed", "APPLY_UNVERIFIED", text);
+  await serverAction(page, "Backup fixture", /Deploy XrayKeeper release/);
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 720, height: 560 });
+  await dialog.getByRole("button", { name: "Apply changes" }).click();
+  await expect(dialog.getByRole("alert").first()).toContainText("Removed people can have access to Backup fixture again");
+  // Also in a small window the person sees it without scrolling.
+  await expect(dialog.getByText("Removed people can have access to Backup fixture again")).toBeInViewport();
+  await page.setViewportSize(size);
+  await expect(dialog.getByText("Backup fixture: a warning of a later Core", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".desk-alert.ok")).toHaveCount(0);
+  await shot(page, "access-open");
+  await dialog.getByRole("button", { name: "Review the deploy of Backup fixture" }).click();
+  // A new review, not the result of the failed one.
+  await expect(dialog.getByRole("button", { name: "Review changes" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await go(page, "Activity");
+  await page.getByRole("button", { name: "View result" }).click();
+  await expect(dialog.getByRole("alert").first()).toContainText("Removed people can have access to Backup fixture again");
 });

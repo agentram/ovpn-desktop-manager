@@ -177,4 +177,24 @@ export const codeTexts: Record<string, Record<Language, string>> = {
     ru: "На сервере есть сертификат, полученный не через XrayKeeper, и для этого домена он сейчас не подходит. Продлите его там, где он получен, или разрешите XrayKeeper заменить его.",
     zh: "服务器上有一个并非由 XrayKeeper 获取的证书，目前对该域名无效。请在其来源处续期，或让 XrayKeeper 替换它。",
   },
+  RESTORE_RESULT_UNKNOWN: {
+    en: "The restore ended, but Desk did not understand its report. Look at the servers and users before you do anything else. The details have the report.",
+    ru: "Восстановление закончилось, но отчёт о нём Desk не понял. Сначала проверьте серверы и пользователей. Отчёт в подробностях.",
+    zh: "恢复已结束，但 Desk 无法理解其报告。请先检查服务器和用户。报告见详细信息。",
+  },
+  OPERATION_RESULT_UNAVAILABLE: {
+    en: "The operation ended well, but Desk could not read its answer. Close this window and open it again.",
+    ru: "Операция завершилась успешно, но прочитать ответ не удалось. Закройте это окно и откройте снова.",
+    zh: "操作已成功完成，但 Desk 无法读取其结果。请关闭此窗口后重新打开。",
+  },
+  USERS_NOT_COMPARED: {
+    en: "This sends the subscriptions of the restored copy, and they wait until you have compared the list of users.",
+    ru: "Это отправит подписки из восстановленной копии, а они ждут, пока вы не сверите список пользователей.",
+    zh: "这会发送恢复的副本中的订阅，而它们正在等待您核对用户列表。",
+  },
+  DELIVERY_STATE_UNKNOWN: {
+    en: "This sends subscriptions, and Desk could not check whether they wait after a restore. Compare the list of users first.",
+    ru: "Это отправит подписки, а проверить, ждут ли они после восстановления, не удалось. Сначала сверьте список пользователей.",
+    zh: "这会发送订阅，而 Desk 无法检查它们是否因恢复而等待。请先核对用户列表。",
+  },
 };

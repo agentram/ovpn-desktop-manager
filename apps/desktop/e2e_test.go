@@ -392,7 +392,7 @@ func runDeskAction(t *testing.T, ctx context.Context, service *DeskService, acti
 	if err != nil {
 		t.Fatalf("plan %s: %v", action, err)
 	}
-	job, err := service.OperationStart(ctx, operations.Start{PlanID: plan.ID, Digest: plan.Digest, Key: plan.ID, Confirmed: true})
+	job, err := service.OperationStart(ctx, operations.Start{PlanID: plan.ID, Digest: plan.Digest, Key: plan.ID, Confirmed: true}, false)
 	if err != nil {
 		t.Fatalf("start %s: %v", action, err)
 	}

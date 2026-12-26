@@ -427,6 +427,7 @@ function apply(request: ActionRequest, plan: Plan): Result {
 const copy: CopyStatus = {
   settings: { folder: "/Volumes/Backup/XrayKeeper", every: "weekly", keep: 10, withKeys: false },
   remembered: true, folderMissing: false, running: false, due: false, deliveryHeld: false,
+  lastUnknown: false, settingsUnreadable: false, oldPassword: false, restoring: false,
   lastAt: iso(Date.now() - 2.2 * DAY), lastFileAt: iso(Date.now() - 2.2 * DAY),
 };
 const copyFile = (at: number) =>
@@ -436,7 +437,7 @@ copy.lastFile = copyFile(Date.parse(copy.lastAt!));
 function makeCopy(input: { settings: CopyStatus["settings"]; password: string; remember: boolean }): CopyResult {
   Object.assign(copy, { settings: input.settings, remembered: input.remember || (copy.remembered && !input.password) });
   Object.assign(copy, { lastAt: iso(Date.now()), lastFileAt: iso(Date.now()), lastFile: copyFile(Date.now()), due: false });
-  return { file: copy.lastFile, size: "184 KB", servers: servers.length, users: people.length, missing: [], warnings: [], keychainFailed: false };
+  return { file: copy.lastFile, size: "184 KB", servers: servers.length, users: people.length, missing: [], warnings: [], keychainFailed: false, oldPassword: false };
 }
 
 const observer = () => ({
@@ -486,6 +487,9 @@ function answer(method: string, args: any[]): unknown {
     default: return null;
   }
 }
+
+/** The demo restores nothing, so nothing keeps it from closing. */
+export const Events = { On: (_name: string, _callback: () => void) => () => {} };
 
 export const Call = {
   async ByName(name: string, ...args: unknown[]) {

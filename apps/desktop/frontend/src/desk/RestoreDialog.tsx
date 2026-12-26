@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { copies } from "./api";
+import { copies, onRestoreRunning } from "./api";
 import type { RestoreResult } from "./api";
 import { copiesCopy, errorMessage, fill, messages } from "./strings";
 import type { Language } from "./strings";
@@ -30,17 +30,24 @@ export function RestoreDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ code: unknown; detail?: string } | null>(null);
   const [result, setResult] = useState<RestoreResult | null>(null);
+  const [closing, setClosing] = useState(false);
   useEffect(() => {
     ref.current?.showModal();
     return () => ref.current?.close();
   }, []);
+  // The person wants to close Desk, and it waits for the end of the restore.
+  useEffect(() => onRestoreRunning(() => setClosing(true)), []);
   async function restore() {
     setBusy(true);
+    setClosing(false);
     setError(null);
     try {
       const next = await copies.restore(file, password);
-      if (next.code) setError({ code: new Error(next.code), detail: next.detail });
-      else {
+      if (next.code) {
+        setError({ code: new Error(next.code), detail: next.detail });
+        // The workspace can be here all the same.
+        if (next.code === "RESTORE_RESULT_UNKNOWN") onRestored();
+      } else {
         setResult(next);
         setPassword("");
         onRestored();
@@ -122,7 +129,7 @@ export function RestoreDialog({
               <div role="status">
                 <p><strong>{c.restoring}</strong></p>
                 <progress aria-label={c.restoring} />
-                <p>{c.restoringHint}</p>
+                {closing ? <p className="desk-alert warn" role="alert">{c.restoreNotStopped}</p> : <p>{c.restoringHint}</p>}
               </div>
             ) : (
               <>

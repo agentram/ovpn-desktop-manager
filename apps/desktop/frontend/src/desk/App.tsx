@@ -77,7 +77,8 @@ export function App() {
   const [copyOpen, setCopyOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const [selection, setSelection] = useState<(Selection & { turn: number }) | null>(null);
+  const turns = useRef(0);
   const [detail, setDetail] = useState<{ user?: User; server?: Server } | null>(
     null,
   );
@@ -88,10 +89,11 @@ export function App() {
     refresh, refreshJobs, refreshSnapshot, refreshHistory, refreshAll,
     retry, onJobChange,
   } = useWorkspace();
-  const { status: copyStatus, refresh: refreshCopies } = useCopies(
+  const { status: copyStatus, failed: copyFailed, held, refresh: refreshCopies } = useCopies(
     `${servers.length}/${jobs.filter((job) => job.finishedAt).map((job) => job.id + job.finishedAt).join()}`,
   );
-  const held = copyStatus?.deliveryHeld === true;
+  // The list of users asks for the comparison; before the first answer the operation itself does.
+  const heldBanner = held === "yes" || copyFailed;
   // Operations an open panel shows: their end is reported there, not as a notification.
   const panelJobs = useRef(new PanelJobs());
   const panelHost = useMemo<PanelHost>(() => ({
@@ -180,7 +182,7 @@ export function App() {
     setDetail(null);
     setSettings(false);
     // After a restore the person first compares the list of users; the button is there.
-    if (held && value.action.id === "subscription.sync" && !compared) {
+    if (heldBanner && value.action.id === "subscription.sync" && !compared) {
       setSelection(null);
       setView("users");
       return;
@@ -191,11 +193,13 @@ export function App() {
       setTask({ kind, server: value.arguments?.[0] || value.values?.server || undefined });
       return;
     }
-    setSelection({ ...value, values: actionValues(value.action, value.values) });
+    setSelection({ ...value, values: actionValues(value.action, value.values), compared, turn: ++turns.current });
   }
   // The next step after a dialog. A server of a pool is deployed through its entry.
   function nextStep(action: string, name: string, profile?: string) {
     setTask(null);
+    setSelection(null);
+    setServerWizard(false);
     const server = servers.find((item) => item.name === name);
     const apply = action === "deploy" && server
       ? cardAction({ ...server, deploy: server.deploy === "never" ? "never" : "pending" }, servers)
@@ -210,17 +214,21 @@ export function App() {
   const syncAction = catalog.find((action) => action.id === "subscription.sync");
   const notice = copyNotice(copyStatus, servers.length);
   const notices: Notice[] = [
-    ...(held ? [{ id: "held", tone: "warn", title: cc.heldTitle, text: cc.heldShort, label: cc.heldOpen, run: () => setView("users") }] : []),
+    ...(held === "yes" ? [{ id: "held", tone: "warn", title: cc.heldTitle, text: cc.heldShort, label: cc.heldOpen, run: () => setView("users") }] : []),
     ...(notice ? [{
       id: "copy",
       tone: "warn",
-      title: notice === "never" ? cc.noticeNever
+      title: notice === "settings" ? cc.noticeSettings
+        : notice === "clock" ? cc.noticeClock
+        : notice === "never" ? cc.noticeNever
         : notice === "old" ? fill(cc.noticeOld, { age: copyAge(copyStatus!.lastAt, language) })
         : notice === "folderAway" ? cc.noticeFolderAway : cc.noticeFailed,
-      text: notice === "never" ? cc.noticeNeverDetail
+      text: notice === "settings" ? cc.noticeSettingsDetail
+        : notice === "clock" ? cc.noticeClockDetail
+        : notice === "never" ? cc.noticeNeverDetail
         : notice === "old" ? cc.noticeOldDetail
         : notice === "folderAway" ? cc.folderMissingAuto : cc.failedNext,
-      label: notice === "never" || notice === "old" ? cc.noticeOpen : cc.noticeLook,
+      label: ["never", "old", "clock"].includes(notice) ? cc.noticeOpen : cc.noticeLook,
       run: openCopies,
     }] : []),
   ];
@@ -373,6 +381,13 @@ export function App() {
                 <button className="button" onClick={() => void retry[source]()}>{operator.tryAgain}</button>
               </div>
             ))}
+          {/* The list of users says it in its own words. */}
+          {copyFailed && view !== "users" && (
+            <div className="desk-alert desk-read-notice" role="status">
+              <p>{cc.statusUnreadable}</p>
+              <button className="button" onClick={() => void refreshCopies()}>{operator.tryAgain}</button>
+            </div>
+          )}
           {view !== "overview" && monitorBanner}
           {!inventoryReady && view !== "activity" ? (
             !("inventory" in readErrors) && <p role="status">{operator.startDetails}…</p>
@@ -397,8 +412,14 @@ export function App() {
             />
           ) : view === "users" ? (
             <>
-              {held && syncAction && (
-                <HeldSubscriptions language={language} onSend={() => onAction({ action: syncAction }, true)} />
+              {heldBanner && syncAction && (
+                <HeldSubscriptions
+                  key={held}
+                  language={language}
+                  unknown={held === "unknown"}
+                  onRetry={() => void refreshCopies()}
+                  onSend={() => onAction({ action: syncAction }, true)}
+                />
               )}
               <Subscriptions
                 servers={servers}
@@ -436,6 +457,8 @@ export function App() {
               nodes={servers}
               toolJobs={observation.jobs}
               reads={new Set(catalog.filter((action) => !action.mutation).map((action) => action.id))}
+              held={held}
+              onDeployServer={(server) => nextStep("deploy", server)}
               onRefresh={() => void refreshJobs()}
               onCreate={(action) => choose(action)}
             />
@@ -470,6 +493,8 @@ export function App() {
             choose(createAction);
           }}
           hasUsers={users.length > 0}
+          held={held}
+          onDeployServer={(server) => nextStep("deploy", server)}
           panel={panelHost}
           onChanged={() => {
             void refresh();
@@ -479,7 +504,7 @@ export function App() {
       )}
       {selection && (
         <ActionDialog
-          key={selection.action.id + JSON.stringify(selection.values)}
+          key={selection.turn}
           selection={selection}
           language={language}
           servers={servers}
@@ -495,6 +520,7 @@ export function App() {
               }
             : undefined}
           onReviewDeploy={(server) => choose("deploy", {}, [server])}
+          onDeployServer={(server) => nextStep("deploy", server)}
           onClose={() => {
             setSelection(null);
             void refresh();
@@ -561,7 +587,7 @@ export function App() {
       {task?.kind === "info" && (
         <SubscriptionInfoDialog
           language={language}
-          held={held}
+          held={held === "yes"}
           panel={panelHost}
           onStarted={onJobChange}
           onClose={() => setTask(null)}

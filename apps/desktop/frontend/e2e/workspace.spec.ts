@@ -411,7 +411,7 @@ test("subscription Resume clears old errors and shows the result of the latest a
         await route.fulfill({ json: job?.state === "succeeded" ? { content: result } : {} });
         return;
       case "main.DeskService.OperationResume":
-        expect(call.args).toEqual([plan.id]);
+        expect(call.args).toEqual([plan.id, false]);
         resumes++;
         if (resumes === 1) {
           await route.fulfill({ status: 400, json: { kind: "RuntimeError", message: "WORKSPACE_BUSY" } });
@@ -872,7 +872,7 @@ test("failed VPN connection output is readable and a retry replaces it", async (
         await route.fulfill({ json: job });
         return;
       case "main.DeskService.OperationResume":
-        expect(call.args).toEqual([plan.id]);
+        expect(call.args).toEqual([plan.id, false]);
         if (!job) throw new Error("Expected an earlier connection check");
         job = {
           ...job,

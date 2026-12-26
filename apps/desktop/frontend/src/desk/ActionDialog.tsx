@@ -1,8 +1,11 @@
 import { usePanelJobs } from "./usePanelJobs";
 import type { PanelHost } from "./panelJobs";
 import { useEffect, useRef, useState } from "react";
-import { returnedServers } from "./serverTasksModel";
-import { serverTasksCopy, uiCopy, copiesCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy, invitationCopy } from "./strings";
+import { asksToCompare, sendsSubscriptions } from "./copyModel";
+import type { Held } from "./copyModel";
+import { HeldConfirm } from "./HeldSubscriptions";
+import { OperationNotes } from "./OperationNotes";
+import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy, invitationCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
 import type { Server, User } from "../api";
@@ -20,6 +23,8 @@ export interface Selection {
   action: Action;
   values?: Record<string, string>;
   arguments?: string[];
+  /** The person has compared the list of users already. */
+  compared?: boolean;
 }
 export function ActionDialog({
   selection,
@@ -34,8 +39,9 @@ export function ActionDialog({
   onCheck,
   updatesUnavailable,
   workerVersion,
-  held = false,
+  held = "unknown",
   onReviewDeploy,
+  onDeployServer,
   onTakeOver,
   log,
   panel,
@@ -55,8 +61,10 @@ export function ActionDialog({
   updatesUnavailable: boolean;
   workerVersion: string;
   /** Subscriptions wait after a restore; a deploy of their server sends them too. */
-  held?: boolean;
+  held?: Held;
   onReviewDeploy: (server: string) => void;
+  /** Opens the deploy that puts a server right, through the entry when it is in a pool. */
+  onDeployServer: (server: string) => void;
   /** Opens the comparison with a server that was changed from another computer. */
   onTakeOver?: (server?: string) => void;
   /** The progress Desk observed for a job, by job id. */
@@ -80,6 +88,9 @@ export function ActionDialog({
   const [error, setError] = useState<unknown>(null);
   const [confirmation, setConfirmation] = useState("");
   const [copied, setCopied] = useState(false);
+  const [compared, setCompared] = useState(selection.compared === true);
+  // The host knows better than the page that subscriptions wait.
+  const [hostAsks, setHostAsks] = useState(false);
   const key = useRef(requestKey());
   const autoStarted = useRef(false);
   const job = jobs.find((job) => job.id === jobId);
@@ -122,8 +133,8 @@ export function ActionDialog({
   const preview = commandPreview(action, previewValues, args);
   const stages = maintenanceStages(action.id, language);
   const separateDeploy = requiresSeparateDeploy(action.id);
-  const sendsHeld = held && ["deploy", "server.init", "server.ha-apply", "update.apply"].includes(action.id) &&
-    servers.some((server) => server.delivery && (plan ? plan.targets.some((target) => target.name === server.name) : server === selectedServer));
+  const targets = plan ? plan.targets.map((target) => target.name) : selectedServer ? [selectedServer.name] : [];
+  const mustCompare = hostAsks || (held !== "no" && sendsSubscriptions(action.id, targets, servers));
   const tasks = serverTasksCopy(language);
   const u = usersCopy(language);
   const creating = ["user.add", "user.subscription.create"].includes(action.id);
@@ -137,7 +148,6 @@ export function ActionDialog({
   // The server that refused; without a code of its own only a single target is certain.
   const refused = job?.steps.find((step) => step.code === "STATE_OUTDATED")?.target.name ??
     (plan?.targets.length === 1 ? plan.targets[0].name : selectedServer?.name);
-  const returned = terminal && !succeeded ? returnedServers(result?.text) : [];
   const repeatableCheck = !action.mutation && ["doctor", "user.probe"].includes(action.id);
   const word =
     values.username || values.backend || args[0] || values.name || title;
@@ -243,15 +253,21 @@ export function ActionDialog({
     setBusy(true);
     setError(null);
     try {
-      const started = await desk.start(plan, key.current);
+      const started = await desk.start(plan, key.current, compared);
       setJobId(started.id);
       shown.started(started);
       onStarted(started);
     } catch (error) {
-      setError(error);
+      refuse(error);
     } finally {
       setBusy(false);
     }
+  }
+  function refuse(error: unknown) {
+    if (asksToCompare(error)) {
+      setHostAsks(true);
+      setCompared(false);
+    } else setError(error);
   }
   async function resume() {
     if (job?.code === "STALE_PLAN") {
@@ -267,13 +283,13 @@ export function ActionDialog({
     setBusy(true);
     setError(null);
     try {
-      const started = await desk.resume(jobId);
+      const started = await desk.resume(jobId, compared);
       setResult(null);
       setResultFailed(false);
       shown.started(started);
       onStarted(started);
     } catch (error) {
-      setError(error);
+      refuse(error);
     } finally {
       setBusy(false);
     }
@@ -676,7 +692,7 @@ export function ActionDialog({
         <>
           <div className="desk-form">
             {action.id !== "server.set-xray-version" && <p>{t.reviewHint}</p>}
-            {sendsHeld && <p className="desk-alert warn">{copiesCopy(language).heldDeploy}</p>}
+            {mustCompare && <HeldConfirm language={language} unknown={held === "unknown"} compared={compared} onCompared={setCompared} />}
             {plan.stopOnFailure && <p>{uiCopy(language).haApplyHint}</p>}
             {["user.add", "user.subscription.create"].includes(action.id) && !Number(values["quota-bytes"]) && (
               <p>
@@ -744,6 +760,7 @@ export function ActionDialog({
               className={`button ${(plan?.destructive ?? action.destructive) ? "destructive" : "primary"}`}
               disabled={
                 busy ||
+                (mustCompare && !compared) ||
                 ((plan?.destructive ?? action.destructive) &&
                   confirmation !== word)
               }
@@ -771,15 +788,9 @@ export function ActionDialog({
             ) : (
               <progress className="desk-slim-progress" aria-label={t.queued} max={1} value={0} />
             )}
-            {returned.map((item) => (
-              <div key={item.server} className="desk-alert ok" role="status">
-                <p><strong>{fill(tasks.returnedTitle, { server: item.server })}</strong></p>
-                <p>{tasks.returnedDetail}</p>
-                {item.waiting.length > 0 && <p>{fill(tasks.returnedWaiting, { names: item.waiting.join(", ") })}</p>}
-                {item.subscriptionsMissing && <p>{tasks.returnedSubscriptions}</p>}
-                {item.activationsLost && <p>{tasks.returnedActivations}</p>}
-              </div>
-            ))}
+            {terminal && action.mutation && (
+              <OperationNotes result={result} failed={!succeeded} language={language} onDeploy={onDeployServer} />
+            )}
             {terminal && !succeeded && failureCode && (
               <div className="desk-alert danger">
                 <p>{errorMessage(new Error(failureCode), language)}</p>
@@ -817,6 +828,9 @@ export function ActionDialog({
             {!delivered && share}
             {result && <OperationOutput result={result} action={action.id} language={language} />}
             {resultFailed && <p>{operator.fetchResultError}</p>}
+            {terminal && !succeeded && mustCompare && !(outdated && onTakeOver) && (
+              <HeldConfirm language={language} unknown={held === "unknown"} compared={compared} onCompared={setCompared} />
+            )}
           </div>
           <footer>
             {!terminal && job?.cancellable && (
@@ -848,7 +862,7 @@ export function ActionDialog({
               </button>
             )}
             {terminal && !succeeded && !(outdated && onTakeOver) && (
-              <button className="button" disabled={busy} onClick={() => void resume()}>
+              <button className="button" disabled={busy || (mustCompare && !compared && job?.code !== "STALE_PLAN")} onClick={() => void resume()}>
                 {job?.code === "STALE_PLAN" ? t.review : repeatableCheck ? operator.runAgain : t.resume}
               </button>
             )}

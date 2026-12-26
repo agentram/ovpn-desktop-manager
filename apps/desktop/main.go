@@ -11,9 +11,11 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"xraykeeper/internal/app/dto"
 	"xraykeeper/internal/desktop"
@@ -38,8 +40,10 @@ type DeskService struct {
 
 	copies *desktop.Copies
 	// copyCtx ends before the worker does, so that a copy in progress can clean up.
-	copyCtx  context.Context
-	stopCopy context.CancelFunc
+	copyCtx   context.Context
+	stopCopy  context.CancelFunc
+	restoring atomic.Bool
+	plans     plans
 }
 
 // newDeskService keeps the settings of copies in settingsDir, outside the workspace.
@@ -55,7 +59,14 @@ func (s *DeskService) ServiceStartup(ctx context.Context, _ application.ServiceO
 }
 func (s *DeskService) ServiceShutdown() error {
 	s.stopCopy()
-	s.copies.Wait(context.Background(), copyStopLimit)
+	limit := copyStopLimit
+	if s.restoring.Load() {
+		limit = restoreStopLimit
+	}
+	if !s.copies.Wait(context.Background(), limit) && s.restoring.Load() {
+		// The import holds the lock of the service. The worker was stopped for it.
+		return nil
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stopWorker()
@@ -270,10 +281,16 @@ func main() {
 		Services: []application.Service{application.NewService(service)},
 		Assets:   application.AssetOptions{Handler: application.BundledAssetFileServer(frontend), DisableLogging: true},
 		// Below the level of an error the framework logs the arguments of calls, and those can have passwords.
-		Logger: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
-		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Logger:     slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
+		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		ShouldQuit: service.mayClose,
 	})
-	app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "XrayKeeper Desk", URL: "/", Width: 1280, Height: 860, MinWidth: 1024, MinHeight: 720, DevToolsEnabled: false})
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "XrayKeeper Desk", URL: "/", Width: 1280, Height: 860, MinWidth: 1024, MinHeight: 720, DevToolsEnabled: false})
+	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		if !service.mayClose() {
+			event.Cancel()
+		}
+	})
 	if err := app.Run(); err != nil {
 		os.Exit(1)
 	}

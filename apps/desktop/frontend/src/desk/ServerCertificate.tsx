@@ -73,6 +73,19 @@ export function ServerCertificate({ language, servers, server: chosen, panel, on
             <p>{result.until ? fill(c.certificateReady, { date: result.until }) : text}</p>
             {result.foreign && <p>{c.certificateForeign}</p>}
           </div>
+          {result.certbot && (
+            <div className="desk-alert warn">
+              <p>{c.certificateCertbot}</p>
+              <code>{result.certbot}</code>
+            </div>
+          )}
+          {result.addresses && <p className="desk-alert warn">{fill(c.certificateAddresses, { addresses: result.addresses })}</p>}
+          {result.until && result.other.length > 0 && (
+            <div className="desk-alert">
+              <p><strong>{c.otherWarnings}</strong></p>
+              {result.other.map((line, index) => <p key={index}>{line}</p>)}
+            </div>
+          )}
           {next && <p>{{ switch: c.nextSwitch, init: c.nextInit, deploy: c.nextDeploy, restart: c.nextRestart }[next]}</p>}
           {next === "switch" && result.replacesReality && <p className="desk-alert warn">{c.nextSwitchReality}</p>}
         </>

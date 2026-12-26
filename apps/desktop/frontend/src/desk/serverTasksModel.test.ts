@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { addressProblem, announceProblem, parseCertificate, parseDifference, parseSettings, returnedServers, secretCommand, settingArguments, settingChanges, settingList, settingProblem } from "./serverTasksModel.ts";
+import { readFileSync } from "node:fs";
+import { addressProblem, announceProblem, parseCertificate, parseDifference, parseSettings, operationNotes, differenceChanged, infoValues, secretCommand, settingArguments, settingChanges, settingList, settingProblem } from "./serverTasksModel.ts";
 
 const setting = (name: string) => settingList.find((item) => item.name === name)!;
 
@@ -63,11 +64,32 @@ test("the difference with a server names who loses access", () => {
 
 test("a certificate names its end and the next step", () => {
   assert.deepEqual(parseCertificate("node has a certificate for vpn.example.test, valid until 2027-03-20\nnext: xraykeeper deploy node (it starts the automatic renewal)\n"),
-    { until: "2027-03-20", foreign: false, next: ["deploy"], replacesReality: false });
+    { until: "2027-03-20", foreign: false, next: ["deploy"], replacesReality: false, certbot: undefined, addresses: undefined, other: [] });
   const result = parseCertificate("node has a certificate for vpn.example.test, valid until 2027-03-20. XrayKeeper did not get it, so it stays as it is and whatever got it renews it.\nnext: xraykeeper server profile switch node vless-tcp-tls-selfsni-web\n      xraykeeper deploy node\nThe TLS profile takes the place of REALITY on port 443: links with REALITY stop working, subscriptions update themselves.\n");
-  assert.deepEqual(result, { until: "2027-03-20", foreign: true, next: ["switch", "deploy"], replacesReality: true });
+  assert.deepEqual(result, { until: "2027-03-20", foreign: true, next: ["switch", "deploy"], replacesReality: true, certbot: undefined, addresses: undefined, other: [] });
   assert.deepEqual(parseCertificate("Xray takes the new certificate within an hour; `xraykeeper restart node` does it now.").next, []);
 });
+
+test("a certificate keeps the notes of Core", () => {
+  const result = parseCertificate([
+    "note: vpn.example.test has several addresses (192.0.2.1, 2001:db8::1). All of them must lead to node, also an IPv6 one, or the check can fail.",
+    "node has a certificate for vpn.example.test, valid until 2027-03-20",
+    "terms that you accepted: https://example.test/terms.pdf",
+    "The old files stay on the server with the ending .previous. If certbot got the old certificate, end its renewal too, or it comes back:",
+    "  sudo certbot delete --cert-name vpn.example.test   (on the server)",
+    "With Ansible, also remove xraykeeper_camouflage_enabled from the inventory.",
+    "next: xraykeeper deploy node (it starts the automatic renewal)",
+    "a line of a later Core",
+  ].join("\n"));
+  assert.equal(result.certbot, "sudo certbot delete --cert-name vpn.example.test");
+  assert.equal(result.addresses, "192.0.2.1, 2001:db8::1");
+  assert.deepEqual(result.other, ["With Ansible, also remove xraykeeper_camouflage_enabled from the inventory.", "a line of a later Core"]);
+});
+
+// A Go test looks for the same sentences in Core, so other words there fail a test.
+const core: Record<string, string> = JSON.parse(readFileSync(new URL("./testdata/core-text.json", import.meta.url), "utf8"));
+const says = (name: string, ...values: string[]) => core[name].replace(/%[sv]/g, () => values.shift() ?? "?");
+const openAccess = says("accessOpen", "main", "connection refused", "main");
 
 test("a deploy that returned to the backup is told apart from one that broke the server", () => {
   const text = [
@@ -77,8 +99,48 @@ test("a deploy that returned to the backup is told apart from one that broke the
     "main: works again as before the deploy",
     "other: the deploy failed; returning to the backup",
   ].join("\n");
-  assert.deepEqual(returnedServers(text), [{ server: "main", waiting: ["bob", "eve"], subscriptionsMissing: true, activationsLost: false }]);
-  assert.deepEqual(returnedServers(undefined), []);
+  assert.deepEqual(operationNotes(text, true), {
+    open: [],
+    returned: [{ server: "main", waiting: ["bob", "eve"], subscriptionsMissing: true, activationsLost: false }],
+    // This server did not come back.
+    other: ["other: the deploy failed; returning to the backup"],
+  });
+  assert.deepEqual(operationNotes(undefined, true), { open: [], returned: [], other: [] });
+});
+
+test("access that is open again is never lost in the text of an operation", () => {
+  const returned = operationNotes(`main: the deploy failed; returning to the backup\nmain: ${openAccess}\nmain: works again as before the deploy\n`, true);
+  assert.deepEqual(returned.open, [{ server: "main", text: openAccess }]);
+  assert.equal(returned.returned.length, 1);
+  assert.deepEqual(returned.other, []);
+  // The result of a restore has it without the name before it, and the operation succeeded.
+  assert.deepEqual(operationNotes(`restored main\n${openAccess}`, false), { open: [{ server: "main", text: openAccess }], returned: [], other: [] });
+  // Other words after the beginning are still the same warning.
+  assert.deepEqual(operationNotes("main: WARNING: people whom you removed or disabled can connect.", true).open,
+    [{ server: "main", text: "WARNING: people whom you removed or disabled can connect." }]);
+});
+
+test("warnings that Desk does not know are shown as they are", () => {
+  assert.deepEqual(operationNotes("main: works again as before the update\nmain: something new", true).other, ["main: something new"]);
+  assert.deepEqual(operationNotes("deployed main\nwarning: something new\nmain: warning: more", false).other, ["warning: something new", "main: warning: more"]);
+});
+
+test("names of users come after the first colon", () => {
+  assert.deepEqual(parseDifference("users on the server but not on this computer; the next change from here removes them: a: b, c").removes, ["a: b", "c"]);
+});
+
+test("a second look at the server that finds something else is noticed", () => {
+  const shown = parseDifference("users on this computer but not on the server; the next deploy adds them: bob, eve");
+  assert.equal(differenceChanged(shown, parseDifference("users on this computer but not on the server; the next deploy adds them: eve, bob\nmain accepts changes from this computer again.")), false);
+  assert.equal(differenceChanged(shown, parseDifference("users on the server but not on this computer; removes them: carol\nusers on this computer but not on the server; the next deploy adds them: bob, eve")), true);
+  assert.equal(differenceChanged(shown, parseDifference("warning: the users of main could not be compared: timeout")), true);
+});
+
+test("only changed texts are sent, and all of them when nothing could be read", () => {
+  const before = { support: "https://t.me/example", page: "", announce: "Sunday" };
+  assert.deepEqual(infoValues({ ...before, announce: " " }, before), { announce: "" });
+  assert.deepEqual(infoValues(before, before), {});
+  assert.deepEqual(infoValues({ support: "", page: "", announce: "x" }, null), { "support-url": "", "web-page-url": "", announce: "x" });
 });
 
 test("the support contact is a full address and the announcement one line", () => {
@@ -90,4 +152,34 @@ test("the support contact is a full address and the announcement one line", () =
   assert.equal(announceProblem("Работы в воскресенье 🛠"), null);
   assert.equal(announceProblem("a\tb"), "lines");
   assert.equal(announceProblem("я".repeat(201)), "long");
+});
+
+test("every sentence of Core that Desk reads is understood", () => {
+  const notes = operationNotes([
+    says("returning", "update"), openAccess, says("usersWait", "bob, eve"), says("notCopied"), says("notSaved", "timeout"), says("worksAgain", "update"),
+  ].map((line) => `main: ${line}`).join("\n"), true);
+  assert.deepEqual(notes, {
+    open: [{ server: "main", text: openAccess }],
+    returned: [{ server: "main", waiting: ["bob", "eve"], subscriptionsMissing: true, activationsLost: true }],
+    other: [],
+  });
+
+  const users = (name: string, names: string) => `users ${core[name]}: ${names}`;
+  assert.deepEqual(parseDifference([users("removes", "a"), users("adds", "b, c"), users("replaces", "d")].join("\n")),
+    { current: false, removes: ["a"], adds: ["b", "c"], replaces: ["d"] });
+  assert.equal(parseDifference(says("sameUsers")).unknown, undefined);
+  assert.equal(parseDifference(says("current", "main")).current, true);
+  assert.equal(parseDifference(says("notCompared", "main", "timeout")).unknown, "the users of main could not be compared: timeout");
+
+  const domain = "vpn.example.test";
+  const got = parseCertificate([
+    says("addresses", domain, "192.0.2.1, 2001:db8::1", "main"), says("certificate", "main", domain, "2027-03-20"), says("terms", "https://example.test/terms"),
+    says("oldFiles"), says("certbot", domain), says("nextSwitch", "main", "vless-tcp-tls-selfsni-web"), says("reality"), says("withinAnHour", "main"),
+  ].join("\n"));
+  assert.deepEqual(got, { until: "2027-03-20", foreign: false, next: ["switch"], replacesReality: true,
+    certbot: `sudo certbot delete --cert-name ${domain}`, addresses: "192.0.2.1, 2001:db8::1", other: [] });
+  const foreign = parseCertificate(says("certificateForeign", "main", domain, "2027-03-20"));
+  assert.deepEqual([foreign.foreign, foreign.other], [true, []]);
+  assert.deepEqual(parseCertificate(says("certificateRenews", "main", domain, "2027-03-20", "2027-02-20")).other, []);
+  assert.deepEqual(["nextInit", "nextDeploy", "nextRestart"].flatMap((name) => parseCertificate(says(name, "main")).next), ["init", "deploy", "restart"]);
 });

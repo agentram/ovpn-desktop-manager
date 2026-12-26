@@ -128,7 +128,7 @@ export interface Difference {
 export function parseDifference(text: string): Difference {
   const result: Difference = { current: false, removes: [], adds: [], replaces: [] };
   let compared = false;
-  const names = (line: string) => line.slice(line.lastIndexOf(": ") + 2).split(", ").filter(Boolean);
+  const names = (line: string) => line.slice(line.indexOf(": ") + 2).split(", ").filter(Boolean);
   for (const line of text.split("\n")) {
     if (line.startsWith("users on the server but not on this computer")) result.removes = names(line);
     else if (line.startsWith("users on this computer but not on the server")) result.adds = names(line);
@@ -143,6 +143,13 @@ export function parseDifference(text: string): Difference {
   return result;
 }
 
+/** Users that the second look at a server puts in another place than the first one. */
+export function differenceChanged(shown: Difference, now: Difference): boolean {
+  const key = (value: Difference) =>
+    JSON.stringify([value.removes, value.adds, value.replaces].map((names) => [...names].sort()).concat([[String(value.unknown !== undefined)]]));
+  return key(shown) !== key(now);
+}
+
 export interface CertificateResult {
   /** The date as Core prints it, YYYY-MM-DD. */
   until?: string;
@@ -152,7 +159,24 @@ export interface CertificateResult {
   next: ("switch" | "init" | "deploy" | "restart")[];
   /** The TLS profile takes the place of REALITY: links with REALITY stop. */
   replacesReality: boolean;
+  /** certbot would bring the old certificate back; this ends its renewal on the server. */
+  certbot?: string;
+  /** Addresses of a domain that leads to more than one. */
+  addresses?: string;
+  /** What Desk does not know, in the words of Core. */
+  other: string[];
 }
+
+const knownCertificateLines = [
+  / has a certificate for .+, valid until \d{4}-\d{2}-\d{2}(\. (XrayKeeper did not get it,|The server renews it from ).+)?$/,
+  /^terms that you accepted: /,
+  /^The old files stay on the server with the ending \.previous\. If certbot got the old certificate/,
+  /^ {2}sudo certbot delete --cert-name /,
+  /^note: .+ has several addresses \(/,
+  /^(next:| {5}) xraykeeper (server profile switch|server init|deploy|restart) /,
+  /^The TLS profile takes the place of REALITY /,
+  /^Xray takes the new certificate within an hour; /,
+];
 
 export function parseCertificate(text: string): CertificateResult {
   const next = [
@@ -166,6 +190,9 @@ export function parseCertificate(text: string): CertificateResult {
     foreign: text.includes("XrayKeeper did not get it"),
     next: next.filter(([, line]) => line.test(text)).map(([step]) => step),
     replacesReality: text.includes("takes the place of REALITY"),
+    certbot: /^ {2}(sudo certbot delete --cert-name \S+)/m.exec(text)?.[1],
+    addresses: /^note: .+ has several addresses \((.+?)\)/m.exec(text)?.[1],
+    other: text.split("\n").filter((line) => line.trim() && !knownCertificateLines.some((known) => known.test(line))),
   };
 }
 
@@ -176,22 +203,58 @@ export interface Returned {
   subscriptionsMissing: boolean;
   activationsLost: boolean;
 }
+export interface OpenAccess {
+  server?: string;
+  /** The words of Core with the reason. */
+  text: string;
+}
+export interface OperationNotes {
+  /** Removed people can use these servers again: the most important thing that Core says. */
+  open: OpenAccess[];
+  /** Servers that a failed deploy or update brought back to their backup. */
+  returned: Returned[];
+  /** Warnings that Desk does not know, as they are. */
+  other: string[];
+}
 
-/** Servers that a failed deploy or update brought back to their backup. */
-export function returnedServers(text: string | undefined): Returned[] {
-  const lines = (text ?? "").split("\n");
-  return lines.flatMap((line) => {
+const OPEN = "WARNING: people whom you removed or disabled";
+const WAITING = "changes of these users wait for the next deploy: ";
+const NOT_COPIED = "warning: subscriptions were not copied to the server";
+const NOT_SAVED = "warning: devices that were activated";
+
+/**
+ * The warnings of an operation. Core gives a failed operation no other text, so there each line that
+ * is not known is a warning; the text of a good one has other lines too.
+ */
+export function operationNotes(text: string | undefined, failed: boolean): OperationNotes {
+  const lines = (text ?? "").split("\n").map((line) => line.trimEnd()).filter(Boolean);
+  const known = new Set<string>();
+  const open = lines.filter((line) => line.startsWith(OPEN) || line.includes(`: ${OPEN}`)).map((line) => {
+    known.add(line);
+    const at = line.indexOf(OPEN);
+    return { server: / can have access to (.+?) again/.exec(line)?.[1] ?? (line.slice(0, at).replace(/: $/, "") || undefined), text: line.slice(at) };
+  });
+  const returned = !failed ? [] : lines.flatMap((line) => {
     const server = /^(.+): works again as before the (?:deploy|update)$/.exec(line)?.[1];
     if (!server) return [];
-    const own = lines.filter((other) => other.startsWith(`${server}: `)).map((other) => other.slice(server.length + 2));
-    const waiting = "changes of these users wait for the next deploy: ";
+    const own = lines.filter((other) => other.startsWith(`${server}: `));
+    const find = (start: string) => {
+      const found = own.find((other) => other.startsWith(start, server.length + 2));
+      if (found) known.add(found);
+      return found?.slice(server.length + 2 + start.length);
+    };
+    known.add(line);
+    find("the deploy failed; returning to the backup");
+    find("the update failed; returning to the backup");
     return [{
       server,
-      waiting: own.find((other) => other.startsWith(waiting))?.slice(waiting.length).split(", ") ?? [],
-      subscriptionsMissing: own.some((other) => other.startsWith("warning: subscriptions were not copied to the server")),
-      activationsLost: own.some((other) => other.startsWith("warning: devices that were activated")),
+      waiting: find(WAITING)?.split(", ") ?? [],
+      subscriptionsMissing: find(NOT_COPIED) !== undefined,
+      activationsLost: find(NOT_SAVED) !== undefined,
     }];
   });
+  const other = lines.filter((line) => !known.has(line) && (failed || /(^|: )warning: /i.test(line)));
+  return { open, returned, other };
 }
 
 /** Support contact and announcement of managed subscriptions. */
@@ -199,6 +262,20 @@ export interface SubscriptionInfo {
   support_url?: string;
   profile_page_url?: string;
   announce?: string;
+}
+export interface InfoDraft {
+  support: string;
+  page: string;
+  announce: string;
+}
+const infoFields = { support: "support-url", page: "web-page-url", announce: "announce" } as const;
+/** Only what the person changed: Core keeps the rest. Without values from before everything is new. */
+export function infoValues(draft: InfoDraft, before: InfoDraft | null): Record<string, string> {
+  return Object.fromEntries(
+    (Object.keys(infoFields) as (keyof InfoDraft)[])
+      .filter((key) => !before || draft[key].trim() !== before[key])
+      .map((key) => [infoFields[key], draft[key].trim()]),
+  );
 }
 export const MAX_ANNOUNCE = 200;
 export type InfoProblem = "address" | "long" | "lines";

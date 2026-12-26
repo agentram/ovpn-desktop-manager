@@ -3,7 +3,7 @@ import type { Job } from "./api";
 import { fill, serverTasksCopy } from "./strings";
 import type { Language } from "./strings";
 import type { PanelHost } from "./panelJobs";
-import { addressProblem, announceProblem, MAX_ANNOUNCE } from "./serverTasksModel";
+import { addressProblem, announceProblem, infoValues, MAX_ANNOUNCE } from "./serverTasksModel";
 import type { InfoProblem, SubscriptionInfo } from "./serverTasksModel";
 import { TaskDialog } from "./TaskDialog";
 import { useOperation } from "./useOperation";
@@ -33,7 +33,11 @@ export function SubscriptionInfoDialog({
   useEffect(() => {
     void run({ action: "subscription.info", values: {}, arguments: [] }).then((result) => {
       if (!result) return;
-      const info = (result.data ?? {}) as SubscriptionInfo;
+      if (!result.data) {
+        setError(new Error("OPERATION_RESULT_UNAVAILABLE"));
+        return;
+      }
+      const info = result.data as SubscriptionInfo;
       const now = { support: info.support_url ?? "", page: info.profile_page_url ?? "", announce: info.announce ?? "" };
       setBefore(now);
       setDraft(now);
@@ -51,7 +55,7 @@ export function SubscriptionInfoDialog({
   const problem = (value: InfoProblem | null) =>
     value && <small className="desk-field-problem" role="status">{{ address: c.infoAddress, long: c.infoLong, lines: c.infoLines }[value]}</small>;
   async function save() {
-    const values = { "support-url": draft.support.trim(), "web-page-url": draft.page.trim(), announce: draft.announce.trim() };
+    const values = infoValues(draft, damaged ? null : before);
     if (await run({ action: "subscription.set-info", values, arguments: [] })) setSaved(true);
   }
   const set = (key: keyof typeof empty) => (event: { target: { value: string } }) => {

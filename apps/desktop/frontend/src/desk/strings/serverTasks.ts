@@ -114,6 +114,15 @@ const en = {
   infoSave: "Save and send",
   infoSaved: "Saved. Apps show it after they refresh the subscription.",
   infoHeld: "Saved. It is sent together with the subscriptions, after you compared the list of users.",
+
+  openTitle: "Removed people can have access to {server} again",
+  openTitleUnnamed: "Removed people can have access again",
+  openDetail: "The server has its backup again, and it did not take the access away from people whom you removed or disabled after that backup. Deploy the server now. Until a deploy succeeds, their access is open.",
+  openDeploy: "Review the deploy of {server}",
+  otherWarnings: "Also reported",
+  differenceChanged: "The server was changed again while you looked at it. This is the difference now. Look at it before the deploy.",
+  certificateCertbot: "If certbot got the old certificate, end its renewal too, or the old one comes back. Run this on the server:",
+  certificateAddresses: "The domain has several addresses: {addresses}. All of them must lead to this server, also an IPv6 one, or a renewal can fail.",
 };
 const ru: typeof en = {
   settingsTitle: "Настройки развёртывания",
@@ -230,6 +239,15 @@ const ru: typeof en = {
   infoSave: "Сохранить и отправить",
   infoSaved: "Сохранено. Приложения покажут это после обновления подписки.",
   infoHeld: "Сохранено. Это уйдёт вместе с подписками, когда вы сверите список пользователей.",
+
+  openTitle: "Удалённые пользователи снова могут иметь доступ к {server}",
+  openTitleUnnamed: "Удалённые пользователи снова могут иметь доступ",
+  openDetail: "На сервере снова резервная копия, и он не забрал доступ у тех, кого вы удалили или отключили после неё. Разверните сервер сейчас. Пока развёртывание не удастся, доступ у них открыт.",
+  openDeploy: "Проверить развёртывание {server}",
+  otherWarnings: "Кроме того",
+  differenceChanged: "Пока вы смотрели, сервер изменили ещё раз. Вот отличия сейчас. Проверьте их до развёртывания.",
+  certificateCertbot: "Если старый сертификат получал certbot, отключите и его продление, иначе старый вернётся. Выполните на сервере:",
+  certificateAddresses: "У домена несколько адресов: {addresses}. Все они, и IPv6 тоже, должны вести на этот сервер, иначе продление может не пройти.",
 };
 const zh: typeof en = {
   settingsTitle: "部署设置",
@@ -346,6 +364,15 @@ const zh: typeof en = {
   infoSave: "保存并发送",
   infoSaved: "已保存。应用刷新订阅后会显示。",
   infoHeld: "已保存。在您核对用户列表后，它会与订阅一起发送。",
+
+  openTitle: "已移除的人可能重新获得 {server} 的访问权限",
+  openTitleUnnamed: "已移除的人可能重新获得访问权限",
+  openDetail: "服务器已恢复到备份，但没有撤销您在该备份之后移除或停用的人的访问权限。请立即部署服务器。在部署成功之前，他们仍可访问。",
+  openDeploy: "检查 {server} 的部署",
+  otherWarnings: "其他提示",
+  differenceChanged: "在您查看期间，服务器再次发生更改。以下是当前差异。请在部署前检查。",
+  certificateCertbot: "如果旧证书由 certbot 获取，请同时停止其续期，否则旧证书会恢复。请在服务器上运行：",
+  certificateAddresses: "该域名有多个地址：{addresses}。所有地址（包括 IPv6）都必须指向此服务器，否则续期可能失败。",
 };
 const copy = { en, ru, zh };
 export function serverTasksCopy(language: Language) {

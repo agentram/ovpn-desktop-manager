@@ -45,9 +45,12 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
         if (current) setJob(current);
         if (current && !["queued", "running"].includes(current.state)) {
           const result = await desk.result(current.id).catch(() => null);
+          if (!alive.current) return null;
           shown.ended(current.id);
           onStarted();
-          if (current.state === "succeeded") return result ?? {};
+          // An empty answer would look like empty settings, and saving would then remove them.
+          if (current.state === "succeeded" && !result) throw new Error("OPERATION_RESULT_UNAVAILABLE");
+          if (current.state === "succeeded") return result;
           const code = current.steps.find((step) => step.code)?.code || current.code || "APPLY_UNVERIFIED";
           throw new OperationFailure(code, result?.text ?? "");
         }

@@ -3,16 +3,19 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"xraykeeper/internal/desktop"
+	operations "xraykeeper/internal/operations/api"
 	"xraykeeper/internal/store/local"
 )
 
@@ -72,6 +75,32 @@ func TestRestoreStopsAndStartsTheWorker(t *testing.T) {
 		t.Fatalf("copy = %+v, %v", copied, err)
 	}
 
+	// Desk ends while a restore works: the restore is finished first.
+	quitting := start(filepath.Join(t.TempDir(), "workspace"))
+	if !quitting.mayClose() {
+		t.Fatal("Desk does not close")
+	}
+	restored := make(chan desktop.RestoreResult, 1)
+	go func() {
+		result, err := quitting.WorkspaceRestore(desktop.RestoreRequest{File: copied.File, Password: password})
+		if err != nil {
+			t.Error(err)
+		}
+		restored <- result
+	}()
+	for quitting.mayClose() {
+		if ctx.Err() != nil {
+			t.Fatal("the restore did not start")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if err := quitting.ServiceShutdown(); err != nil {
+		t.Fatal(err)
+	}
+	if result := <-restored; result.Code != "" || result.Servers != 2 || !quitting.mayClose() {
+		t.Fatalf("restore while Desk quits = %+v", result)
+	}
+
 	to := start(filepath.Join(t.TempDir(), "workspace"))
 	for _, tc := range []struct {
 		name, file, password, code string
@@ -107,4 +136,79 @@ func TestRestoreStopsAndStartsTheWorker(t *testing.T) {
 	if last, err := store.LastCopy(ctx); err != nil || last.IsZero() {
 		t.Fatalf("last copy = %v, %v", last, err)
 	}
+}
+
+// TestHostKeepsHeldSubscriptions asks the host itself: a page can be late or wrong.
+func TestHostKeepsHeldSubscriptions(t *testing.T) {
+	service, dir := heldService(t)
+	plan, err := service.OperationPlan(t.Context(), operations.Request{Action: "deploy", Arguments: []string{"Primary fixture"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := operations.Start{PlanID: plan.ID, Digest: plan.Digest, Key: strings.Repeat("a", 32), Confirmed: true}
+	if _, err := service.OperationStart(t.Context(), start, false); err == nil || err.Error() != "USERS_NOT_COMPARED" {
+		t.Fatalf("a deploy that sends subscriptions = %v", err)
+	}
+	store, err := local.Open(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if held, err := store.DeliveryHeld(t.Context()); err != nil || !held {
+		t.Fatalf("held = %t, %v", held, err)
+	}
+	start.PlanID = "unknown"
+	if _, err := service.OperationStart(t.Context(), start, false); err == nil || err.Error() != "STALE_PLAN" {
+		t.Fatalf("a plan that the host does not know = %v", err)
+	}
+	if _, err := service.OperationResume(t.Context(), "unknown", false); err == nil || err.Error() != "JOB_NOT_FOUND" {
+		t.Fatalf("an operation that the host does not know = %v", err)
+	}
+}
+
+func TestPlansAreForgotten(t *testing.T) {
+	var kept plans
+	for i := range plansKept + 1 {
+		kept.add(operations.Plan{ID: fmt.Sprint(i), Action: "deploy"})
+	}
+	if _, found := kept.get("0"); found || len(kept.list) != plansKept {
+		t.Fatalf("%d plans", len(kept.list))
+	}
+	if plan, found := kept.get("1"); !found || plan.action != "deploy" {
+		t.Fatalf("plan = %+v", plan)
+	}
+}
+
+// heldService is Desk with a restored workspace whose first server delivers subscriptions.
+func heldService(t *testing.T) (*DeskService, string) {
+	t.Helper()
+	worker, fixture := os.Getenv("XRAYKEEPER_E2E_WORKER"), os.Getenv("XRAYKEEPER_E2E_FIXTURE")
+	if worker == "" || fixture == "" {
+		t.Skip("needs the real worker and the fixture of the operator journeys")
+	}
+	binary, err := os.ReadFile(worker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := exec.CommandContext(t.Context(), fixture, "workspace", dir).Run(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := local.Open(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := store.GetServerByName(t.Context(), "Primary fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(store.SetSubscriptionDelivery(t.Context(), server.ID, true), store.HoldDelivery(t.Context()), store.Close()); err != nil {
+		t.Fatal(err)
+	}
+	service := newDeskService(desktop.Config{Path: worker, SHA256: fmt.Sprintf("%x", sha256.Sum256(binary)), DataDir: dir}, t.TempDir(), &memoryKeychain{})
+	if err := service.ServiceStartup(context.WithoutCancel(t.Context()), application.ServiceOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+	return service, dir
 }

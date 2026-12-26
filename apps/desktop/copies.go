@@ -16,7 +16,23 @@ const (
 	copyStartLimit = 20 * time.Second
 	// copyStopLimit leaves a stopped copy time to remove its temporary files.
 	copyStopLimit = 12 * time.Second
+	// restoreStopLimit is how long Desk waits at its end for a restore, which must not stop halfway.
+	restoreStopLimit = 5 * time.Minute
+
+	// restoreRunningEvent tells the page that Desk does not close now.
+	restoreRunningEvent = "desk:restore-running"
 )
+
+// mayClose is asked before a window closes and before Desk quits.
+func (s *DeskService) mayClose() bool {
+	if !s.restoring.Load() {
+		return true
+	}
+	if app := application.Get(); app != nil {
+		go app.Event.Emit(restoreRunningEvent)
+	}
+	return false
+}
 
 func (s *DeskService) CopyStatus(ctx context.Context) (desktop.CopyStatus, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -124,5 +140,7 @@ func (s *DeskService) WorkspaceRestore(request desktop.RestoreRequest) (desktop.
 			_, _ = s.startWorker()
 		}
 	}()
+	s.restoring.Store(true)
+	defer s.restoring.Store(false)
 	return s.copies.Restore(s.copyCtx, request)
 }

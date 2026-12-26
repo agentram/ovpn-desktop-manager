@@ -35,6 +35,7 @@ export function CopyDialog({
   const [retype, setRetype] = useState(!status.remembered);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savedFolder, setSavedFolder] = useState(false);
   const [error, setError] = useState<{ code: unknown; detail?: string } | null>(null);
   const [result, setResult] = useState<CopyResult | null>(null);
   useEffect(() => {
@@ -82,8 +83,10 @@ export function CopyDialog({
     });
   const save = () =>
     work(async () => {
+      const moved = settings.folder.trim() !== status.settings.folder;
       await copies.configure(settings);
       setSaved(true);
+      setSavedFolder(moved && settings.every !== "off");
     });
   const forget = () =>
     work(async () => {
@@ -95,7 +98,7 @@ export function CopyDialog({
     <>
       <PathField
         label={c.folder}
-        hint={c.folderHint}
+        hint={`${c.folderHint} ${fill(c.folderKeeps, { n: settings.keep || "…" })}`}
         choose={c.choose}
         unavailable={c.dialogUnavailable}
         value={settings.folder}
@@ -208,7 +211,7 @@ export function CopyDialog({
                 {status.lastAt ? (
                   <><strong>{copyAge(status.lastAt, language)}</strong> <small>{timestamp(status.lastAt)}</small></>
                 ) : (
-                  <strong>{c.never}</strong>
+                  <strong>{status.lastUnknown ? c.clockWrong : c.never}</strong>
                 )}
               </dd>
             </div>
@@ -226,6 +229,13 @@ export function CopyDialog({
               </dd>
             </div>
           </dl>
+          {!busy && status.settingsUnreadable && <p className="desk-alert warn" role="status">{c.settingsUnreadable}</p>}
+          {!busy && status.oldPassword && (
+            <div className="desk-alert warn" role="status">
+              <p>{c.oldPassword}</p>
+              <button type="button" className="button" onClick={() => void forget()}>{c.removeOldPassword}</button>
+            </div>
+          )}
           {!busy && !result && status.settings.folder && status.folderMissing && (
             <p className="desk-alert" role="status">
               {c.folderMissing} {status.settings.every !== "off" && c.folderMissingAuto}
@@ -281,6 +291,7 @@ export function CopyDialog({
                     <button type="button" className="text-button" onClick={() => setRetype(true)}>{c.newPassword}</button>
                     <button type="button" className="text-button" onClick={() => void forget()}>{c.forget}</button>
                   </div>
+                  {saved && savedFolder && <p className="desk-alert ok" role="status">{c.savedNewFolder}</p>}
                   <small>{c.forgetHint}</small>
                 </div>
               </details>

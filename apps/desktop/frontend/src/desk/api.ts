@@ -194,9 +194,17 @@ export interface CopyStatus {
   running: boolean;
   /** The last copy by anybody, also from the terminal; lastFile is the last file of Desk. */
   lastAt?: string;
+  /** There was a copy, and a wrong clock wrote its time. */
+  lastUnknown: boolean;
   lastFile?: string;
   lastFileAt?: string;
   due: boolean;
+  /** The choices were lost, so there are no automatic copies. */
+  settingsUnreadable: boolean;
+  /** A password that nobody uses is still in the keychain. */
+  oldPassword: boolean;
+  /** A copy is put in the place of the workspace now; the rest is not known. */
+  restoring: boolean;
   /** The last automatic copy did not work. */
   failure?: { code: string; detail?: string; at: string };
   /** Subscriptions wait until the person compared the list of users after a restore. */
@@ -212,6 +220,7 @@ export interface CopyResult {
   missing: string[] | null;
   warnings: string[] | null;
   keychainFailed: boolean;
+  oldPassword: boolean;
 }
 export interface RestoreResult {
   code?: string;
@@ -234,19 +243,32 @@ export const copies = {
   chooseFile: (title: string) => invoke<string>("CopyChooseFile", title),
   restore: (file: string, password: string) => invoke<RestoreResult>("WorkspaceRestore", { file, password }),
 };
+/** Calls back when somebody tries to close Desk during a restore; the host refuses it then. */
+export function onRestoreRunning(callback: () => void): () => void {
+  let stop = () => {};
+  let ended = false;
+  void import("@wailsio/runtime").then(({ Events }) => {
+    if (!ended) stop = Events.On("desk:restore-running", callback);
+  }).catch(() => {});
+  return () => {
+    ended = true;
+    stop();
+  };
+}
 export const desk = {
   installAccess: (request: AccessRequest) => invoke<{ identity: string }>("InstallAccess", request),
   catalog: () => invoke<Action[]>("Catalog"),
   plan: (request: ActionRequest) => invoke<Plan>("OperationPlan", request),
-  start: (plan: Plan, key: string) =>
+  /** `compared`: the person compared the list of users, so subscriptions that wait may go. */
+  start: (plan: Plan, key: string, compared = false) =>
     invoke<Job>("OperationStart", {
       planId: plan.id,
       digest: plan.digest,
       key,
       confirmed: true,
-    }),
+    }, compared),
   jobs: () => invoke<Job[]>("OperationList"),
-  resume: (id: string) => invoke<Job>("OperationResume", id),
+  resume: (id: string, compared = false) => invoke<Job>("OperationResume", id, compared),
   cancel: (id: string) => invoke<void>("OperationCancel", id),
   result: (id: string) => invoke<Result>("OperationResult", id),
   snapshot: () => invoke<WireSnapshot>("DeskSnapshot").then(normalizeSnapshot),
