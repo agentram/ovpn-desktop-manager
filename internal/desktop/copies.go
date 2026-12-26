@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"xraykeeper/internal/observation"
 )
 
 const (
@@ -33,10 +35,21 @@ const (
 	// after a copy that had to wait for another change.
 	copyRetryAfter = 6 * time.Hour
 	copyBusyRetry  = 10 * time.Minute
+
+	// keychainLimit is how long the system may ask the person to unlock the keychain.
+	keychainLimit = time.Minute
+	// partialAge is when an unfinished file in the folder is certainly left from a copy that was killed.
+	partialAge = 24 * time.Hour
 )
 
 // ErrNoSecret says that the keychain works and has no such password.
 var ErrNoSecret = errors.New("no saved password")
+
+var (
+	errRestoring = errors.New("RESTORE_RUNNING")
+	// errUnreadableSettings is a file of settings that is there and cannot be used.
+	errUnreadableSettings = errors.New("COPY_SETTINGS_UNREADABLE")
+)
 
 // Keychain keeps passwords in the keychain of the system.
 type Keychain interface {
@@ -65,10 +78,14 @@ type CopyFailure struct {
 type copyRecord struct {
 	CopySettings
 	// Remember says that the password is in the keychain.
-	Remember bool         `json:"remember"`
-	LastFile string       `json:"lastFile,omitempty"`
-	LastAt   *time.Time   `json:"lastAt,omitempty"`
-	Failure  *CopyFailure `json:"failure,omitempty"`
+	Remember bool `json:"remember"`
+	// OldPassword says that a password which nobody uses could not be removed from the keychain.
+	OldPassword bool `json:"oldPassword,omitempty"`
+	// NewFolder says that the folder was changed and has no copy yet.
+	NewFolder bool         `json:"newFolder,omitempty"`
+	LastFile  string       `json:"lastFile,omitempty"`
+	LastAt    *time.Time   `json:"lastAt,omitempty"`
+	Failure   *CopyFailure `json:"failure,omitempty"`
 }
 
 // CopyStatus is everything that the page shows about copies.
@@ -76,13 +93,21 @@ type CopyStatus struct {
 	Settings CopySettings `json:"settings"`
 	// Remembered says that the password is in the keychain.
 	Remembered bool `json:"remembered"`
+	// OldPassword says that a password which nobody uses is still in the keychain.
+	OldPassword bool `json:"oldPassword"`
+	// SettingsUnreadable says that the choices were lost, so there are no automatic copies.
+	SettingsUnreadable bool `json:"settingsUnreadable"`
 	// FolderMissing is a chosen folder that is not there now, such as a drive that is not connected.
 	FolderMissing bool `json:"folderMissing"`
 	Running       bool `json:"running"`
+	// Restoring says that a copy is put in the place of the workspace now, so the rest is not known.
+	Restoring bool `json:"restoring"`
 	// LastAt is the last copy by anybody, also from the terminal. LastFile is the last file of Desk.
 	LastAt     *time.Time `json:"lastAt,omitempty"`
 	LastFile   string     `json:"lastFile,omitempty"`
 	LastFileAt *time.Time `json:"lastFileAt,omitempty"`
+	// LastUnknown says that there was a copy, and a wrong clock wrote its time.
+	LastUnknown bool `json:"lastUnknown"`
 	// Due follows the doctor: no copy for 30 days, or none a week after the first server.
 	Due     bool         `json:"due"`
 	Failure *CopyFailure `json:"failure,omitempty"`
@@ -110,6 +135,8 @@ type CopyResult struct {
 	Warnings []string `json:"warnings"`
 	// KeychainFailed says that the copy is good, but the password could not be saved.
 	KeychainFailed bool `json:"keychainFailed"`
+	// OldPassword says that the password from before is still in the keychain.
+	OldPassword bool `json:"oldPassword"`
 }
 
 // RestoreRequest names the file of a copy and its password.
@@ -138,11 +165,18 @@ type Copies struct {
 	account string
 	keys    Keychain
 	now     func() time.Time
+	// keyLimit is keychainLimit, shorter in tests.
+	keyLimit time.Duration
 	// gate lets one command run at a time.
 	gate chan struct{}
+	// place is held by a restore, which renames the folder of the workspace: Windows refuses that
+	// while the database is open.
+	place sync.RWMutex
 
-	mu        sync.Mutex // the file, and the value below
+	mu        sync.Mutex // the file, and the values below
 	busyUntil time.Time
+	// unsaved is the outcome of an automatic copy that could not be written to the file.
+	unsaved *copyRecord
 }
 
 // NewCopies keeps its settings in dir, which must be outside the workspace: a file that Core does
@@ -156,20 +190,32 @@ func NewCopies(cfg Config, dir string, keys Keychain) *Copies {
 	account := hex.EncodeToString(sum[:8])
 	return &Copies{
 		cfg: cfg, path: filepath.Join(dir, "copies-"+account+".json"), account: account, keys: keys,
-		now: time.Now, gate: make(chan struct{}, 1),
+		now: time.Now, keyLimit: keychainLimit, gate: make(chan struct{}, 1),
 	}
 }
 
-func (c *Copies) load() copyRecord {
-	record := copyRecord{CopySettings: CopySettings{Every: "off", Keep: defaultCopiesKept}}
+// load returns the defaults together with errUnreadableSettings. The caller holds mu.
+func (c *Copies) load() (copyRecord, error) {
+	defaults := copyRecord{CopySettings: CopySettings{Every: "off", Keep: defaultCopiesKept}}
+	record := defaults
 	raw, err := os.ReadFile(c.path)
-	if err != nil || json.Unmarshal(raw, &record) != nil {
-		return copyRecord{CopySettings: CopySettings{Every: "off", Keep: defaultCopiesKept}}
+	if errors.Is(err, fs.ErrNotExist) {
+		return defaults, nil
 	}
-	record.CopySettings, _ = checkSettings(record.CopySettings)
-	return record
+	if err != nil || json.Unmarshal(raw, &record) != nil {
+		return defaults, errUnreadableSettings
+	}
+	if record.CopySettings, err = checkSettings(record.CopySettings); err != nil {
+		return defaults, errUnreadableSettings
+	}
+	if c.unsaved != nil && c.unsaved.Folder == record.Folder {
+		record.Failure, record.NewFolder = c.unsaved.Failure, c.unsaved.NewFolder
+		record.LastFile, record.LastAt = c.unsaved.LastFile, c.unsaved.LastAt
+	}
+	return record, nil
 }
 
+// save never leaves a half of a file: another Desk can read or write the same one.
 func (c *Copies) save(record copyRecord) error {
 	raw, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
@@ -178,26 +224,72 @@ func (c *Copies) save(record copyRecord) error {
 	if err := os.MkdirAll(filepath.Dir(c.path), 0o700); err != nil {
 		return err
 	}
-	temporary := c.path + ".tmp"
-	if err := os.WriteFile(temporary, append(raw, '\n'), 0o600); err != nil {
+	temporary, err := os.CreateTemp(filepath.Dir(c.path), filepath.Base(c.path)+".*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(temporary, c.path)
+	_, err = temporary.Write(append(raw, '\n'))
+	if err = errors.Join(err, temporary.Close()); err == nil {
+		err = os.Rename(temporary.Name(), c.path)
+	}
+	if err != nil {
+		_ = os.Remove(temporary.Name())
+		return err
+	}
+	c.unsaved = nil
+	return nil
 }
 
-// change edits the saved record.
+// change saves a choice of the person. Settings that cannot be read stay next to the new ones.
 func (c *Copies) change(edit func(*copyRecord)) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record := c.load()
+	record, err := c.load()
+	if err != nil {
+		if err := os.Rename(c.path, c.path+".unreadable"); err != nil {
+			return err
+		}
+	}
 	edit(&record)
 	return c.save(record)
 }
 
-func (c *Copies) record() copyRecord {
+// note saves what an automatic copy did. It never replaces settings that cannot be read, and an
+// outcome that cannot be written stays in memory: without it the next copy would start in a minute.
+func (c *Copies) note(edit func(*copyRecord)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	record, err := c.load()
+	if err != nil {
+		return
+	}
+	edit(&record)
+	if c.save(record) != nil {
+		c.unsaved = &record
+	}
+}
+
+func (c *Copies) record() (copyRecord, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.load()
+}
+
+// state reads the workspace, except while a restore replaces it.
+func (c *Copies) state(ctx context.Context) (workspaceState, error) {
+	if !c.place.TryRLock() {
+		return workspaceState{}, errRestoring
+	}
+	defer c.place.RUnlock()
+	return readWorkspaceState(ctx, c.cfg.DataDir)
+}
+
+// withDesk adds what only Desk knows: the workspace can fail to note a good copy.
+func (r copyRecord) withDesk(state workspaceState, now time.Time) workspaceState {
+	if r.LastAt != nil && !inFuture(*r.LastAt, now) && (r.LastAt.After(state.lastCopy) || inFuture(state.lastCopy, now)) {
+		state.lastCopy = *r.LastAt
+	}
+	return state
 }
 
 // period returns the time between automatic copies, or zero when they are off.
@@ -254,32 +346,83 @@ func folderReady(folder string) bool {
 
 // Keychain reports whether a password can be saved here. The system can ask the person to unlock
 // the keychain, so only a page that offers to save the password calls this.
-func (c *Copies) Keychain() bool { return c.keys != nil && c.keys.Available() }
+func (c *Copies) Keychain() bool {
+	if c.keys == nil {
+		return false
+	}
+	available, err := limited(c.keyLimit, func() (bool, error) { return c.keys.Available(), nil })
+	return err == nil && available
+}
+
+// limited gives up on a keychain that does not answer, for example because nobody sees its question.
+func limited[T any](limit time.Duration, work func() (T, error)) (T, error) {
+	type answer struct {
+		value T
+		err   error
+	}
+	done := make(chan answer, 1)
+	go func() {
+		value, err := work()
+		done <- answer{value, err}
+	}()
+	select {
+	case got := <-done:
+		return got.value, got.err
+	case <-time.After(limit):
+		var none T
+		return none, errors.New("the keychain did not answer")
+	}
+}
 
 // remember saves the password and reads it back: a keychain can fail without an error.
 func (c *Copies) remember(password string) bool {
-	if c.keys == nil || c.keys.Set(c.account, password) != nil {
+	if c.keys == nil {
 		return false
 	}
-	saved, err := c.keys.Get(c.account)
+	saved, err := limited(c.keyLimit, func() (string, error) {
+		if err := c.keys.Set(c.account, password); err != nil {
+			return "", err
+		}
+		return c.keys.Get(c.account)
+	})
 	return err == nil && saved == password
+}
+
+// removePassword reports whether the keychain has no password now.
+func (c *Copies) removePassword() bool {
+	if c.keys == nil {
+		return true
+	}
+	_, err := limited(c.keyLimit, func() (struct{}, error) { return struct{}{}, c.keys.Delete(c.account) })
+	return err == nil || errors.Is(err, ErrNoSecret)
 }
 
 // Status does not touch the keychain.
 func (c *Copies) Status(ctx context.Context) (CopyStatus, error) {
-	record := c.record()
+	record, unreadable := c.record()
 	status := CopyStatus{
-		Settings: record.CopySettings, Remembered: record.Remember, LastFile: record.LastFile, LastFileAt: record.LastAt,
+		Settings: record.CopySettings, Remembered: record.Remember, OldPassword: record.OldPassword, SettingsUnreadable: unreadable != nil,
+		LastFile: record.LastFile, LastFileAt: record.LastAt,
 		FolderMissing: record.Folder != "" && !folderReady(record.Folder), Running: len(c.gate) > 0, Failure: record.Failure,
 	}
-	state, err := readWorkspaceState(ctx, c.cfg.DataDir)
+	state, err := c.state(ctx)
+	if errors.Is(err, errRestoring) {
+		status.Restoring = true
+		return status, nil
+	}
 	if err != nil {
 		return status, errors.New("COPY_STATUS_UNAVAILABLE")
 	}
-	if !state.lastCopy.IsZero() {
+	now := c.now()
+	state = record.withDesk(state, now)
+	if status.LastUnknown = inFuture(state.lastCopy, now); !status.LastUnknown && !state.lastCopy.IsZero() {
 		status.LastAt = &state.lastCopy
+		// A copy from the terminal is newer than the failure.
+		if status.Failure != nil && status.Failure.At.Before(state.lastCopy) {
+			status.Failure = nil
+		}
 	}
-	status.Due, status.DeliveryHeld = state.copyDue(c.now()), state.deliveryHeld
+	status.Due, status.DeliveryHeld = state.copyDue(now), state.deliveryHeld
 	return status, nil
 }
 
@@ -289,12 +432,12 @@ func (c *Copies) Configure(settings CopySettings) error {
 	if err != nil {
 		return err
 	}
-	if settings.period() > 0 && !c.record().Remember {
+	if record, _ := c.record(); settings.period() > 0 && !record.Remember {
 		return errors.New("COPY_PASSWORD_NEEDED")
 	}
 	return c.settingsError(c.change(func(record *copyRecord) {
 		if record.Folder != settings.Folder {
-			record.Failure = nil
+			record.Failure, record.NewFolder = nil, true
 		}
 		record.CopySettings = settings
 		if settings.period() == 0 {
@@ -312,14 +455,33 @@ func (*Copies) settingsError(err error) error {
 
 // Forget removes the password from the keychain, which also ends automatic copies.
 func (c *Copies) Forget() error {
-	if c.keys != nil {
-		if err := c.keys.Delete(c.account); err != nil && !errors.Is(err, ErrNoSecret) {
-			return errors.New("KEYCHAIN_UNAVAILABLE")
-		}
+	if !c.removePassword() {
+		return errors.New("KEYCHAIN_UNAVAILABLE")
 	}
 	return c.settingsError(c.change(func(record *copyRecord) {
-		record.Remember, record.Every, record.Failure = false, "off", nil
+		record.Remember, record.OldPassword, record.Every, record.Failure = false, false, "off", nil
 	}))
+}
+
+// begin takes the right to make a copy, here and against another Desk with the same workspace. The
+// caller must not wait for the person after it: operations wait for the end of a copy.
+func (c *Copies) begin() (end func(), ok bool) {
+	select {
+	case c.gate <- struct{}{}:
+	default:
+		return nil, false
+	}
+	unlock, err := observation.Lock(strings.TrimSuffix(c.path, ".json"))
+	if errors.Is(err, observation.ErrLocked) {
+		<-c.gate
+		return nil, false
+	}
+	return func() {
+		if err == nil {
+			unlock()
+		}
+		<-c.gate
+	}, true
 }
 
 // Make writes one copy that the person asked for.
@@ -328,10 +490,7 @@ func (c *Copies) Make(ctx context.Context, request CopyRequest) (CopyResult, err
 	if err != nil || settings.Folder == "" {
 		return CopyResult{}, errors.New("INVALID_PARAMS")
 	}
-	select {
-	case c.gate <- struct{}{}:
-		defer func() { <-c.gate }()
-	default:
+	if len(c.gate) > 0 {
 		return CopyResult{Code: "COPY_RUNNING"}, nil
 	}
 	password, typed := request.Password, request.Password != ""
@@ -342,33 +501,41 @@ func (c *Copies) Make(ctx context.Context, request CopyRequest) (CopyResult, err
 	} else if password, err = c.savedPassword(); err != nil {
 		return CopyResult{Code: err.Error()}, nil
 	}
+	end, ok := c.begin()
+	if !ok {
+		return CopyResult{Code: "COPY_RUNNING"}, nil
+	}
 	result, err := c.export(ctx, settings, password)
+	end()
 	if err != nil || result.Code != "" {
 		return result, err
 	}
+	before, _ := c.record()
 	remember := !typed
 	if typed && request.Remember {
 		remember = c.remember(password)
 		result.KeychainFailed = !remember
-	} else if typed && c.keys != nil && c.record().Remember {
-		_ = c.keys.Delete(c.account)
+	}
+	// Automatic copies with the password from before would surprise.
+	if !remember && (before.Remember || before.OldPassword) {
+		result.OldPassword = !c.removePassword()
 	}
 	if !remember {
 		settings.Every = "off"
 	}
 	at := c.now().UTC().Truncate(time.Second)
 	err = c.change(func(record *copyRecord) {
-		*record = copyRecord{CopySettings: settings, Remember: remember, LastFile: result.File, LastAt: &at}
+		*record = copyRecord{CopySettings: settings, Remember: remember, OldPassword: result.OldPassword, LastFile: result.File, LastAt: &at}
 	})
 	return result, c.settingsError(err)
 }
 
 // savedPassword returns the code of the reason as the error.
 func (c *Copies) savedPassword() (string, error) {
-	if !c.record().Remember || c.keys == nil {
+	if record, _ := c.record(); !record.Remember || c.keys == nil {
 		return "", errors.New("COPY_PASSWORD_NEEDED")
 	}
-	password, err := c.keys.Get(c.account)
+	password, err := limited(c.keyLimit, func() (string, error) { return c.keys.Get(c.account) })
 	switch {
 	case errors.Is(err, ErrNoSecret) || err == nil && checkPassword(password) != "":
 		return "", errors.New("COPY_PASSWORD_NEEDED")
@@ -378,14 +545,29 @@ func (c *Copies) savedPassword() (string, error) {
 	return password, nil
 }
 
+// removePartial deletes what a killed copy left in the folder.
+func (c *Copies) removePartial(folder string) {
+	files, _ := os.ReadDir(folder)
+	for _, file := range files {
+		if name := file.Name(); !strings.HasPrefix(name, ".xraykeeper-copy-") || !strings.HasSuffix(name, ".partial") {
+			continue
+		}
+		if info, err := file.Info(); err == nil && info.Mode().IsRegular() && c.now().Sub(info.ModTime()) > partialAge {
+			_ = os.Remove(filepath.Join(folder, file.Name()))
+		}
+	}
+}
+
 // export runs `workspace export`. The caller holds the gate.
 func (c *Copies) export(ctx context.Context, settings CopySettings, password string) (CopyResult, error) {
 	if !folderReady(settings.Folder) {
 		return CopyResult{Code: "COPY_FOLDER_MISSING"}, nil
 	}
+	c.removePartial(settings.Folder)
 	ctx, cancel := context.WithTimeout(ctx, copyTimeout)
 	defer cancel()
-	out, err := runCommand(ctx, c.cfg, password+"\n", "workspace", "export", "--password-file", "-",
+	// Without a line feed: Core counts it in the longest password.
+	out, err := runCommand(ctx, c.cfg, password, "workspace", "export", "--password-file", "-",
 		"--keep", strconv.Itoa(settings.Keep), "--with-ssh-keys="+strconv.FormatBool(settings.WithKeys), "--", settings.Folder)
 	var failure *CommandError
 	if errors.As(err, &failure) {
@@ -441,14 +623,16 @@ func listAfter(out, heading string) []string {
 }
 
 // Wait returns when no copy is written, or after a while. A copy holds the lock of the workspace,
-// so an operation that starts meanwhile would fail.
-func (c *Copies) Wait(ctx context.Context, limit time.Duration) {
+// so an operation that starts meanwhile would fail. It reports whether the work has ended.
+func (c *Copies) Wait(ctx context.Context, limit time.Duration) bool {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	select {
 	case c.gate <- struct{}{}:
 		<-c.gate
+		return true
 	case <-ctx.Done():
+		return false
 	}
 }
 
@@ -471,11 +655,20 @@ func (c *Copies) Watch(ctx context.Context, busy func(context.Context) bool) {
 // and nothing else; the copy is made when the folder is back. Other failures wait for hours.
 func (c *Copies) automatic(ctx context.Context, busy func(context.Context) bool) {
 	c.mu.Lock()
-	record, busyUntil := c.load(), c.busyUntil
+	record, unreadable := c.load()
+	busyUntil := c.busyUntil
 	c.mu.Unlock()
 	now := c.now()
-	if record.period() == 0 || !record.Remember || record.Folder == "" || now.Before(busyUntil) {
+	if unreadable != nil || record.period() == 0 || !record.Remember || record.Folder == "" || now.Before(busyUntil) {
 		return
+	}
+	due := func(record copyRecord) bool {
+		state, err := c.state(ctx)
+		if err != nil || state.empty() {
+			return false
+		}
+		last := record.withDesk(state, now).lastCopy
+		return record.NewFolder || inFuture(last, now) || now.Sub(last) >= record.period()
 	}
 	missing := !folderReady(record.Folder)
 	if last := record.Failure; last != nil {
@@ -486,17 +679,7 @@ func (c *Copies) automatic(ctx context.Context, busy func(context.Context) bool)
 			return
 		}
 	}
-	state, err := readWorkspaceState(ctx, c.cfg.DataDir)
-	if err != nil || state.empty() || now.Sub(state.lastCopy) < record.period() {
-		return
-	}
-	if busy != nil && busy(ctx) {
-		return
-	}
-	select {
-	case c.gate <- struct{}{}:
-		defer func() { <-c.gate }()
-	default:
+	if !due(record) || busy != nil && busy(ctx) {
 		return
 	}
 	result := CopyResult{}
@@ -504,8 +687,19 @@ func (c *Copies) automatic(ctx context.Context, busy func(context.Context) bool)
 		result.Code = "COPY_FOLDER_MISSING"
 	} else if password, err := c.savedPassword(); err != nil {
 		result.Code = err.Error()
-	} else if result, err = c.export(ctx, record.CopySettings, password); err != nil {
-		result = CopyResult{Code: err.Error()}
+	} else {
+		end, ok := c.begin()
+		if !ok {
+			return
+		}
+		defer end()
+		// Another Desk can have made this copy a moment ago, and the person can have changed the choices.
+		if latest, err := c.record(); err != nil || latest.CopySettings != record.CopySettings || !due(latest) {
+			return
+		}
+		if result, err = c.export(ctx, record.CopySettings, password); err != nil {
+			result = CopyResult{Code: err.Error()}
+		}
 	}
 	if ctx.Err() != nil {
 		return
@@ -517,17 +711,25 @@ func (c *Copies) automatic(ctx context.Context, busy func(context.Context) bool)
 		return
 	}
 	at := c.now().UTC().Truncate(time.Second)
-	_ = c.change(func(record *copyRecord) {
-		if result.Code != "" {
-			record.Failure = &CopyFailure{Code: result.Code, Detail: result.Detail, At: at}
+	c.note(func(saved *copyRecord) {
+		if result.Code == "" {
+			saved.LastFile, saved.LastAt = result.File, &at
+		}
+		// The person can have switched the copies off or chosen another folder meanwhile.
+		if !saved.Remember || saved.period() == 0 || saved.Folder != record.Folder {
 			return
 		}
-		record.Failure, record.LastFile, record.LastAt = nil, result.File, &at
+		if result.Code != "" {
+			saved.Failure = &CopyFailure{Code: result.Code, Detail: result.Detail, At: at}
+			return
+		}
+		saved.Failure, saved.NewFolder = nil, false
 	})
 }
 
 // Restore imports a copy. The caller has stopped the worker and starts it again afterwards. A
-// workspace with servers or users is never replaced here.
+// workspace with servers or users is never replaced here. When ctx ends, a restore that has begun
+// goes on: half of one would leave the person without a workspace.
 func (c *Copies) Restore(ctx context.Context, request RestoreRequest) (RestoreResult, error) {
 	settings, err := checkSettings(CopySettings{Folder: request.File})
 	file := settings.Folder
@@ -544,8 +746,13 @@ func (c *Copies) Restore(ctx context.Context, request RestoreRequest) (RestoreRe
 	case c.gate <- struct{}{}:
 		defer func() { <-c.gate }()
 	case <-ctx.Done():
-		return RestoreResult{Code: "COPY_RUNNING"}, nil
 	}
+	if ctx.Err() != nil {
+		return RestoreResult{Code: "INTERRUPTED"}, nil
+	}
+	// Waits for a reader and keeps new ones out until the end.
+	c.place.Lock()
+	defer c.place.Unlock()
 	state, err := readWorkspaceState(ctx, c.cfg.DataDir)
 	if err != nil {
 		return RestoreResult{Code: "WORKSPACE_UNREADABLE"}, nil
@@ -558,9 +765,9 @@ func (c *Copies) Restore(ctx context.Context, request RestoreRequest) (RestoreRe
 		// The worker made this database at its first start. Core keeps it under another name.
 		args = append(args, "--replace")
 	}
-	ctx, cancel := context.WithTimeout(ctx, copyTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyTimeout)
 	defer cancel()
-	out, err := runCommand(ctx, c.cfg, request.Password+"\n", append(args, "--", file)...)
+	out, err := runCommand(ctx, c.cfg, request.Password, append(args, "--", file)...)
 	var failure *CommandError
 	if errors.As(err, &failure) {
 		return RestoreResult{Code: failure.Code, Detail: failure.Detail}, nil
@@ -568,16 +775,19 @@ func (c *Copies) Restore(ctx context.Context, request RestoreRequest) (RestoreRe
 	if err != nil {
 		return RestoreResult{}, err
 	}
-	result := RestoreResult{Todo: listAfter(out, "To do before you manage the servers:")}
-	if match := restoredLine.FindStringSubmatch(out); match != nil {
-		result.Servers, _ = strconv.Atoi(match[1])
-		result.Users, _ = strconv.Atoi(match[2])
+	// What Desk knew about copies was about the workspace from before.
+	c.note(func(record *copyRecord) { record.LastFile, record.LastAt, record.Failure = "", nil, nil })
+	match := restoredLine.FindStringSubmatch(out)
+	if match == nil {
+		return RestoreResult{Code: "RESTORE_RESULT_UNKNOWN", Detail: strings.TrimSpace(out)}, nil
 	}
+	result := RestoreResult{Todo: listAfter(out, "To do before you manage the servers:")}
+	result.Servers, _ = strconv.Atoi(match[1])
+	result.Users, _ = strconv.Atoi(match[2])
 	if match := previousLine.FindStringSubmatch(out); match != nil {
 		result.Previous = match[1] + match[2]
 	}
-	if state, err := readWorkspaceState(ctx, c.cfg.DataDir); err == nil {
-		result.DeliveryHeld = state.deliveryHeld
-	}
+	state, err = readWorkspaceState(ctx, c.cfg.DataDir)
+	result.DeliveryHeld = err != nil || state.deliveryHeld
 	return result, nil
 }

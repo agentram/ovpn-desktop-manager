@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	_ "modernc.org/sqlite" // the driver of the workspace database
@@ -18,6 +19,8 @@ import (
 const (
 	copyDueAfter   = 30 * 24 * time.Hour
 	firstCopyAfter = 7 * 24 * time.Hour
+	// clockSkew is how far in the future a time may be before it counts as wrong.
+	clockSkew = time.Hour
 )
 
 // workspaceState is what the worker does not report: when the last copy was made and whether
@@ -28,6 +31,8 @@ type workspaceState struct {
 	oldestServer   time.Time
 	lastCopy       time.Time
 	deliveryHeld   bool
+	// delivery are the names of the servers that give the subscriptions to people.
+	delivery []string
 }
 
 // readWorkspaceState opens the database read-only and reads no keys and no names.
@@ -54,27 +59,65 @@ func readWorkspaceState(ctx context.Context, dataDir string) (workspaceState, er
 		return state, err
 	}
 	defer db.Close()
-	var oldest, last, held string
+	var oldest string
 	err = db.QueryRowContext(ctx, `SELECT
 		(SELECT COUNT(*) FROM servers),
 		(SELECT COUNT(*) FROM users),
-		COALESCE((SELECT MIN(created_at) FROM servers), ''),
-		COALESCE((SELECT value FROM workspace_meta WHERE key='last_copy_at'), ''),
-		COALESCE((SELECT value FROM workspace_meta WHERE key='delivery_held_since'), '')`).
-		Scan(&state.servers, &state.users, &oldest, &last, &held)
+		COALESCE((SELECT MIN(created_at) FROM servers), '')`).
+		Scan(&state.servers, &state.users, &oldest)
 	if err != nil {
 		return state, err
 	}
 	state.oldestServer, _ = time.Parse(time.RFC3339, oldest)
-	state.lastCopy, _ = time.Parse(time.RFC3339, last)
-	state.deliveryHeld = held != ""
-	return state, nil
+	// An older worker made the workspace without these tables: then there was no copy and no import.
+	meta, err := column(ctx, db, `SELECT name FROM sqlite_master WHERE type='table' AND name IN ('workspace_meta', 'delivery_hosts')`)
+	if err != nil {
+		return state, err
+	}
+	if slices.Contains(meta, "workspace_meta") {
+		var last, held string
+		err = db.QueryRowContext(ctx, `SELECT
+			COALESCE((SELECT value FROM workspace_meta WHERE key='last_copy_at'), ''),
+			COALESCE((SELECT value FROM workspace_meta WHERE key='delivery_held_since'), '')`).Scan(&last, &held)
+		if err != nil {
+			return state, err
+		}
+		state.lastCopy, _ = time.Parse(time.RFC3339, last)
+		state.deliveryHeld = held != ""
+	}
+	if slices.Contains(meta, "delivery_hosts") {
+		state.delivery, err = column(ctx, db, `SELECT name FROM servers WHERE id IN (SELECT server_id FROM delivery_hosts)`)
+	}
+	return state, err
+}
+
+func column(ctx context.Context, db *sql.DB, query string) ([]string, error) {
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var values []string
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, rows.Err()
 }
 
 func (s workspaceState) empty() bool { return s.servers == 0 && s.users == 0 }
 
+// inFuture reports a time that a wrong clock wrote. It says nothing about the age of a copy.
+func inFuture(at, now time.Time) bool { return at.After(now.Add(clockSkew)) }
+
 // copyDue follows the doctor of Core.
 func (s workspaceState) copyDue(now time.Time) bool {
+	if inFuture(s.lastCopy, now) {
+		return !s.empty()
+	}
 	if !s.lastCopy.IsZero() {
 		return now.Sub(s.lastCopy) > copyDueAfter
 	}
