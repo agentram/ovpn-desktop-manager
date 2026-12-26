@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
-import { addressProblem, announceProblem, parseCertificate, parseDifference, parseSettings, operationNotes, differenceChanged, infoValues, secretCommand, settingArguments, settingChanges, settingList, settingProblem } from "./serverTasksModel.ts";
+import { addressProblem, announceProblem, parseCertificate, parseDifference, parseSettings, operationNotes, differenceChanged, infoOther, infoValues, settingsOther, secretCommand, settingArguments, settingChanges, settingList, settingProblem } from "./serverTasksModel.ts";
 
 const setting = (name: string) => settingList.find((item) => item.name === name)!;
 
@@ -55,7 +55,7 @@ test("the difference with a server names who loses access", () => {
     "users with another access, end date or limit on the server; the next deploy or user change replaces these: alice",
     "nothing changed. The other computer may have newer users, keys and settings. To drop them and go on from here, run `xraykeeper server take-over node --confirm node`",
   ].join("\n"));
-  assert.deepEqual(difference, { current: false, removes: ["eve", "mallory"], adds: ["bob"], replaces: ["alice"] });
+  assert.deepEqual(difference, { current: false, removes: ["eve", "mallory"], adds: ["bob"], replaces: ["alice"], other: [] });
   assert.equal(parseDifference("node accepts changes from this computer already\n").current, true);
   assert.ok(parseDifference("warning: the users of node could not be compared: timeout").unknown);
   assert.equal(parseDifference("the users are the same; keys, profiles and settings can differ\n").unknown, undefined);
@@ -125,6 +125,27 @@ test("warnings that Desk does not know are shown as they are", () => {
   assert.deepEqual(operationNotes("deployed main\nwarning: something new\nmain: warning: more", false).other, ["warning: something new", "main: warning: more"]);
 });
 
+test("an adopted server that waits is named after a change of a user", () => {
+  const note = says("adoptedWaits", "second", "this change does not reach it, and people keep their present access there", "second");
+  assert.deepEqual(operationNotes(`disabled bob\n${note}`, false).other, [note]);
+  assert.deepEqual(operationNotes(note, true).other, [note]);
+});
+
+test("a line that Desk does not know stays next to the ones that it knows", () => {
+  const news = "warning: a line of a later Core";
+  const adds = `users ${core.adds}: bob`;
+  for (const end of [says("takeOverPreview", "main", "main"), says("takenOver", "main", "main")]) {
+    const difference = parseDifference([adds, news, end].join("\n"));
+    assert.deepEqual([difference.adds, difference.other], [["bob"], [news]]);
+  }
+  assert.deepEqual(parseDifference(`${says("notCompared", "main", "timeout")}\n${news}`).other, [news]);
+  assert.deepEqual(parseDifference(`${says("current", "main")}\n${news}`).other, [news]);
+
+  assert.deepEqual(settingsOther(["XRAYKEEPER_GRAFANA_PORT: 3000 -> 3100", "XRAYKEEPER_TELEGRAM_BOT_TOKEN: removed from the workspace", news, says("settingsApply", "main")].join("\n")), [news]);
+  assert.deepEqual(settingsOther(`${says("settingsInit", "main")}\nsaved; main waits`), ["saved; main waits"]);
+  assert.deepEqual(infoOther(`support contact: —\nweb page: —\nannouncement: Sunday\n${news}\n${says("infoSaved")}`), [news]);
+});
+
 test("names of users come after the first colon", () => {
   assert.deepEqual(parseDifference("users on the server but not on this computer; the next change from here removes them: a: b, c").removes, ["a: b", "c"]);
 });
@@ -166,7 +187,7 @@ test("every sentence of Core that Desk reads is understood", () => {
 
   const users = (name: string, names: string) => `users ${core[name]}: ${names}`;
   assert.deepEqual(parseDifference([users("removes", "a"), users("adds", "b, c"), users("replaces", "d")].join("\n")),
-    { current: false, removes: ["a"], adds: ["b", "c"], replaces: ["d"] });
+    { current: false, removes: ["a"], adds: ["b", "c"], replaces: ["d"], other: [] });
   assert.equal(parseDifference(says("sameUsers")).unknown, undefined);
   assert.equal(parseDifference(says("current", "main")).current, true);
   assert.equal(parseDifference(says("notCompared", "main", "timeout")).unknown, "the users of main could not be compared: timeout");

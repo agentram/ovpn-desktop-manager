@@ -3,6 +3,7 @@ import { fill, serverTasksCopy } from "./strings";
 import { differenceChanged, parseDifference } from "./serverTasksModel";
 import type { Difference } from "./serverTasksModel";
 import type { ServerTaskProps } from "./ServerSettings";
+import { OtherLines } from "./OperationNotes";
 import { TaskDialog } from "./TaskDialog";
 import { useOperation } from "./useOperation";
 
@@ -91,11 +92,13 @@ export function TakeOver({ language, servers, server: chosen, panel, onStarted, 
           {list(difference)}
         </>
       )}
+      {difference && !asks && !busy && <OtherLines lines={difference.other} language={language} />}
       {asks && (
         <>
           <p>{fill(c.takeOverIntro, { server })}</p>
           {same && <p>{c.sameUsers}</p>}
           {list(difference)}
+          <OtherLines lines={difference.other} language={language} />
           <section>
             <h3>{c.better}</h3>
             <p>{c.betterDetail}</p>

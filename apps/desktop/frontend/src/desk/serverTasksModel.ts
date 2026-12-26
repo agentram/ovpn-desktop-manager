@@ -122,11 +122,22 @@ export interface Difference {
   replaces: string[];
   /** The users could not be compared. */
   unknown?: string;
+  /** What Desk does not know, in the words of Core. */
+  other: string[];
 }
+
+const otherLines = (text: string | undefined, known: RegExp[]) =>
+  (text ?? "").split("\n").map((line) => line.trimEnd()).filter((line) => line && !known.some((part) => part.test(line)));
+
+/** Lines that Desk does not know after `server set-settings` and `subscription set-info` have saved. */
+export const settingsOther = (text: string | undefined) =>
+  otherLines(text, [/^XRAYKEEPER_[A-Z0-9_]+: (.* -> .*|saved|removed from the workspace)$/, /^saved; (apply with )?`xraykeeper (deploy|server init) /]);
+export const infoOther = (text: string | undefined) =>
+  otherLines(text, [/^(support contact|web page|announcement): /, /^Apps show it after they refresh the subscription\.$/]);
 
 /** What `server take-over` says before anything is confirmed. */
 export function parseDifference(text: string): Difference {
-  const result: Difference = { current: false, removes: [], adds: [], replaces: [] };
+  const result: Difference = { current: false, removes: [], adds: [], replaces: [], other: [] };
   let compared = false;
   const names = (line: string) => line.slice(line.indexOf(": ") + 2).split(", ").filter(Boolean);
   for (const line of text.split("\n")) {
@@ -136,10 +147,13 @@ export function parseDifference(text: string): Difference {
     else if (line.endsWith(" accepts changes from this computer already")) result.current = true;
     else if (line.startsWith("the users are the same;")) compared = true;
     else if (line.startsWith("warning: the users of ")) result.unknown = line.slice("warning: ".length);
+    else result.other.push(...otherLines(line, [/^nothing changed\. The other computer /, / accepts changes from this computer again\. /]));
   }
   // Never say "the same" about an answer that Desk does not understand.
-  if (!compared && !result.current && !result.removes.length && !result.adds.length && !result.replaces.length)
-    result.unknown ??= text.trim();
+  if (!compared && !result.current && !result.removes.length && !result.adds.length && !result.replaces.length && result.unknown === undefined) {
+    result.unknown = text.trim();
+    result.other = [];
+  }
   return result;
 }
 
@@ -192,7 +206,7 @@ export function parseCertificate(text: string): CertificateResult {
     replacesReality: text.includes("takes the place of REALITY"),
     certbot: /^ {2}(sudo certbot delete --cert-name \S+)/m.exec(text)?.[1],
     addresses: /^note: .+ has several addresses \((.+?)\)/m.exec(text)?.[1],
-    other: text.split("\n").filter((line) => line.trim() && !knownCertificateLines.some((known) => known.test(line))),
+    other: otherLines(text, knownCertificateLines),
   };
 }
 
@@ -223,8 +237,8 @@ const NOT_COPIED = "warning: subscriptions were not copied to the server";
 const NOT_SAVED = "warning: devices that were activated";
 
 /**
- * The warnings of an operation. Core gives a failed operation no other text, so there each line that
- * is not known is a warning; the text of a good one has other lines too.
+ * The warnings and notes of an operation. Core gives a failed operation no other text, so there each
+ * line that is not known is one; the text of a good one has other lines too.
  */
 export function operationNotes(text: string | undefined, failed: boolean): OperationNotes {
   const lines = (text ?? "").split("\n").map((line) => line.trimEnd()).filter(Boolean);
@@ -253,7 +267,7 @@ export function operationNotes(text: string | undefined, failed: boolean): Opera
       activationsLost: find(NOT_SAVED) !== undefined,
     }];
   });
-  const other = lines.filter((line) => !known.has(line) && (failed || /(^|: )warning: /i.test(line)));
+  const other = lines.filter((line) => !known.has(line) && (failed || /(^|: )(warning|note): /i.test(line)));
   return { open, returned, other };
 }
 

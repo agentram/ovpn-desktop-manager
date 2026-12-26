@@ -3,8 +3,9 @@ import type { Job } from "./api";
 import { fill, serverTasksCopy } from "./strings";
 import type { Language } from "./strings";
 import type { PanelHost } from "./panelJobs";
-import { addressProblem, announceProblem, infoValues, MAX_ANNOUNCE } from "./serverTasksModel";
+import { addressProblem, announceProblem, infoOther, infoValues, MAX_ANNOUNCE } from "./serverTasksModel";
 import type { InfoProblem, SubscriptionInfo } from "./serverTasksModel";
+import { OtherLines } from "./OperationNotes";
 import { TaskDialog } from "./TaskDialog";
 import { useOperation } from "./useOperation";
 
@@ -29,6 +30,7 @@ export function SubscriptionInfoDialog({
   const [before, setBefore] = useState<typeof empty | null>(null);
   const [draft, setDraft] = useState(empty);
   const [saved, setSaved] = useState(false);
+  const [other, setOther] = useState<string[]>([]);
   const { run, job, busy, error, setError } = useOperation(panel, onStarted);
   useEffect(() => {
     void run({ action: "subscription.info", values: {}, arguments: [] }).then((result) => {
@@ -56,7 +58,10 @@ export function SubscriptionInfoDialog({
     value && <small className="desk-field-problem" role="status">{{ address: c.infoAddress, long: c.infoLong, lines: c.infoLines }[value]}</small>;
   async function save() {
     const values = infoValues(draft, damaged ? null : before);
-    if (await run({ action: "subscription.set-info", values, arguments: [] })) setSaved(true);
+    const result = await run({ action: "subscription.set-info", values, arguments: [] });
+    if (!result) return;
+    setOther(infoOther(result.text));
+    setSaved(true);
   }
   const set = (key: keyof typeof empty) => (event: { target: { value: string } }) => {
     const { value } = event.target;
@@ -80,6 +85,7 @@ export function SubscriptionInfoDialog({
     >
       <p>{c.infoIntro}</p>
       {done && <p className="desk-alert ok" role="status">{saved ? c.infoSaved : c.infoHeld}</p>}
+      {saved && <OtherLines lines={other} language={language} />}
       {before && (
         <>
           <label>

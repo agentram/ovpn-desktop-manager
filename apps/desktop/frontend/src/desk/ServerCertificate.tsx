@@ -3,6 +3,7 @@ import { fill, serverTasksCopy } from "./strings";
 import { parseCertificate } from "./serverTasksModel";
 import type { CertificateResult } from "./serverTasksModel";
 import type { ServerTaskProps } from "./ServerSettings";
+import { OtherLines } from "./OperationNotes";
 import { TLS } from "./profileModel";
 import { TaskDialog } from "./TaskDialog";
 import { useOperation } from "./useOperation";
@@ -80,12 +81,7 @@ export function ServerCertificate({ language, servers, server: chosen, panel, on
             </div>
           )}
           {result.addresses && <p className="desk-alert warn">{fill(c.certificateAddresses, { addresses: result.addresses })}</p>}
-          {result.until && result.other.length > 0 && (
-            <div className="desk-alert">
-              <p><strong>{c.otherWarnings}</strong></p>
-              {result.other.map((line, index) => <p key={index}>{line}</p>)}
-            </div>
-          )}
+          {result.until && <OtherLines lines={result.other} language={language} />}
           {next && <p>{{ switch: c.nextSwitch, init: c.nextInit, deploy: c.nextDeploy, restart: c.nextRestart }[next]}</p>}
           {next === "switch" && result.replacesReality && <p className="desk-alert warn">{c.nextSwitchReality}</p>}
         </>

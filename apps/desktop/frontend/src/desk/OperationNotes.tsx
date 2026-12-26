@@ -4,6 +4,17 @@ import { fill, messages, serverTasksCopy } from "./strings";
 import type { Language } from "./strings";
 import { operationNotes } from "./serverTasksModel";
 
+/** Lines that Desk does not know, as Core wrote them. */
+export function OtherLines({ lines, language }: { lines: string[]; language: Language }) {
+  if (!lines.length) return null;
+  return (
+    <div className="desk-alert warn" role="status">
+      <p><strong>{serverTasksCopy(language).otherWarnings}</strong></p>
+      {lines.map((line, index) => <p key={index}>{line}</p>)}
+    </div>
+  );
+}
+
 /** What Core warns about after an operation, before its full output: the most important comes first. */
 export function OperationNotes({
   result,
@@ -49,12 +60,7 @@ export function OperationNotes({
           {item.activationsLost && <p>{c.returnedActivations}</p>}
         </div>
       ))}
-      {notes.other.length > 0 && (
-        <div className="desk-alert warn" role="status">
-          <p><strong>{c.otherWarnings}</strong></p>
-          {notes.other.map((line, index) => <p key={index}>{line}</p>)}
-        </div>
-      )}
+      <OtherLines lines={notes.other} language={language} />
     </>
   );
 }

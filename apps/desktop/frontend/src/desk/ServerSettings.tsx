@@ -4,8 +4,9 @@ import type { Job } from "./api";
 import { fill, serverTasksCopy } from "./strings";
 import type { Language } from "./strings";
 import type { PanelHost } from "./panelJobs";
-import { parseSettings, secretCommand, settingArguments, settingChanges, settingList, settingProblem } from "./serverTasksModel";
+import { parseSettings, secretCommand, settingArguments, settingChanges, settingList, settingProblem, settingsOther } from "./serverTasksModel";
 import type { Setting, SettingGroup, SettingsReading } from "./serverTasksModel";
+import { OtherLines } from "./OperationNotes";
 import { TaskDialog } from "./TaskDialog";
 import { useOperation } from "./useOperation";
 
@@ -35,6 +36,7 @@ export function ServerSettings({ language, servers, server: chosen, panel, onSta
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [review, setReview] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [other, setOther] = useState<string[]>([]);
   const { run, job, busy, error } = useOperation(panel, onStarted);
   const wanted = useRef(server);
   async function read(name: string) {
@@ -55,6 +57,7 @@ export function ServerSettings({ language, servers, server: chosen, panel, onSta
   async function save() {
     const result = await run({ action: "server.set-settings", values: {}, arguments: [server, ...settingArguments(changes)] });
     if (!result) return;
+    setOther(settingsOther(result.text));
     setSaved(true);
     setReview(false);
   }
@@ -141,6 +144,7 @@ export function ServerSettings({ language, servers, server: chosen, panel, onSta
       {busy && !reading && <p role="status">{c.reading}</p>}
       {unclear && <p className="desk-alert">{c.settingsUnreadable}</p>}
       {saved && <p className="desk-alert ok" role="status">{c.settingsSaved}</p>}
+      {saved && <OtherLines lines={other} language={language} />}
       {(review || saved) && (
         <section>
           <h3>{c.changes}</h3>

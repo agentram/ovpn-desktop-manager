@@ -267,8 +267,8 @@ test("a change from another computer stops the operation and shows who would los
 test("a server that changes again before the yes shows the new difference", async ({ page }) => {
   await open(page);
   const adds = "users on this computer but not on the server; the next deploy adds them: dave";
-  await answerOperation(page, "succeeded", undefined, `${adds}\nnothing changed.`,
-    `users on the server but not on this computer; the next deploy or user change removes them: erin\n${adds}\nPrimary fixture accepts changes from this computer again.`);
+  await answerOperation(page, "succeeded", undefined, `${adds}\nwarning: a line of a later Core`,
+    `users on the server but not on this computer; the next deploy or user change removes them: erin\n${adds}\nwarning: another line of a later Core\nPrimary fixture accepts changes from this computer again. The next deploy or user change replaces what the other computer changed; to do it now, run \`xraykeeper deploy Primary fixture\``);
   await expect(page.getByRole("button", { name: /Primary fixture/ }).first()).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("combobox").fill("Go on from this computer");
@@ -276,10 +276,12 @@ test("a server that changes again before the yes shows the new difference", asyn
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: "Server", exact: true }).selectOption("Primary fixture");
   await expect(dialog.getByRole("definition")).toHaveText(["dave"]);
+  await expect(dialog.getByText("warning: a line of a later Core", { exact: true })).toBeVisible();
   await dialog.getByRole("textbox").fill("Primary fixture");
   await dialog.getByRole("button", { name: "Go on from this computer" }).click();
   await expect(dialog.getByRole("alert")).toContainText("changed again while you looked");
   await expect(dialog.getByRole("definition")).toHaveText(["erin", "dave"]);
+  await expect(dialog.getByRole("status").last()).toHaveText("Also reportedwarning: another line of a later Core");
   await shot(page, "take-over-changed");
 });
 
@@ -409,4 +411,83 @@ test("removed people who can have access again are never shown as success", asyn
   await go(page, "Activity");
   await page.getByRole("button", { name: "View result" }).click();
   await expect(dialog.getByRole("alert").first()).toContainText("Removed people can have access to Backup fixture again");
+});
+
+test("a note of Core after a good operation is shown", async ({ page }) => {
+  await open(page);
+  const note = "note: Backup fixture was adopted and waits for your answer, so this change does not reach it, and people keep their present access there. To take it into use: `xraykeeper server adopt --accept 'Backup fixture'`";
+  await answerOperation(page, "succeeded", undefined, `saved\n${note}`);
+  const dialog = page.getByRole("dialog");
+  await go(page, "Users");
+  await page.getByRole("searchbox").fill("bob");
+  await page.getByRole("button", { name: "bob", exact: true }).click();
+  await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+  await dialog.getByRole("button", { name: /^Disable access/ }).first().click();
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await dialog.getByRole("button", { name: "Apply changes" }).click();
+  await expect(dialog.locator(".desk-alert").getByText(note, { exact: true })).toBeVisible();
+  await shot(page, "adopted-waits");
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+
+  await go(page, "Servers");
+  await page.getByRole("button", { name: /Backup fixture/ }).first().click();
+  await page.unrouteAll();
+  await dialog.getByRole("button", { name: "Deploy settings", exact: true }).click();
+  await dialog.getByLabel("Connection diagnostics").selectOption("off");
+  await dialog.getByRole("button", { name: "Review the changes" }).click();
+  await answerOperation(page, "succeeded", undefined, "XRAYKEEPER_CONNECTION_DIAGNOSTICS: basic -> off\nwarning: a line of a later Core\nsaved; apply with `xraykeeper deploy 'Backup fixture'`");
+  await dialog.getByRole("button", { name: "Save the settings" }).click();
+  await expect(dialog.getByText("warning: a line of a later Core", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+
+  await page.unrouteAll();
+  await go(page, "Users");
+  await page.getByRole("button", { name: "Support contact and announcement", exact: true }).click();
+  await dialog.getByLabel("Announcement").fill("Sunday");
+  await answer(page, "OperationResult", (json) => ({ ...json, text: `${json.text}\nwarning: news of a later Core` }));
+  await dialog.getByRole("button", { name: "Save and send" }).click();
+  await expect(dialog.getByRole("status").last()).toHaveText("Also reportedwarning: news of a later Core", { timeout: 30_000 });
+});
+
+test("the wizard keeps the warnings of the steps that succeeded", async ({ page }) => {
+  await open(page);
+  const text: Record<string, string> = {
+    "server.init": "installed\nwarning: a line of the installation",
+    "server.test": "{}",
+  };
+  let job: Job | undefined;
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    const at = new Date().toISOString();
+    switch (call?.methodName) {
+      case "main.DeskService.OperationPlan": {
+        const { action } = call.args[0];
+        const target = { id: "1", name: "New" };
+        job = { id: action, planId: action, action, title: action, state: "succeeded", startedAt: at, finishedAt: at, steps: [{ target, state: "succeeded" }] };
+        return route.fulfill({ json: { id: action, action, title: action, digest: "d", targets: [target], destructive: false, mutation: true, createdAt: at } });
+      }
+      case "main.DeskService.OperationStart": return route.fulfill({ json: job });
+      case "main.DeskService.OperationList": return route.fulfill({ json: job ? [job] : [] });
+      case "main.DeskService.OperationResult": {
+        const id = call.args[0];
+        if (id === "server.add") return route.fulfill({ status: 400, json: { kind: "RuntimeError", message: "x" } });
+        if (id === "server.inspect") return route.fulfill({ json: { data: [{ fingerprint: "SHA256:fixture", line: "192.0.2.1 ssh-ed25519 fixture" }] } });
+        return route.fulfill({ json: { text: text[id] ?? "" } });
+      }
+      default: return route.fallback();
+    }
+  });
+  await go(page, "Servers");
+  await page.getByRole("button", { name: /Add server/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill("New");
+  await dialog.getByLabel("Server address", { exact: true }).fill("192.0.2.1");
+  await dialog.getByLabel("SSH username", { exact: true }).fill("operator");
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Trust this key and install" }).click();
+  await expect(dialog.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+  await expect(dialog.getByText("warning: a line of the installation", { exact: true })).toBeVisible();
+  // The report of one step could not be read: the step is not repeated, and the person hears it.
+  await expect(dialog.getByText("a warning can be missing here", { exact: false })).toBeVisible();
+  await shot(page, "wizard-warnings");
 });

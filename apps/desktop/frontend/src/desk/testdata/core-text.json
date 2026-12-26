@@ -23,5 +23,11 @@
   "nextInit": "next: xraykeeper server init %s",
   "nextDeploy": "next: xraykeeper deploy %s (it starts the automatic renewal)",
   "nextRestart": "next: xraykeeper restart %s",
-  "withinAnHour": "Xray takes the new certificate within an hour; `xraykeeper restart %s` does it now."
+  "withinAnHour": "Xray takes the new certificate within an hour; `xraykeeper restart %s` does it now.",
+  "takenOver": "%s accepts changes from this computer again. The next deploy or user change replaces what the other computer changed; to do it now, run `xraykeeper deploy %s`",
+  "takeOverPreview": "nothing changed. The other computer may have newer users, keys and settings. To drop them and go on from here, run `xraykeeper server take-over %s --confirm %s`",
+  "adoptedWaits": "note: %s was adopted and waits for your answer, so %s. To take it into use: `xraykeeper server adopt --accept %s`",
+  "settingsApply": "saved; apply with `xraykeeper deploy %s`",
+  "settingsInit": "saved; `xraykeeper server init %s` uses them",
+  "infoSaved": "Apps show it after they refresh the subscription."
 }

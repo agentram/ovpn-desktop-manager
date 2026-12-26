@@ -643,6 +643,9 @@ h4 {
   flex-direction: column;
   gap: 22px;
 }
+.desk-form:empty {
+  display: none;
+}
 .desk-form p {
   font-size: 13px;
 }

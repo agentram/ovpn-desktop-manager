@@ -80,6 +80,9 @@ export function ServerWizard({
   const problems = report ? diagnosticChecks(report).filter((check) => check.status === "fail" || check.status === "warn") : [];
   // What an installation step that failed warns about.
   const [failed, setFailed] = useState<Result | null>(null);
+  // What the steps that succeeded reported, until the wizard is closed: the last page shows it too.
+  const [reported, setReported] = useState<string[]>([]);
+  const [unread, setUnread] = useState(false);
   const [compared, setCompared] = useState(false);
   const [hostAsks, setHostAsks] = useState(false);
   const mustCompare = hostAsks || (held !== "no" && installPlan(role, name, backends, pool).some((request) =>
@@ -123,7 +126,16 @@ export function ServerWizard({
               "APPLY_UNVERIFIED",
           );
         }
-        return desk.result(current.id);
+        const found = await desk.result(current.id).catch(() => null);
+        if (!found) {
+          if (input.action === "server.inspect") throw new Error("OPERATION_RESULT_UNAVAILABLE");
+          // The step has succeeded and is not repeated, but the person hears that a warning can be missing.
+          if (alive.current && input.action !== "server.test") setUnread(true);
+          return {};
+        }
+        const lines = input.action === "server.test" ? [] : (found.text ?? "").split("\n");
+        if (alive.current) setReported((old) => [...new Set([...old, ...lines])]);
+        return found;
       }
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
@@ -300,6 +312,10 @@ export function ServerWizard({
         </div>
       )}
       {failed && <div className="desk-form"><OperationNotes result={failed} failed language={language} onDeploy={onDeployServer} /></div>}
+      <div className="desk-form">
+        <OperationNotes result={{ text: reported.join("\n") }} failed={false} language={language} onDeploy={onDeployServer} />
+        {unread && <p className="desk-alert warn" role="status">{sc.resultUnread}</p>}
+      </div>
       {problems.length > 0 && (
         <section className="desk-form" aria-label={sc.fixFirst}>
           <h3>{sc.fixFirst}</h3>

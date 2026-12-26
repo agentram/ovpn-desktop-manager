@@ -187,6 +187,11 @@ export const codeTexts: Record<string, Record<Language, string>> = {
     ru: "Операция завершилась успешно, но прочитать ответ не удалось. Закройте это окно и откройте снова.",
     zh: "操作已成功完成，但 Desk 无法读取其结果。请关闭此窗口后重新打开。",
   },
+  SERVER_NOT_ACCEPTED: {
+    en: "This server was adopted and waits for your answer, so nothing was changed on it. Run “xraykeeper server adopt --accept <server>” in a terminal: it shows the differences first.",
+    ru: "Этот сервер принят из другого места и ждёт вашего ответа, поэтому на нём ничего не изменено. Запустите в терминале «xraykeeper server adopt --accept <сервер>»: сначала команда покажет отличия.",
+    zh: "此服务器已被接管，正在等待您的确认，因此未做任何更改。请在终端运行 “xraykeeper server adopt --accept <服务器>”，它会先显示差异。",
+  },
   USERS_NOT_COMPARED: {
     en: "This sends the subscriptions of the restored copy, and they wait until you have compared the list of users.",
     ru: "Это отправит подписки из восстановленной копии, а они ждут, пока вы не сверите список пользователей.",

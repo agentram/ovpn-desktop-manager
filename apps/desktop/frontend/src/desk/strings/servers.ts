@@ -38,6 +38,7 @@ const en = {
   fixFirst: "Fix these points and try again",
   firstPerson: "Create access for the first person",
   nextPerson: "Create access for a person",
+  resultUnread: "Desk could not read what a step reported, so a warning can be missing here. Look at the result in Activity.",
 };
 const ru: typeof en = {
   poolVia: "Пул HA через {name}",
@@ -78,6 +79,7 @@ const ru: typeof en = {
   fixFirst: "Исправьте это и повторите",
   firstPerson: "Создать доступ для первого человека",
   nextPerson: "Создать доступ для человека",
+  resultUnread: "Desk не смог прочитать отчёт одного из шагов, и здесь может не хватать предупреждения. Посмотрите результат в разделе «Активность».",
 };
 const zh: typeof en = {
   poolVia: "通过 {name} 的 HA 池",
@@ -118,6 +120,7 @@ const zh: typeof en = {
   fixFirst: "请修复以下问题后重试",
   firstPerson: "为第一位用户创建访问权限",
   nextPerson: "为用户创建访问权限",
+  resultUnread: "Desk 无法读取某个步骤的报告，因此这里可能缺少警告。请在“活动”中查看结果。",
 };
 const copy = { en, ru, zh };
 export function serversCopy(language: Language) {
