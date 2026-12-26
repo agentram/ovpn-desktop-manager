@@ -53,7 +53,7 @@ class ReleaseFilesTests(unittest.TestCase):
         lines = dict(reversed(line.split()) for line in (out / 'SHA256SUMS.txt').read_text().splitlines())
         self.assertEqual(lines, {name: hashlib.sha256((out / name).read_bytes()).hexdigest() for name in names})
         for text in [*names, 'New thing.', 'not signed', 'not notarized', 'Open Anyway', APP, CORE,
-                     '/blob/7.8.9/docs/install.md#what-is-tested']:
+                     '/blob/7.8.9/docs/install.md#build-from-source']:
             self.assertIn(text, notes)
         self.assertNotIn('Old thing.', notes)
 

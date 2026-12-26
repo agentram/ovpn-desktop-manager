@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/agentram/xraykeeper-desk/stargazers"><img src="https://img.shields.io/github/stars/agentram/xraykeeper-desk?style=flat&logo=github&color=4c7dff" alt="GitHub stars"></a>
   <a href="https://github.com/agentram/xraykeeper-desk/actions/workflows/quality.yml"><img src="https://github.com/agentram/xraykeeper-desk/actions/workflows/quality.yml/badge.svg" alt="Quality"></a>
-  <a href="docs/install.md#what-is-tested"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-111a30" alt="macOS, Windows and Linux"></a>
+  <a href="docs/install.md#download"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-111a30" alt="macOS, Windows and Linux"></a>
   <a href="https://github.com/agentram/xraykeeper-desk/commits/main"><img src="https://img.shields.io/github/last-commit/agentram/xraykeeper-desk?color=2fd98b" alt="Last commit"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4c7dff" alt="License: Apache-2.0"></a>
 </p>
@@ -26,7 +26,7 @@ Version **0.16.0**. [Install](#install) · [First steps](#first-steps) · [User 
 
 ## What you need
 
-- A computer with macOS 13 or later, Windows or Linux. See [what is tested](docs/install.md#what-is-tested).
+- A computer with macOS 13 or later, Windows or Linux.
 - A clean server with Debian 12+ or Ubuntu 22.04+, and a login as `root` or a user with passwordless `sudo`: a password or an SSH key.
 - A domain name that points to the server is optional. Subscriptions and the TLS profile need one.
 
@@ -53,7 +53,7 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 1. **Add a server.** Open **Servers → Add server**. Enter a name, the address and how you log in, and select **Continue**. A password is used once, to install an SSH key, and is not saved.
 2. **Check the server key.** Compare the SSH fingerprint with the one in your provider's console, then select **Trust this key and install**. Desk checks the server, then installs Docker and the VPN.
 3. **Create access.** Select **Create access for the first person**, or later **Users → Create and share**. Enter a name, choose a traffic limit and an end date, review and apply.
-4. **Share it.** Desk shows a QR code, a link and a ready invitation that you can copy. The person scans the code in a VPN app that supports VLESS and connects: see the [client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md).
+4. **Share it.** Desk shows a QR code, a link and a ready invitation that you can copy. The person scans the code in a VPN app and connects: see the [client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/create-and-share-light.gif">
@@ -67,6 +67,7 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 - **Users:** traffic limits, end dates, links, QR codes and one-time setup codes.
 - **Subscriptions:** one link that keeps a person's list of servers up to date.
 - **Checks:** tests real access to every server while Desk is open.
+- **Connection methods:** turn on a spare one for networks that block the first, and compare which works best.
 - **Servers:** updates, logs, restart, backup, restore and a move to a new address.
 - **Copy of your data:** one encrypted file, made by itself while Desk is open, and restored on a new computer.
 - **High availability:** one entry address in front of several servers.

@@ -30,7 +30,7 @@ This guide follows the screens of the app. For the first start, see [installatio
 - The headline says whether access works, based on the latest checks.
 - **Setup** is a map of your servers. The color of a line shows whether that path works.
 - **Needs attention** lists people whose access ends soon or whose traffic is almost used, with a button that fixes it. It also reminds you when there is no recent [copy of the workspace](#copy-of-the-workspace).
-- **Usage by connection method** shows today's traffic (UTC day) and the total. Servers report it after a deploy with Core 1.19.0 or later.
+- **Usage by connection method** shows today's traffic (UTC day) and the total. The panel of a server shows the same for its methods. Servers report it after a deploy with Core 1.19.0 or later.
 
 ## Servers
 
@@ -48,18 +48,32 @@ A new server uses the REALITY connection method on port 443. Its firewall must a
 
 ### Connection methods
 
-Open a server to see its **Connection methods**. A second method helps when a network blocks the first one.
+Open a server to see its **Connection methods**. Several can be on at once: when a network blocks one, people use another. The list comes from the Core that Desk contains, and each method shows its port, the apps that support it, its traffic and what is missing.
 
-| Method | Port | Before you turn it on |
-| --- | --- | --- |
-| REALITY | 443 | Nothing. This is the default. |
-| TLS | 443, instead of REALITY | The domain points to the server, port 80 is free, and the server has a certificate: select **Get a TLS certificate** |
-| Encrypted XHTTP | 13180 | Open the port on the server |
-| Plain XHTTP | 13179 | Traffic is not encrypted in transport. Use it only as a last resort. |
+| Method | Port | When to use it | What it needs |
+| --- | --- | --- | --- |
+| REALITY | 443/tcp | Start here | Nothing. It is the default. |
+| TLS | 443/tcp, instead of REALITY | REALITY is blocked | A domain and a certificate |
+| Encrypted XHTTP | 13180/tcp | Port 443 is blocked or slow | An open port |
+| XHTTP + REALITY | 443/tcp, or 8443/tcp next to TLS | REALITY connects but is slow or breaks | An open port when it is 8443 |
+| XHTTP + TLS | 443/tcp | TLS connects but is slow or breaks | TLS turned on |
+| Hysteria2 | 443/udp | The network is slow or loses data | A domain, a certificate and an open port |
+| Plain XHTTP | 13179/tcp | Nothing else works | An open port. The method itself does not encrypt. |
 
-**Turn on**, **Turn off** and **Make default** save the change. It reaches the server and its users after **Apply**.
+To turn a method on or off, or to make it the default:
 
-**Get a TLS certificate** asks Let's Encrypt for a free certificate. You must accept the terms of Let's Encrypt first, and the domain becomes visible in public lists of certificates. Desk then names the next step. The server renews the certificate by itself and needs port 80 for it.
+1. Select **Turn on**, **Turn off** or **Make default**. Desk shows which links keep working and which stop. TLS and REALITY share a port, so one takes the place of the other.
+2. Confirm. Desk looks for the certificate when the method needs one, saves the change and applies it to the server. Connections can break for a moment.
+3. If the certificate is missing, nothing is changed. Select **Get a TLS certificate**, and Desk comes back to the method.
+4. If the server does not take the change, select **Try again** or **Take the change back**.
+
+Desk names the port to open. Open it in the firewall of the server and in the panel of the provider. Then send people a new link; apps with a subscription get the method by themselves. XrayKeeper Tunnel does not support Hysteria2 yet.
+
+The default method cannot be turned off: make another one the default first. An entry server cannot use Encrypted XHTTP and Hysteria2.
+
+**Which method works best from here?** checks all methods that are on, one after another, as the person you choose. It shows which work, the delay and the speed, the best first. It uses about 10 MB of this person's traffic for each method. The result is for the network of your computer.
+
+**Get a TLS certificate** asks Let's Encrypt for a free certificate. You must accept the terms of Let's Encrypt first, and the domain becomes visible in public lists of certificates. The domain must lead to the server. The server renews the certificate by itself and needs port 80 for it.
 
 ### Update and maintain
 
@@ -226,7 +240,7 @@ Activity keeps every operation with the result for each server. Open **View resu
 - **Diagnostic tools:** download the tools for automatic checks and advanced diagnostics.
 - **Advanced settings:** a searchable list of all actions, including rare ones.
 
-`⌘K` on a Mac or `Ctrl+K` opens a search for screens and actions. An action's panel shows the same operation as an `xraykeeper` command.
+`⌘K` on a Mac, or `Ctrl K` on Windows and Linux, opens a search for screens and actions. An action's panel shows the same operation as an `xraykeeper` command.
 
 ## Use Desk together with the command line
 

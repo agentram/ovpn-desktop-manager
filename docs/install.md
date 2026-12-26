@@ -2,19 +2,6 @@
 
 Download a package or build Desk from source. The packages are not signed with a publisher certificate.
 
-## What is tested
-
-| System | State |
-| --- | --- |
-| macOS 13+, Apple silicon | Main platform. Used with real servers. |
-| macOS 13+, Intel | The package opens on macOS 15 and shows the empty workspace. Not used with a real server yet. |
-| Windows x64 | The package opens on Windows Server 2025 and shows the empty workspace. Not used with a real server yet. |
-| Linux x64 | The package opens on Ubuntu 24.04 with a virtual screen and shows the empty workspace. Not used with a real server or on a real desktop yet. |
-
-The macOS app has an ad-hoc signature and is not notarized by Apple. The Windows and Linux packages are not signed.
-
-Desk uses the OpenSSH client of your system. macOS and most Linux systems have it; on Windows, turn on the optional feature **OpenSSH Client** if `ssh` is missing.
-
 ## Download
 
 The [latest release](https://github.com/agentram/xraykeeper-desk/releases/latest) has a package for each system:
@@ -25,6 +12,10 @@ The [latest release](https://github.com/agentram/xraykeeper-desk/releases/latest
 | macOS 13+, Intel | `xraykeeper-desk-macos-amd64.tar.gz` |
 | Windows x64 | `xraykeeper-desk-windows-amd64.zip` |
 | Linux x64 | `xraykeeper-desk-linux-amd64.tar.gz` |
+
+The macOS app has an ad-hoc signature and is not notarized by Apple. The Windows and Linux packages are not signed.
+
+Desk uses the OpenSSH client of your system. macOS and most Linux systems have it; on Windows, turn on the optional feature **OpenSSH Client** if `ssh` is missing.
 
 ### Check the checksum
 
