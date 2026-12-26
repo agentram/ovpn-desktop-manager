@@ -2508,6 +2508,16 @@ progress[data-level="warn"] {
 .desk-path small {
   grid-column: 1 / -1;
 }
+.desk-dialog .desk-copy-state,
+.desk-dialog .desk-setting-changes,
+.desk-dialog .desk-difference {
+  grid-template-columns: minmax(0, 1fr);
+}
+.desk-dialog .desk-copy-state dd,
+.desk-dialog .desk-setting-changes dd,
+.desk-dialog .desk-difference dd {
+  text-align: left;
+}
 .desk-copy-state {
   display: grid;
   gap: 10px;
@@ -2596,4 +2606,77 @@ progress[data-level="warn"] {
     grid-template-columns: 1fr;
     gap: 2px;
   }
+}
+
+/* Dialogs for one task of a server */
+.desk-form fieldset {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.desk-form legend {
+  padding: 0;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.desk-secret-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.desk-secret-setting details {
+  grid-column: 1 / -1;
+}
+.desk-secret-setting details > summary {
+  font-size: 12px;
+}
+.desk-secret-setting code {
+  display: block;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.desk-setting-changes,
+.desk-difference {
+  display: grid;
+  gap: 12px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.desk-setting-changes dt,
+.desk-difference dt {
+  color: var(--secondary);
+}
+.desk-setting-changes dd,
+.desk-difference dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+.desk-setting-changes s {
+  color: var(--secondary);
+}
+.desk-difference {
+  margin: 0;
+}
+.desk-difference dt .status-dot {
+  display: inline-block;
+  margin-right: 8px;
+}
+.desk-difference dd {
+  padding-left: 16px;
+  font-weight: 600;
+}
+.desk-form section > h3 {
+  font-size: 14px;
+}
+.desk-form section > h3 + p {
+  margin-top: 6px;
 }

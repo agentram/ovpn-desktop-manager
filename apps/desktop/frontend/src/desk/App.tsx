@@ -28,12 +28,30 @@ import { CopyDialog } from "./CopyDialog";
 import { copyAge, copyNotice } from "./copyModel";
 import { HeldSubscriptions } from "./HeldSubscriptions";
 import { RestoreDialog } from "./RestoreDialog";
+import { ServerCertificate } from "./ServerCertificate";
+import { ServerSettings } from "./ServerSettings";
+import { SubscriptionInfoDialog } from "./SubscriptionInfoDialog";
+import { TakeOver } from "./TakeOver";
+import { cardAction } from "./serversModel";
 import { useCopies } from "./useCopies";
 import { CommandPalette } from "./CommandPalette";
 import type { Screen } from "./CommandPalette";
 import { Icon } from "./Icons";
 import { isPaletteShortcut } from "./palette";
 import type { Language } from "./strings";
+
+// Actions with a dialog of their own instead of the form made from the catalog.
+const tasks: Record<string, "settings" | "takeOver" | "certificate" | "info"> = {
+  "server.settings": "settings",
+  "server.set-settings": "settings",
+  "server.take-over": "takeOver",
+  "server.certificate": "certificate",
+  "subscription.info": "info",
+  "subscription.set-info": "info",
+};
+const serverTasks = { settings: ServerSettings, takeOver: TakeOver, certificate: ServerCertificate };
+/** Both actions of a pair open the same dialog, so a search lists one of them. */
+const sameDialog = ["server.set-settings", "subscription.info"];
 
 type View = "overview" | "users" | "servers" | "activity";
 function preference(key: string, fallback: string): string {
@@ -55,6 +73,7 @@ export function App() {
   const [serverWizard, setServerWizard] = useState(false);
   const [settings, setSettings] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [task, setTask] = useState<{ kind: (typeof tasks)[string]; server?: string } | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -166,8 +185,26 @@ export function App() {
       setView("users");
       return;
     }
+    const kind = tasks[value.action.id];
+    if (kind) {
+      setSelection(null);
+      setTask({ kind, server: value.arguments?.[0] || value.values?.server || undefined });
+      return;
+    }
     setSelection({ ...value, values: actionValues(value.action, value.values) });
   }
+  // The next step after a dialog. A server of a pool is deployed through its entry.
+  function nextStep(action: string, name: string, profile?: string) {
+    setTask(null);
+    const server = servers.find((item) => item.name === name);
+    const apply = action === "deploy" && server
+      ? cardAction({ ...server, deploy: server.deploy === "never" ? "never" : "pending" }, servers)
+      : null;
+    if (apply?.id) choose(apply.id, {}, [apply.target]);
+    else if (apply && server) setDetail({ server });
+    else choose(action, {}, profile ? [name, profile] : [name]);
+  }
+  const ServerTask = task && task.kind !== "info" ? serverTasks[task.kind] : null;
   const cc = copiesCopy(language);
   const canRestore = copyStatus !== null && !servers.length && !users.length;
   const syncAction = catalog.find((action) => action.id === "subscription.sync");
@@ -451,6 +488,12 @@ export function App() {
           updatesUnavailable={"jobs" in readErrors}
           workerVersion={workerVersion}
           held={held}
+          onTakeOver={catalog.some((action) => action.id === "server.take-over")
+            ? (server) => {
+                setSelection(null);
+                setTask({ kind: "takeOver", server });
+              }
+            : undefined}
           onReviewDeploy={(server) => choose("deploy", {}, [server])}
           onClose={() => {
             setSelection(null);
@@ -469,7 +512,7 @@ export function App() {
       )}
       <CommandPalette
         open={palette}
-        actions={catalog}
+        actions={catalog.filter((action) => !sameDialog.includes(action.id))}
         language={language}
         copies={copyStatus !== null}
         onClose={() => setPalette(false)}
@@ -501,6 +544,27 @@ export function App() {
           onClose={() => setDetail(null)}
           onStarted={onJobChange}
           panel={panelHost}
+        />
+      )}
+      {task && ServerTask && (
+        <ServerTask
+          key={task.kind + task.server}
+          language={language}
+          servers={servers}
+          server={task.server}
+          panel={panelHost}
+          onStarted={onJobChange}
+          onClose={() => setTask(null)}
+          onNext={nextStep}
+        />
+      )}
+      {task?.kind === "info" && (
+        <SubscriptionInfoDialog
+          language={language}
+          held={held}
+          panel={panelHost}
+          onStarted={onJobChange}
+          onClose={() => setTask(null)}
         />
       )}
       {copyOpen && copyStatus && (

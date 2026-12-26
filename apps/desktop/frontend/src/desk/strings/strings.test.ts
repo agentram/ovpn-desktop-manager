@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { actionLabels, codeTexts, copiesCopy, errorMessage, fill, messages, serverCount, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
+import { actionLabels, codeTexts, copiesCopy, errorMessage, fill, messages, serverCount, serverTasksCopy, operatorCopy, activityCopy, methodsCopy, monitoringCopy, overviewCopy, subscriptionsCopy, serversCopy, uiCopy, usersCopy, invitation, invitationCopy } from "./index.ts";
 import type { Language } from "./index.ts";
 
 const languages: Language[] = ["en", "ru", "zh"];
-const catalogs = { messages, ui: uiCopy, operator: operatorCopy, overview: overviewCopy, users: usersCopy, servers: serversCopy, methods: methodsCopy, subscriptions: subscriptionsCopy, monitoring: monitoringCopy, activity: activityCopy, invitation: invitationCopy, copies: copiesCopy };
+const catalogs = { messages, ui: uiCopy, operator: operatorCopy, overview: overviewCopy, users: usersCopy, servers: serversCopy, methods: methodsCopy, subscriptions: subscriptionsCopy, monitoring: monitoringCopy, activity: activityCopy, invitation: invitationCopy, copies: copiesCopy, serverTasks: serverTasksCopy };
 
 for (const [name, catalog] of Object.entries(catalogs)) {
   test(`${name} strings exist in every supported language`, () => {
@@ -42,7 +42,7 @@ test("placeholders are filled and unknown ones stay visible", () => {
   assert.equal(fill("{missing}", {}), "{missing}");
   for (const language of languages) {
     const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-    for (const [name, catalog] of Object.entries({ overview: overviewCopy, copies: copiesCopy })) {
+    for (const [name, catalog] of Object.entries({ overview: overviewCopy, copies: copiesCopy, serverTasks: serverTasksCopy })) {
       const en = catalog("en") as Record<string, string>;
       for (const [key, value] of Object.entries(catalog(language)))
         assert.deepEqual(placeholders(value), placeholders(en[key]), `${language}.${name}.${key}`);

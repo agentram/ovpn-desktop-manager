@@ -1,7 +1,8 @@
 import { usePanelJobs } from "./usePanelJobs";
 import type { PanelHost } from "./panelJobs";
 import { useEffect, useRef, useState } from "react";
-import { uiCopy, copiesCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy, invitationCopy } from "./strings";
+import { returnedServers } from "./serverTasksModel";
+import { serverTasksCopy, uiCopy, copiesCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy, invitationCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
 import type { Server, User } from "../api";
@@ -35,6 +36,7 @@ export function ActionDialog({
   workerVersion,
   held = false,
   onReviewDeploy,
+  onTakeOver,
   log,
   panel,
 }: {
@@ -55,6 +57,8 @@ export function ActionDialog({
   /** Subscriptions wait after a restore; a deploy of their server sends them too. */
   held?: boolean;
   onReviewDeploy: (server: string) => void;
+  /** Opens the comparison with a server that was changed from another computer. */
+  onTakeOver?: (server?: string) => void;
   /** The progress Desk observed for a job, by job id. */
   log?: (id: string) => LogEntry[] | undefined;
 }) {
@@ -120,6 +124,7 @@ export function ActionDialog({
   const separateDeploy = requiresSeparateDeploy(action.id);
   const sendsHeld = held && ["deploy", "server.init", "server.ha-apply", "update.apply"].includes(action.id) &&
     servers.some((server) => server.delivery && (plan ? plan.targets.some((target) => target.name === server.name) : server === selectedServer));
+  const tasks = serverTasksCopy(language);
   const u = usersCopy(language);
   const creating = ["user.add", "user.subscription.create"].includes(action.id);
   const terminal = job && !activeOperation(job);
@@ -127,6 +132,12 @@ export function ActionDialog({
   const failureCode = job?.code === "APPLY_UNVERIFIED"
     ? job.steps.find((step) => step.code)?.code ?? job.code
     : job?.code;
+  const outdated = diagnosticCode(error) === "STATE_OUTDATED" ||
+    (terminal && !succeeded && (failureCode === "STATE_OUTDATED" || job.steps.some((step) => step.code === "STATE_OUTDATED")));
+  // The server that refused; without a code of its own only a single target is certain.
+  const refused = job?.steps.find((step) => step.code === "STATE_OUTDATED")?.target.name ??
+    (plan?.targets.length === 1 ? plan.targets[0].name : selectedServer?.name);
+  const returned = terminal && !succeeded ? returnedServers(result?.text) : [];
   const repeatableCheck = !action.mutation && ["doctor", "user.probe"].includes(action.id);
   const word =
     values.username || values.backend || args[0] || values.name || title;
@@ -631,6 +642,9 @@ export function ActionDialog({
               <code>{diagnosticCode(error)}</code>
             </details>
           )}
+          {outdated && onTakeOver && !jobId && (
+            <button className="button" onClick={() => onTakeOver(refused)}>{tasks.seeDifference}</button>
+          )}
         </div>
       )}
       {!plan && !autoStarted.current && (
@@ -757,6 +771,15 @@ export function ActionDialog({
             ) : (
               <progress className="desk-slim-progress" aria-label={t.queued} max={1} value={0} />
             )}
+            {returned.map((item) => (
+              <div key={item.server} className="desk-alert ok" role="status">
+                <p><strong>{fill(tasks.returnedTitle, { server: item.server })}</strong></p>
+                <p>{tasks.returnedDetail}</p>
+                {item.waiting.length > 0 && <p>{fill(tasks.returnedWaiting, { names: item.waiting.join(", ") })}</p>}
+                {item.subscriptionsMissing && <p>{tasks.returnedSubscriptions}</p>}
+                {item.activationsLost && <p>{tasks.returnedActivations}</p>}
+              </div>
+            ))}
             {terminal && !succeeded && failureCode && (
               <div className="desk-alert danger">
                 <p>{errorMessage(new Error(failureCode), language)}</p>
@@ -833,6 +856,9 @@ export function ActionDialog({
               <button className="button" onClick={() => onReviewDeploy(selectedServer.name)}>
                 {operator.reviewDeploy}
               </button>
+            )}
+            {outdated && onTakeOver && (
+              <button className="button" onClick={() => onTakeOver(refused)}>{tasks.seeDifference}</button>
             )}
             <button className="button" onClick={onViewActivity}>{operator.activity}</button>
             <button className="button primary" onClick={onClose}>

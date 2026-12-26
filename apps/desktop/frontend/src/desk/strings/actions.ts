@@ -33,6 +33,12 @@ export const actionLabels: Record<string, [string, string]> = {
   "server.profile.enable": ["Включить способ подключения", "启用连接方式"],
   "server.profile.list": ["Способы подключения", "连接方式"],
   "server.profile.switch": ["Выбрать основное подключение", "选择默认连接方式"],
+  "server.settings": ["Настройки развёртывания", "部署设置"],
+  "server.set-settings": ["Изменить настройки развёртывания", "更改部署设置"],
+  "server.take-over": ["Продолжить с этого компьютера", "从这台电脑继续"],
+  "server.certificate": ["Получить сертификат TLS", "获取 TLS 证书"],
+  "subscription.info": ["Контакты поддержки и объявление", "支持联系方式和公告"],
+  "subscription.set-info": ["Изменить контакты поддержки и объявление", "更改支持联系方式和公告"],
   "server.set-country": ["Изменить страну сервера", "更改服务器国家"],
   "server.set-domain": ["Изменить домен сервера", "更改服务器域名"],
   "server.set-reality-min-client-version": [

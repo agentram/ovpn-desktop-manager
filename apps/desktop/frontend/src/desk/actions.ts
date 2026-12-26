@@ -16,7 +16,8 @@ export function actionGroup(action: Action): ActionGroup {
   if (action.destructive) return "danger";
   const id = action.id;
   if (id.startsWith("server.backend.") || id === "server.ha-apply") return "ha";
-  if (id === "server.set-xray-version") return "maintenance";
+  if (["server.set-xray-version", "server.settings", "server.set-settings", "server.take-over"].includes(id)) return "maintenance";
+  if (id === "server.certificate") return "connections";
   if (id.startsWith("server.profile.") || id.startsWith("server.set-"))
     return "connections";
   if (
@@ -71,6 +72,8 @@ export function contextualActions(
           "user.add",
           "user.subscription.create",
           "subscription.sync",
+          "subscription.info",
+          "subscription.set-info",
           "user.list",
           "user.top",
           "user.reconcile",
@@ -89,11 +92,11 @@ export function contextualActions(
     if (server) {
       if (
         action.area !== "servers" ||
-        ["server.add", "server.list", "server.inspect"].includes(action.id)
+        ["server.add", "server.list", "server.inspect", "server.set-settings"].includes(action.id)
       )
         return false;
       if (actionGroup(action) === "ha" && server.role !== "proxy") return false;
-      if (action.id === "server.set-xray-version" && server.role === "proxy") return false;
+      if (["server.set-xray-version", "server.certificate"].includes(action.id) && server.role === "proxy") return false;
       return true;
     }
     return true;

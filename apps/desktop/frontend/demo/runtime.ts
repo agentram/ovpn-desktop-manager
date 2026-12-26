@@ -19,6 +19,11 @@ const XHTTP = "vless-xhttp-vlessenc";
 const LINK = "https://agentram.github.io/xraykeeper/demo/code/";
 const iso = (ms: number) => new Date(ms).toISOString();
 
+// Settings that this demo saved per server, and the contact for people with a subscription.
+const saved: Record<string, Record<string, string>> = { frankfurt: { TELEGRAM_BOT_TOKEN: "set", TELEGRAM_OWNER_USER_ID: "100200300" } };
+const waiting: Record<string, string[]> = {};
+let info = { support_url: "https://t.me/example", profile_page_url: "", announce: "Sunday 03:00 UTC: short maintenance" };
+
 interface Person {
   username: string;
   used: number;
@@ -343,9 +348,38 @@ function apply(request: ActionRequest, plan: Plan): Result {
     case "server.set-country":
       if (server) servers = servers.map((row) => row === server ? { ...row, country: /^[a-z]{2}$/i.test(profile) ? profile.toUpperCase() : "" } : row);
       return { text: "country saved" };
+    case "server.settings": {
+      const rows = Object.entries(saved[server?.id ?? ""] ?? {}).map(([key, value]) => `  XRAYKEEPER_${key}=${value}`);
+      const pending = waiting[server?.id ?? ""] ?? [];
+      return {
+        text: [`settings of ${server?.name}:`, ...rows, rows.length ? "  everything else has its default value" : "  all have their default values",
+          ...(pending.length ? [`changed after the last deploy: ${pending.map((key) => `XRAYKEEPER_${key}`).join(", ")}; apply with \`xraykeeper deploy ${server?.name}\``] : [])].join("\n"),
+      };
+    }
+    case "server.set-settings": {
+      if (!server) return { text: "" };
+      const values = (saved[server.id] ??= {});
+      for (const [key, value] of request.arguments.slice(1).map((item) => item.split("="))) {
+        if (value) values[key] = value;
+        else delete values[key];
+        waiting[server.id] = [...new Set([...(waiting[server.id] ?? []), key])];
+      }
+      servers = servers.map((row) => row === server ? { ...row, deploy: "pending" } : row);
+      return { text: `saved; apply with \`xraykeeper deploy ${server.name}\`` };
+    }
+    case "server.take-over":
+      return { text: `${server?.name} accepts changes from this computer already` };
+    case "server.certificate":
+      return { text: `${server?.name} has a certificate for ${server?.name}.example.com, valid until ${iso(Date.now() + 71 * DAY).slice(0, 10)}. The server renews it from ${iso(Date.now() + 41 * DAY).slice(0, 10)}.` };
+    case "subscription.info":
+      return { data: info, text: "" };
+    case "subscription.set-info":
+      info = { support_url: values["support-url"] ?? "", profile_page_url: values["web-page-url"] ?? "", announce: values.announce ?? "" };
+      return { data: info, text: "Apps show it after they refresh the subscription." };
     case "deploy":
     case "server.init":
     case "server.ha-apply":
+      for (const target of plan.targets) delete waiting[target.id];
       servers = servers.map((row) => plan.targets.some((target) => target.id === row.id)
         ? { ...row, deploy: "current", lastDeployAt: iso(Date.now()), subscription: "published" }
         : row);
