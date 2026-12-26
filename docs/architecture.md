@@ -22,7 +22,7 @@ flowchart LR
 | Part | Responsibility |
 | --- | --- |
 | React interface | Screens and state of the view. It never opens the database, runs a shell or sees private keys. |
-| Go host | Starts the bundled worker by its full path, checks its hash and version, and passes a small set of typed calls. |
+| Go host | Starts the bundled worker by its full path, checks its hash and version, and passes a small set of typed calls. It also makes and restores [copies of the workspace](#copies-of-the-workspace). |
 | Worker | Owns the state, SSH and every change. It is the same program as the `xraykeeper` command, started with `xraykeeper machine --stdio --protocol 1`. |
 
 ## One source for Core
@@ -49,10 +49,20 @@ sequenceDiagram
 - Desk and the command line use the same locks, so they cannot change the same data at once.
 - After a lost connection the result is **uncertain**. The worker compares the server with the plan before it continues. It does not assume success.
 
+## Copies of the workspace
+
+`internal/desktop/copies.go` runs two commands of the bundled worker, `workspace export` and `workspace import`, after the same check of its hash.
+
+- The password goes to the command through its standard input. It is never in arguments, in the journal or in a log. If the person wants it, the password is saved in the keychain of the system (macOS Keychain, Windows Credential Manager, Secret Service on Linux) and nowhere else.
+- An import needs the workspace for itself. Desk stops its worker first and starts it again afterwards, also after a failure.
+- The folder, the period and the number of copies are in `copies-<id>.json` in the settings folder of the app. They are not in the workspace, because they belong to this computer.
+- A failed automatic copy is tried again after some hours, not at once.
+- The host reads three facts from the database, read-only: the number of servers and users, the time of the last copy, and whether subscriptions wait after a restore. It reads no keys.
+
 ## Decisions that the code follows
 
 - **Wails 3 instead of Electron or Tauri.** Core is written in Go. A Go host and the system's web view fit it without a second runtime or language.
-- **A separate worker process instead of a linked library.** The interface and the command line run exactly the same handlers, and a crash of one does not damage the other. Desk never reads the text output of commands.
+- **A separate worker process instead of a linked library.** The interface and the command line run exactly the same handlers, and a crash of one does not damage the other. Desk reads the text output of a command only where Core has no structured result yet: deploy settings, the comparison with a changed server, certificates, and the notes of a failed deploy. When Desk does not understand such a text, it says so or shows it as it is.
 - **The catalog of actions comes from the worker.** A new Core command appears in **Settings → Advanced settings** without new code in Desk. Frequent actions have their own controls.
 - **A running service is not proof of access.** Service state, a real connection check and a person's presence are shown separately. No result means "unknown", and an old result means "out of date", never "healthy".
 - **Check tools stay outside the app.** Desk downloads Xray Checker and Xray Knife in fixed versions, verifies checksums and gives them only temporary client profiles.

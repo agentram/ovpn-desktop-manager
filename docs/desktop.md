@@ -29,7 +29,7 @@ This guide follows the screens of the app. For the first start, see [installatio
 
 - The headline says whether access works, based on the latest checks.
 - **Setup** is a map of your servers. The color of a line shows whether that path works.
-- **Needs attention** lists people whose access ends soon or whose traffic is almost used, with a button that fixes it.
+- **Needs attention** lists people whose access ends soon or whose traffic is almost used, with a button that fixes it. It also reminds you when there is no recent [copy of the workspace](#copy-of-the-workspace).
 - **Usage by connection method** shows today's traffic (UTC day) and the total. Servers report it after a deploy with Core 1.19.0 or later.
 
 ## Servers
@@ -53,11 +53,13 @@ Open a server to see its **Connection methods**. A second method helps when a ne
 | Method | Port | Before you turn it on |
 | --- | --- | --- |
 | REALITY | 443 | Nothing. This is the default. |
-| TLS | 443, instead of REALITY | The domain points to the server, port 80 is free, and a certificate is issued by the [security playbook](https://github.com/agentram/xraykeeper/blob/main/docs/transports.md#enable-and-test) |
+| TLS | 443, instead of REALITY | The domain points to the server, port 80 is free, and the server has a certificate: select **Get a TLS certificate** |
 | Encrypted XHTTP | 13180 | Open the port on the server |
 | Plain XHTTP | 13179 | Traffic is not encrypted in transport. Use it only as a last resort. |
 
 **Turn on**, **Turn off** and **Make default** save the change. It reaches the server and its users after **Apply**.
+
+**Get a TLS certificate** asks Let's Encrypt for a free certificate. You must accept the terms of Let's Encrypt first, and the domain becomes visible in public lists of certificates. Desk then names the next step. The server renews the certificate by itself and needs port 80 for it.
 
 ### Update and maintain
 
@@ -65,11 +67,21 @@ Open a server:
 
 - **Deploy XrayKeeper release and configuration** installs the version that Desk contains and applies saved changes. Connections drop for a short time.
 - **Change desired Xray version** saves another Xray version. It takes effect with the next deploy.
+- **Deploy settings** shows the settings of the Telegram bot, the security profile, diagnostics, ports and images. A change reaches the server with the next deploy. Desk does not accept secrets here, because operations are kept in a history. It shows the command for a terminal instead.
 - **More actions** has logs, restart, SSH settings, country, backup and removal.
+
+If a deploy does not work, the server returns to its backup by itself. The panel then says that the server works as before, and which changes wait for the next deploy.
 
 To move a server, choose **More actions → Change server address**, then deploy to the new host. Users and keys stay the same. See [the Core guide](https://github.com/agentram/xraykeeper/blob/main/docs/cli.md#move-a-server-to-a-new-address).
 
 There are two ways to remove a server. **Remove XrayKeeper from server** deletes the VPN from the host. **Remove server from XrayKeeper** only removes the record on your computer and works when the host is gone. If the host still answers, do them in this order.
+
+### The server was changed from another computer
+
+Two computers can manage one server, for example after you restored a copy. When this computer does not have the last change of the server, Desk refuses to change it. Select **See what differs**: Desk shows who would lose access, who would be added and whose access would change.
+
+- Better: make a new copy on the other computer, quit Desk here and restore it with `xraykeeper workspace import <file> --replace`.
+- Or type the name of the server and select **Go on from this computer**. The next deploy or user change then replaces what the other computer did.
 
 ## Users and access
 
@@ -116,6 +128,8 @@ When you create access, choose how to deliver it:
 
 To give access to a second phone, issue another code from the user's **More actions**. **Disable VPN and subscription** stops both. To stop only updates, use **Revoke profile updates**: profiles that are already on a phone keep working.
 
+**Manage → Support contact and announcement** tells people whom to ask and what is planned. Apps and the subscription page show it. Use addresses that start with `https://` and one line of text.
+
 Desk refreshes subscriptions every five minutes while it is open. For updates without Desk, schedule `xraykeeper subscription sync`. See [subscriptions](https://github.com/agentram/xraykeeper/blob/main/docs/subscriptions.md) for the details.
 
 ## Automatic checks
@@ -134,8 +148,37 @@ There are two things to protect:
 
 | What | How |
 | --- | --- |
-| Your computer: servers, users and keys | Copy the `~/.xraykeeper` folder to a safe place. It contains secrets. |
+| Your computer: servers, users and keys | Make a [copy of the workspace](#copy-of-the-workspace) in another place. |
 | A server | Open the server and choose **More actions → Create backup** before an update. The archive stays on the server, and its path is in the result. The same action saves a copy of your computer's data in `~/.xraykeeper/backups`. |
+
+### Copy of the workspace
+
+If this computer is lost, the servers keep working for people, but nobody can manage them. A copy is one encrypted file with your servers, users, keys and subscriptions. It can be on a USB drive or in a folder that is synced to another computer.
+
+Open **Settings → Copy of the workspace**:
+
+1. Choose a folder.
+2. Type a new password of at least 12 characters, twice. **Nobody can open the copy without it, and it cannot be reset.** Keep it in a password manager.
+3. Keep **Save the password in the keychain of this computer** on, if you want copies with one click and automatic copies.
+4. Select **Make a copy**. Desk reads the file back and lists what is not in it, such as SSH keys from other folders. **Advanced settings** can include these keys.
+
+Automatic copies are made every day, week or month, **only while Desk is open**. The last 10 stay in the folder unless you choose another number. If the folder is not there, for example because a drive is not connected, Desk waits and makes the copy when the folder is back.
+
+Without a keychain, Desk asks for the password each time and makes no copies by itself. On a Mac, other programs that run as you can also ask the keychain for this password.
+
+Desk reminds you when the last copy is older than 30 days, or when there is none after a week.
+
+### Restore on a new computer
+
+1. Quit Desk on the old computer. Install the same or a newer Desk on the new one.
+2. On the first screen select **Restore a workspace**, choose the file and type its password. Nothing changes on the servers.
+3. Desk lists what is left to do, for example an SSH key that was not in the copy.
+4. Open the list of users and compare it with the people who should have access. Changes made after the copy are not in it.
+5. If a server delivers subscriptions, they wait. After you compared the list, select **Send subscriptions** on the **Users** screen.
+
+Manage the servers from one computer only. Desk restores a copy only when this computer has no servers and users. To replace a workspace, use [the command line](https://github.com/agentram/xraykeeper/blob/main/docs/workspace-copy.md#restore).
+
+### Backup of a server
 
 Each deploy also keeps a copy of the previous server files in `/opt/xraykeeper-backups`.
 

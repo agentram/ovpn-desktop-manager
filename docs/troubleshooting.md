@@ -42,12 +42,23 @@ Open **Activity**, then **View result**. Steps that finished are kept.
 | The plan is out of date | Something changed after the review. Start the action again |
 | The operation was interrupted | Select **Continue after checking state** if it is offered, or start again |
 | Creating a user was not confirmed | Select **Create again**. No user was created |
+| The server was changed from another computer | Select **See what differs**. See [the guide](desktop.md#the-server-was-changed-from-another-computer) |
+| The settings of the server could not be read | Nothing was changed. Check SSH access and `sudo` without a password, then start again |
 
 ## Subscriptions
 
 - **Set up subscriptions offers no server.** You need a standalone server with a domain and the TLS connection method.
 - **New users get plain links instead of a subscription.** Apply the server that serves subscriptions, and offer at least one server.
 - **A code does not work.** It works once and expires after 30 minutes. Issue a new one.
+
+- **Subscriptions wait after a restore.** Open **Users**, compare the list and select **Send subscriptions**.
+
+## Copies of the workspace
+
+- **The password does not open the file.** Use the password that was set when this copy was made. It cannot be reset.
+- **The folder is not there.** Connect the drive. Desk makes the automatic copy by itself when the folder is back.
+- **Desk makes no copies by itself.** Automatic copies need a saved password and an open Desk. On Linux, the keychain needs a running Secret Service, such as GNOME Keyring or KWallet.
+- **Desk does not offer to restore.** This computer has servers or users already. Desk never replaces them.
 
 ## Ask for help
 

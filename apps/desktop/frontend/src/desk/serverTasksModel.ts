@@ -127,14 +127,19 @@ export interface Difference {
 /** What `server take-over` says before anything is confirmed. */
 export function parseDifference(text: string): Difference {
   const result: Difference = { current: false, removes: [], adds: [], replaces: [] };
+  let compared = false;
   const names = (line: string) => line.slice(line.lastIndexOf(": ") + 2).split(", ").filter(Boolean);
   for (const line of text.split("\n")) {
     if (line.startsWith("users on the server but not on this computer")) result.removes = names(line);
     else if (line.startsWith("users on this computer but not on the server")) result.adds = names(line);
     else if (line.startsWith("users with another access")) result.replaces = names(line);
     else if (line.endsWith(" accepts changes from this computer already")) result.current = true;
+    else if (line.startsWith("the users are the same;")) compared = true;
     else if (line.startsWith("warning: the users of ")) result.unknown = line.slice("warning: ".length);
   }
+  // Never say "the same" about an answer that Desk does not understand.
+  if (!compared && !result.current && !result.removes.length && !result.adds.length && !result.replaces.length)
+    result.unknown ??= text.trim();
   return result;
 }
 

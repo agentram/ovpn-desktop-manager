@@ -48,7 +48,11 @@ const (
 )
 
 // Nodes are the fake nodes of one test.
-type Nodes struct{ state string }
+type Nodes struct {
+	state string
+	// spaces counts the workspaces: each has nodes of its own.
+	spaces int
+}
 
 // node is what a fake node's agent knows, kept in a file per node.
 type node struct {
@@ -111,6 +115,8 @@ func (n *Nodes) Workspace(t testing.TB, ctx context.Context, fixture string) str
 		t.Fatal(err)
 	}
 	defer store.Close()
+	first := 10 + 20*n.spaces
+	n.spaces++
 	for i, name := range []string{"Primary fixture", "Backup fixture"} {
 		server, err := store.GetServerByName(ctx, name)
 		if err != nil {
@@ -118,7 +124,7 @@ func (n *Nodes) Workspace(t testing.TB, ctx context.Context, fixture string) str
 		}
 		// Documentation addresses (RFC 5737): SSH goes to the fake node, and nothing
 		// else answers there.
-		server.Host = fmt.Sprintf("198.51.100.%d", 10+i)
+		server.Host = fmt.Sprintf("198.51.100.%d", first+i)
 		server.SSHUser = User
 		if err := store.UpdateServer(ctx, server); err != nil {
 			t.Fatal(err)
@@ -246,6 +252,29 @@ func (n *Nodes) SetDelay(d time.Duration) error {
 	return os.WriteFile(filepath.Join(n.state, "delay"), []byte(d.String()), 0o600)
 }
 
+// ChangeElsewhere makes the node look as if another computer had changed it: it names a change that
+// no workspace knows, and has one more user.
+func (n *Nodes) ChangeElsewhere(host, username string) error {
+	dir := filepath.Join(n.state, host)
+	state, err := load(dir)
+	if err != nil {
+		return err
+	}
+	email := username + "@example.test"
+	state.Policies = append(state.Policies, model.UserPolicy{Username: username, Email: email,
+		UUID: "44444444-4444-4444-8444-444444444444", Enabled: true, InboundTag: "vless-reality"})
+	state.Runtime[email] = true
+	if err := save(dir, state); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, changeFile), []byte("elsewhere "+time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600)
+}
+
+// changeFile keeps what the node answers as its last change (Core 2.2).
+const changeFile = "last-change"
+
+var changeWritten = regexp.MustCompile(`printf '%s\\n' '([^']+)' \| sudo -n tee `)
+
 // pause waits for the delay SetDelay chose.
 func pause(state string) {
 	raw, err := os.ReadFile(filepath.Join(state, "delay"))
@@ -303,6 +332,23 @@ func run(tool string, args []string) int {
 		return 0
 	case strings.Contains(command, "\nsnapshot /opt/xraykeeper-backups/"):
 		// The backup taken before a change.
+		pause(state)
+		return 0
+	case strings.Contains(command, "head -c 200 "+deploy.RemoteChangeFile):
+		// A node without a recorded change answers with nothing.
+		if raw, err := os.ReadFile(filepath.Join(state, host, changeFile)); err == nil {
+			fmt.Print(string(raw))
+		}
+		return 0
+	case strings.Contains(command, "tee "+deploy.RemoteChangeFile+".new"):
+		if match := changeWritten.FindStringSubmatch(command); match != nil {
+			if err := os.WriteFile(filepath.Join(state, host, changeFile), []byte(match[1]+"\n"), 0o600); err == nil {
+				return 0
+			}
+		}
+	case strings.Contains(command, "/bundles/.push-"):
+		// The subscriptions arrive as an archive on the input.
+		_, _ = io.Copy(io.Discard, os.Stdin)
 		pause(state)
 		return 0
 	case strings.Contains(command, "/notify\""):

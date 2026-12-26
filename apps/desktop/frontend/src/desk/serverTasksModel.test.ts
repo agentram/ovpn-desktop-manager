@@ -57,6 +57,8 @@ test("the difference with a server names who loses access", () => {
   assert.deepEqual(difference, { current: false, removes: ["eve", "mallory"], adds: ["bob"], replaces: ["alice"] });
   assert.equal(parseDifference("node accepts changes from this computer already\n").current, true);
   assert.ok(parseDifference("warning: the users of node could not be compared: timeout").unknown);
+  assert.equal(parseDifference("the users are the same; keys, profiles and settings can differ\n").unknown, undefined);
+  assert.equal(parseDifference("another text").unknown, "another text");
 });
 
 test("a certificate names its end and the next step", () => {

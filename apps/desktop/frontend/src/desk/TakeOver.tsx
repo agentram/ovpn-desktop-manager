@@ -29,7 +29,7 @@ export function TakeOver({ language, servers, server: chosen, panel, onStarted, 
     if (await run({ action: "server.take-over", values: { confirm: server }, arguments: [server] })) setDone(true);
   }
   const asks = difference && !difference.current && !done && !busy;
-  const same = difference && !difference.unknown && !difference.removes.length && !difference.adds.length && !difference.replaces.length;
+  const same = difference && difference.unknown === undefined && !difference.removes.length && !difference.adds.length && !difference.replaces.length;
   return (
     <TaskDialog
       title={c.takeOverTitle}
@@ -61,13 +61,13 @@ export function TakeOver({ language, servers, server: chosen, panel, onStarted, 
         <>
           <p>{fill(c.takeOverIntro, { server })}</p>
           {same && <p>{c.sameUsers}</p>}
-          {difference.unknown && (
+          {difference.unknown !== undefined && (
             <div className="desk-alert warn">
               <p>{c.usersUnknown}</p>
               <p>{difference.unknown}</p>
             </div>
           )}
-          {!same && !difference.unknown && (
+          {!same && difference.unknown === undefined && (
             <dl className="desk-difference">
               {([["removes", c.removes, "danger"], ["adds", c.adds, "ok"], ["replaces", c.replaces, "warn"]] as const).map(
                 ([key, title, tone]) =>

@@ -17,6 +17,7 @@ export function ServerCertificate({ language, servers, server: chosen, panel, on
   const [ignoreDns, setIgnoreDns] = useState(false);
   const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<CertificateResult | null>(null);
+  const [text, setText] = useState("");
   const { run, job, busy, error, setError } = useOperation(panel, onStarted);
   const code = error instanceof Error ? error.message : "";
   const server = servers.find((item) => item.name === name);
@@ -26,7 +27,9 @@ export function ServerCertificate({ language, servers, server: chosen, panel, on
     if (replace) values.replace = "true";
     if (ignoreDns) values["ignore-dns"] = "true";
     const answer = await run({ action: "server.certificate", values, arguments: [name] });
-    if (answer) setResult(parseCertificate(answer.text ?? ""));
+    if (!answer) return;
+    setText(answer.text ?? "");
+    setResult(parseCertificate(answer.text ?? ""));
   }
   function goOn() {
     if (next === "switch") onNext("server.profile.switch", name, TLS);
@@ -67,7 +70,7 @@ export function ServerCertificate({ language, servers, server: chosen, panel, on
       {result ? (
         <>
           <div className="desk-alert ok" role="status">
-            <p>{fill(c.certificateReady, { date: result.until ?? "—" })}</p>
+            <p>{result.until ? fill(c.certificateReady, { date: result.until }) : text}</p>
             {result.foreign && <p>{c.certificateForeign}</p>}
           </div>
           {next && <p>{{ switch: c.nextSwitch, init: c.nextInit, deploy: c.nextDeploy, restart: c.nextRestart }[next]}</p>}

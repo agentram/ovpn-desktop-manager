@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -52,7 +53,7 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
 	defer cancel()
 	// Workers inherit PATH when they start, so the fake nodes come first.
 	nodes := fakenode.Install(t)
@@ -125,13 +126,70 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	nodeServer := httptest.NewServer(nodeMux)
 	defer nodeServer.Close()
 
+	restoreServer := serveNewComputer(t, ctx, fixture, cfg, nodes, web)
+
 	cmd := exec.CommandContext(ctx, "npm", "run", "e2e")
 	cmd.Dir = "frontend"
-	cmd.Env = append(os.Environ(), "XRAYKEEPER_E2E_DESK_URL="+server.URL, "XRAYKEEPER_E2E_NODES_URL="+nodeServer.URL)
+	cmd.Env = append(os.Environ(), "XRAYKEEPER_E2E_DESK_URL="+server.URL, "XRAYKEEPER_E2E_NODES_URL="+nodeServer.URL,
+		"XRAYKEEPER_E2E_NEW_URL="+restoreServer.URL)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("%v\n%s", err, nodes.Log())
 	}
+}
+
+// serveNewComputer serves Desk with an empty workspace, and tells the journey where the copy of
+// another computer is. Its servers are fake nodes and one of them delivers subscriptions.
+func serveNewComputer(t *testing.T, ctx context.Context, fixture string, cfg desktop.Config, nodes *fakenode.Nodes, web fs.FS) *httptest.Server {
+	t.Helper()
+	const id = "fedcba9876543210fedcba9876543210"
+	password := "a password for this test"
+	old, folder := nodes.Workspace(t, ctx, fixture), t.TempDir()
+	seedSubscriptionBundle(t, ctx, old, filepath.Join(old, "delivery", "bundles", id+".json"), id)
+	store, err := local.Open(ctx, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := store.GetServerByName(ctx, "Primary fixture")
+	if err == nil {
+		err = store.SetSubscriptionDelivery(ctx, server.ID, true)
+	}
+	if err := errors.Join(err, store.Close()); err != nil {
+		t.Fatal(err)
+	}
+	export := exec.CommandContext(ctx, cfg.Path, "--data-dir", old, "workspace", "export", "--password-file", "-", folder)
+	export.Stdin = strings.NewReader(password + "\n")
+	if out, err := export.CombinedOutput(); err != nil {
+		t.Fatalf("export: %v\n%s", err, out)
+	}
+	files, err := filepath.Glob(filepath.Join(folder, "*.xkcopy"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("copies = %v, %v", files, err)
+	}
+
+	cfg.DataDir = filepath.Join(t.TempDir(), "workspace")
+	service := newDeskService(cfg, t.TempDir(), &memoryKeychain{})
+	if err := service.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+	copies := t.TempDir()
+	mux := http.NewServeMux()
+	mux.Handle("/", http.FileServer(http.FS(web)))
+	mux.HandleFunc("GET /fixture/copy", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]string{"file": files[0], "password": password, "folder": copies})
+	})
+	mux.HandleFunc("POST /fixture/change-elsewhere", func(w http.ResponseWriter, _ *http.Request) {
+		if err := nodes.ChangeElsewhere(server.Host, "carol"); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.Handle("POST /wails/runtime", deskRuntime(service))
+	page := httptest.NewServer(mux)
+	t.Cleanup(page.Close)
+	return page
 }
 
 // deskRuntime serves the Wails runtime calls of the page from service.
@@ -231,6 +289,7 @@ func checkSubscriptionStatus(t *testing.T, ctx context.Context, fixture string, 
 	seedAppliedSubscriptionProfiles(t, ctx, dir)
 	path := filepath.Join(dir, "delivery", "bundles", id+".json")
 	seedSubscriptionBundle(t, ctx, dir, path, id)
+	makeUnreachable(t, ctx, dir)
 
 	cfg.DataDir = dir
 	service := newDeskService(cfg, t.TempDir(), &memoryKeychain{})
@@ -265,6 +324,26 @@ func checkSubscriptionStatus(t *testing.T, ctx context.Context, fixture string, 
 	}
 }
 
+// makeUnreachable moves both servers to a port where nothing listens.
+func makeUnreachable(t *testing.T, ctx context.Context, dir string) {
+	t.Helper()
+	store, err := local.Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	for _, name := range []string{"Primary fixture", "Backup fixture"} {
+		server, err := store.GetServerByName(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		server.SSHPort = 1
+		if err := store.UpdateServer(ctx, server); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func seedSubscriptionBundle(t *testing.T, ctx context.Context, dir, path, id string) {
 	t.Helper()
 	store, err := local.Open(ctx, dir)
@@ -276,11 +355,6 @@ func seedSubscriptionBundle(t *testing.T, ctx context.Context, dir, path, id str
 	for _, name := range []string{"Primary fixture", "Backup fixture"} {
 		server, err := store.GetServerByName(ctx, name)
 		if err != nil {
-			t.Fatal(err)
-		}
-		// Nothing listens here, so both servers are unreachable at once.
-		server.SSHPort = 1
-		if err := store.UpdateServer(ctx, server); err != nil {
 			t.Fatal(err)
 		}
 		nodes = append(nodes, server.ID)
